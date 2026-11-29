@@ -3,7 +3,11 @@ import { useRapidaStore } from '@/stores/app';
 import { useCurrentCredential } from '@/hooks/use-credential';
 import { useParams } from 'react-router-dom';
 import { Helmet } from '@/app/components/app-shell/helmet';
-import { Toggletip, ToggletipButton, ToggletipContent } from '@carbon/react';
+import {
+  Toggletip,
+  ToggletipButton,
+  ToggletipContent,
+} from '@/app/components/ui/primitives/carbon';
 import { Information, SourceControl } from '@carbon/icons-react';
 import {
   CreateFullPageStep,

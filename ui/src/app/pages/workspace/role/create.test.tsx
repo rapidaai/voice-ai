@@ -22,7 +22,7 @@ jest.mock('@/clients', () => ({
   createAccessRole: (...args: unknown[]) => mockCreateAccessRole(...args),
 }));
 
-jest.mock('@carbon/ibm-products', () => {
+jest.mock('@/app/components/ui/composites/carbon-access-role', () => {
   const React = jest.requireActual<typeof import('react')>('react');
   const TearsheetContext = React.createContext<{ onClose?: () => void }>({});
   const AddSelectContext = React.createContext<{

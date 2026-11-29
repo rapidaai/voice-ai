@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowRight } from '@carbon/icons-react';
-import { Link } from '@carbon/react';
+import { Link } from '@/app/components/ui/primitives/carbon';
 import { Helmet } from '@/app/components/app-shell/helmet';
 import { ComboBox, PrimaryButton, Text } from '@/app/components/ui/primitives';
 

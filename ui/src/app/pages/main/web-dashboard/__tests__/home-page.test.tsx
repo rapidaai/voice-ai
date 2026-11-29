@@ -505,18 +505,18 @@ describe('Dashboard HomePage', () => {
       screen.getByRole('heading', { name: 'Conversation Activity' }),
     ).toHaveClass(
       'text-[1rem]',
-      'font-semibold!',
+      'font-[600]',
       'leading-[1.5rem]',
       'tracking-[0]',
       'text-foreground',
     );
     expect(
       screen.getByRole('heading', { name: 'Workspace Overview', level: 1 }),
-    ).toHaveClass('font-semibold!');
+    ).toHaveClass('font-normal');
     expect(screen.getByRole('heading', { name: 'Sessions' })).toHaveClass(
-      'font-semibold!',
+      'font-[600]',
     );
-    expect(screen.getByText('Failed sessions')).toHaveClass('font-semibold!');
+    expect(screen.getByText('Failed sessions')).toHaveClass('font-[600]');
     expect(screen.getByText('Sessions and failures over time')).toHaveClass(
       'text-[0.875rem]',
       'font-normal',
@@ -547,7 +547,7 @@ describe('Dashboard HomePage', () => {
     screen.getAllByRole('link', { name: 'Support bot' }).forEach(link => {
       expect(link.firstElementChild).toHaveClass(
         'text-[0.875rem]',
-        'font-semibold!',
+        'font-[600]',
         'leading-[1.125rem]',
         'tracking-[0.16px]',
       );

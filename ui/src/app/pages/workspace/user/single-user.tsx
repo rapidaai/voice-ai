@@ -1,7 +1,7 @@
 import { UserAvatar } from '@/app/components/ui/primitives';
 import { User } from '@rapidaai/react';
 import { toHumanReadableDate } from '@/utils/date';
-import { TableCell, Tag } from '@carbon/react';
+import { TableCell, Tag } from '@/app/components/ui/primitives/carbon';
 import { CarbonIconIndicator } from '@/app/components/ui/feedback';
 import { CopyButton } from '@/app/components/ui/primitives';
 

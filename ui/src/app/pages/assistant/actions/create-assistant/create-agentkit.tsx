@@ -6,8 +6,12 @@ import {
   CreateFullPageWithGlobalHeader,
   TagInput,
 } from '@/app/components/ui/composites';
-import { GhostButton, PrimaryButton } from '@/app/components/ui/primitives';
-import { Slider } from '@carbon/react';
+import {
+  GhostButton,
+  PrimaryButton,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
+import { Slider } from '@/app/components/ui/primitives/carbon';
 import {
   ChevronDown,
   ChevronRight,
@@ -557,7 +561,7 @@ export function CreateAgentKit() {
               <FieldSet>
                 <FormLabel
                   htmlFor="agent_name"
-                  className="text-xs tracking-wide uppercase"
+                  className={`${typographyClassNames['label-01']} uppercase`}
                 >
                   Name{' '}
                   <span className="text-support-error ml-0.5 normal-case">
@@ -582,7 +586,7 @@ export function CreateAgentKit() {
               <FieldSet>
                 <FormLabel
                   htmlFor="description"
-                  className="text-xs tracking-wide uppercase"
+                  className={`${typographyClassNames['label-01']} uppercase`}
                 >
                   Description (Optional)
                 </FormLabel>
@@ -633,11 +637,13 @@ export function CreateAgentKit() {
                     <div className="px-4 py-2">
                       <Phone className="w-6 h-6 opacity-70 mt-4" />
                       <div className="flex items-center gap-2 mt-4">
-                        <h3 className="text-base/7 font-semibold">
+                        <h3 className={typographyClassNames['heading-02']}>
                           Phone call
                         </h3>
                       </div>
-                      <p className="text-sm/6 text-muted md:max-w-2xs ">
+                      <p
+                        className={`${typographyClassNames['body-01']} text-muted md:max-w-2xs`}
+                      >
                         Enable voice conversations over phone call
                       </p>
                     </div>
@@ -657,9 +663,13 @@ export function CreateAgentKit() {
                     <div className="px-4 py-2">
                       <Code className="w-6 h-6 opacity-70 mt-4" />
                       <div className="flex items-center gap-2 mt-4">
-                        <h3 className="text-base/7 font-semibold">API</h3>
+                        <h3 className={typographyClassNames['heading-02']}>
+                          API
+                        </h3>
                       </div>
-                      <p className="text-sm/6 text-muted md:max-w-2xs ">
+                      <p
+                        className={`${typographyClassNames['body-01']} text-muted md:max-w-2xs`}
+                      >
                         Integrate into your application using SDKs
                       </p>
                     </div>
@@ -679,11 +689,13 @@ export function CreateAgentKit() {
                     <div className="px-4 py-2">
                       <Globe className="w-6 h-6 opacity-70 mt-4" />
                       <div className="flex items-center gap-2 mt-4">
-                        <h3 className="text-base/7 font-semibold">
+                        <h3 className={typographyClassNames['heading-02']}>
                           Web Widget
                         </h3>
                       </div>
-                      <p className="text-sm/6 text-muted md:max-w-2xs ">
+                      <p
+                        className={`${typographyClassNames['body-01']} text-muted md:max-w-2xs`}
+                      >
                         Embed on your website to handle text and voice customer
                         queries.
                       </p>
@@ -704,11 +716,13 @@ export function CreateAgentKit() {
                     <div className="px-4 py-2">
                       <Debug className="w-6 h-6 opacity-70 mt-4" />
                       <div className="flex items-center gap-2 mt-4">
-                        <h3 className="text-base/7 font-semibold">
+                        <h3 className={typographyClassNames['heading-02']}>
                           Debugger / Testing
                         </h3>
                       </div>
-                      <p className="text-sm/6 text-muted md:max-w-2xs ">
+                      <p
+                        className={`${typographyClassNames['body-01']} text-muted md:max-w-2xs`}
+                      >
                         Deploy the agent for testing and debugging.
                       </p>
                     </div>
@@ -737,7 +751,9 @@ export function CreateAgentKit() {
                 }}
               >
                 <div className="flex w-full justify-between gap-4 select-none border-y border-border-subtle px-4 py-3">
-                  <div className="text-left text-sm/7 font-semibold text-pretty">
+                  <div
+                    className={`${typographyClassNames['heading-01']} text-left text-pretty`}
+                  >
                     Gain insights from every interaction — automatic
                     conversation transcripts, quality, sentiment, and SOP
                     adherence analysis, custom reporting and dashboards.
@@ -757,7 +773,9 @@ export function CreateAgentKit() {
                 }}
               >
                 <div className="flex w-full justify-between gap-4 select-none border-y border-border-subtle px-4 py-3">
-                  <div className="text-left text-sm/7 font-semibold text-pretty">
+                  <div
+                    className={`${typographyClassNames['heading-01']} text-left text-pretty`}
+                  >
                     Keep your workflows connected by triggering events when key
                     actions happen — conversation started / ended, escalation to
                     a human agent, custom events for analytics or CRM sync.

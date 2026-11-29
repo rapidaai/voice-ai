@@ -29,11 +29,12 @@ import {
   Loading,
   Tag,
   Link,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import {
   IconOnlyButton,
   Pagination,
   Text,
+  typographyClassNames,
 } from '@/app/components/ui/primitives';
 import { UrlTableCell } from '@/app/components/ui/table';
 import { Renew, View, EventSchedule, Launch } from '@carbon/icons-react';
@@ -183,15 +184,21 @@ export function ListingPage() {
                 {webhookLogs.map((at, idx) => (
                   <TableRow key={idx}>
                     {visibleColumn('sourcerefid') && (
-                      <TableCell className="text-[13px]">
-                        <span className="font-mono">{at.getSourcerefid()}</span>
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
+                        <span className={`${typographyClassNames['code-02']}`}>
+                          {at.getSourcerefid()}
+                        </span>
                       </TableCell>
                     )}
                     {visibleColumn('sessionid') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <Link
                           href={`/deployment/assistant/${at.getAssistantid()}/sessions/${at.getAssistantconversationid()}`}
-                          className="!text-sm !inline-flex !items-center !gap-1"
+                          className={`${typographyClassNames['body-01']} !inline-flex !items-center !gap-1`}
                         >
                           <span>{at.getAssistantconversationid()}</span>
                           <Launch size={12} />
@@ -199,7 +206,9 @@ export function ListingPage() {
                       </TableCell>
                     )}
                     {visibleColumn('event') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <Tag size="sm" type="blue">
                           {at.getSourceevent()}
                         </Tag>
@@ -210,7 +219,9 @@ export function ListingPage() {
                         url={at.getHttpurl()}
                         prefix={
                           at.getHttpmethod() ? (
-                            <span className="font-mono text-[13px] shrink-0">
+                            <span
+                              className={`${typographyClassNames['code-02']} shrink-0`}
+                            >
                               {at.getHttpmethod()}:
                             </span>
                           ) : null
@@ -219,7 +230,9 @@ export function ListingPage() {
                       />
                     )}
                     {visibleColumn('action') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <IconOnlyButton
                           kind="ghost"
                           size="md"
@@ -242,24 +255,32 @@ export function ListingPage() {
                       </TableCell>
                     )}
                     {visibleColumn('responsestatus') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <HttpStatusSpanIndicator
                           status={Number(at.getResponsestatus())}
                         />
                       </TableCell>
                     )}
                     {visibleColumn('timetaken') && (
-                      <TableCell className="font-mono text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['code-02']}`}
+                      >
                         {formatNanoToReadableMilli(at.getTimetaken())}
                       </TableCell>
                     )}
                     {visibleColumn('retrycount') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         {at.getRetrycount()}
                       </TableCell>
                     )}
                     {visibleColumn('created_date') && (
-                      <TableCell className="text-[13px] whitespace-nowrap">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                      >
                         {at.getCreateddate() &&
                           toHumanReadableDateTime(at.getCreateddate()!)}
                       </TableCell>

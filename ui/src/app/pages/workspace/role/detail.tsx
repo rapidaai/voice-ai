@@ -5,7 +5,7 @@ import {
   RoleDefinitionType,
   ServiceError,
 } from '@rapidaai/react';
-import { InlineLoading } from '@carbon/react';
+import { InlineLoading } from '@/app/components/ui/primitives/carbon';
 import {
   Modal,
   ModalBody,

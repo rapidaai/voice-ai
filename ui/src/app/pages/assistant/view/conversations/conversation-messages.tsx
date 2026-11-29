@@ -8,12 +8,16 @@ import { AssistantChatContext } from '@/stores/assistant/assistant-chat.store';
 import { useBoolean } from 'ahooks';
 import { SectionLoader } from '@/app/components/ui/feedback';
 import { Renew, Download, Chat } from '@carbon/icons-react';
-import { GhostButton } from '@/app/components/ui/primitives';
-import { Tag, DefinitionTooltip } from '@carbon/react';
+import {
+  GhostButton,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
+import { Tag, DefinitionTooltip } from '@/app/components/ui/primitives/carbon';
 import { getStatusMetric } from '@/utils/metadata';
 import { CarbonStatusIndicator } from '@/app/components/ui/feedback';
 import { toHumanReadableDateTime } from '@/utils/date';
 import { AudioPlayer } from '@/app/components/ui/composites/audio-player';
+import { RichTextContent } from '@/app/components/ui/composites';
 import { getRoleVisual } from '@/app/pages/assistant/view/conversations/conversation-messages.helpers';
 import { SessionEmptyState } from './session-empty-state';
 
@@ -105,7 +109,9 @@ export const ConversationMessages: FC<{
       {conversation.getRecordingsList().map((x, idx) => (
         <div key={idx}>
           <div className="flex items-center h-8 px-4 border-b border-border-subtle bg-layer shrink-0">
-            <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted">
+            <p
+              className={`${typographyClassNames['label-01']} uppercase text-muted`}
+            >
               Recording {idx + 1}
             </p>
           </div>
@@ -114,7 +120,9 @@ export const ConversationMessages: FC<{
       ))}
 
       <div className="flex items-center justify-between h-10 px-4 border-b border-border-subtle sticky top-0 z-[2] shrink-0 bg-surface ">
-        <span className="text-xs font-medium uppercase tracking-wider text-muted">
+        <span
+          className={`${typographyClassNames['label-01']} uppercase text-muted`}
+        >
           {conversations.length}{' '}
           {conversations.length === 1 ? 'message' : 'messages'}
         </span>
@@ -159,17 +167,21 @@ export const ConversationMessages: FC<{
               <div className="w-full">
                 <div className="bg-surface ">
                   <div className="px-4 py-2 flex items-center gap-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted ">
+                    <p
+                      className={`${typographyClassNames['label-01']} uppercase text-muted`}
+                    >
                       {visual.label}
                     </p>
-                    <p className="text-[10px] ml-auto text-muted">
+                    <p
+                      className={`${typographyClassNames['label-01']} ml-auto text-muted`}
+                    >
                       {toHumanReadableDateTime(x.getCreateddate()!)}
                     </p>
                   </div>
 
-                  <div className="px-4 pb-3 text-sm text-foreground leading-relaxed [&_:is([data-link],a:link,a:visited,a:hover,a:active)]:text-current [&_:is([data-link],a:link,a:visited,a:hover,a:active):hover]:underline [&_:is(code,div[data-lang])]:font-mono [&_:is(code,div[data-lang])]:bg-surface-inverse/10 dark:[&_:is(code,div[data-lang])]:bg-surface/10 [&_:is(code,div[data-lang])]:rounded-[2px] [&_is:(code)]:p-0.5 [&_div[data-lang]]:p-2 [&_div[data-lang]]:overflow-auto [&_:is(p,ul,ol,dl,table,blockquote,div[data-lang],h4,h5,h6,hr):not(:first-child)]:mt-2 [&_:is(p,ul,ol,dl,table,blockquote,div[data-lang],h3,h4,h5,h6,hr):not(:last-child)]:mb-2 [&_:is(ul,ol)]:pl-5 [&_ul]:list-disc [&_ol]:list-decimal [&_:is(strong,h1,h2,h3,h4,h5,h6)]:font-semibold whitespace-pre-wrap break-words">
+                  <RichTextContent className="px-4 pb-3">
                     {x.getBody() || '-'}
-                  </div>
+                  </RichTextContent>
                   <div className="px-4 py-2 flex flex-wrap items-center gap-1.5">
                     {x
                       .getMetricsList()

@@ -4,7 +4,7 @@ import { useCredential } from '@/hooks/use-credential';
 import { useParams } from 'react-router-dom';
 import { Helmet } from '@/app/components/app-shell/helmet';
 import { PrimaryButton, SecondaryButton } from '@/app/components/ui/primitives';
-import { ButtonSet } from '@carbon/react';
+import { ButtonSet } from '@/app/components/ui/primitives/carbon';
 import { CreateFullPageWithHeader } from '@/app/components/ui/composites';
 import { FieldSet } from '@/app/components/ui/primitives';
 import { useConfirmDialog } from '@/app/pages/assistant/actions/hooks/use-confirmation';

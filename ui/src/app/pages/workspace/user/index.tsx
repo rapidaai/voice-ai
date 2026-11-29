@@ -25,7 +25,7 @@ import {
   DataTable,
   DataTableSkeleton,
   TableSelectRow,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import {
   PageHeader,
   PageHeaderStickyToolbar,

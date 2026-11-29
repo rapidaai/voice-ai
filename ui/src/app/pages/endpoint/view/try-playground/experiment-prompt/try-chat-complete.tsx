@@ -15,7 +15,9 @@ import {
 import { OutputMessage } from '@/app/pages/endpoint/view/try-playground/experiment-prompt/components/output-message';
 import { PlaygroundHeader } from '@/app/pages/endpoint/view/try-playground/experiment-prompt/components/playground-header';
 import { invokeEndpoint } from '@/clients';
-import { InlineNotification } from '@carbon/react';
+import { InlineNotification } from '@/app/components/ui/primitives/carbon';
+
+import { typographyClassNames } from '@/app/components/ui/primitives';
 
 export function TryChatComplete(props: {
   currentEndpoint: Endpoint;
@@ -138,7 +140,7 @@ export function TryChatComplete(props: {
             <div className="border-b border-border-subtle bg-layer-elevated px-4 py-3">
               <h2
                 id="playground-arguments-title"
-                className="text-sm font-semibold text-foreground"
+                className={`${typographyClassNames['heading-01']} text-foreground`}
               >
                 Arguments
               </h2>

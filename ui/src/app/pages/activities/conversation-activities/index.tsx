@@ -37,11 +37,12 @@ import {
   Loading,
   Tag,
   Link,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import {
   IconOnlyButton,
   Pagination,
   Text,
+  typographyClassNames,
 } from '@/app/components/ui/primitives';
 import {
   Download,
@@ -297,22 +298,28 @@ export const ListingPage: FC<{}> = () => {
                 {conversationLogAction.assistantMessages.map((row, idx) => (
                   <TableRow key={idx}>
                     {conversationLogAction.visibleColumn('id') && (
-                      <TableCell className="font-mono text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['code-02']}`}
+                      >
                         {row.getMessageid().split('-').pop()}
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('version') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         vrsn_{row.getAssistantprovidermodelid()}
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn(
                       'assistant_conversation_id',
                     ) && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <Link
                           href={`/deployment/assistant/${row.getAssistantid()}/sessions/${row.getAssistantconversationid()}`}
-                          className="text-sm inline-flex! items-center gap-1"
+                          className={`${typographyClassNames['body-01']} inline-flex! items-center gap-1`}
                         >
                           <span>{row.getAssistantconversationid()}</span>
                           <Launch size={12} />
@@ -320,10 +327,12 @@ export const ListingPage: FC<{}> = () => {
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('assistant_id') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <Link
                           href={`/deployment/assistant/${row.getAssistantid()}`}
-                          className="text-sm inline-flex! items-center gap-1"
+                          className={`${typographyClassNames['body-01']} inline-flex! items-center gap-1`}
                         >
                           <span>{row.getAssistantid()}</span>
                           <Launch size={12} />
@@ -331,12 +340,16 @@ export const ListingPage: FC<{}> = () => {
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('source') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <SourceIndicator source={row.getSource()} />
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('role') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         {row.getRole() ? (
                           <Tag
                             size="md"
@@ -346,7 +359,9 @@ export const ListingPage: FC<{}> = () => {
                                 : 'cool-gray'
                             }
                           >
-                            <span className="flex items-center gap-1.5 leading-none">
+                            <span
+                              className={`${typographyClassNames['body-01']} flex items-center gap-1.5`}
+                            >
                               {row.getRole().toLowerCase() === 'assistant' ? (
                                 <Bot size={16} />
                               ) : (
@@ -358,29 +373,45 @@ export const ListingPage: FC<{}> = () => {
                             </span>
                           </Tag>
                         ) : (
-                          <span className="text-muted text-sm">N/A</span>
+                          <span
+                            className={`${typographyClassNames['body-01']} text-muted`}
+                          >
+                            N/A
+                          </span>
                         )}
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('message') && (
-                      <TableCell className="max-w-75 text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']} max-w-75`}
+                      >
                         {row.getBody() ? (
-                          <p className="line-clamp-2 text-sm">
+                          <p
+                            className={`${typographyClassNames['body-01']} line-clamp-2`}
+                          >
                             {row.getBody()}
                           </p>
                         ) : (
-                          <span className="text-muted text-sm">N/A</span>
+                          <span
+                            className={`${typographyClassNames['body-01']} text-muted`}
+                          >
+                            N/A
+                          </span>
                         )}
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('created_date') && (
-                      <TableCell className="text-[13px] whitespace-nowrap">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                      >
                         {row.getCreateddate() &&
                           toHumanReadableDateTime(row.getCreateddate()!)}
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('action') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <div className="flex items-center gap-0">
                           <IconOnlyButton
                             kind="ghost"
@@ -421,7 +452,9 @@ export const ListingPage: FC<{}> = () => {
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('status') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <CarbonStatusIndicator
                           state={
                             row.getRole()?.toLowerCase() === 'assistant'
@@ -442,14 +475,18 @@ export const ListingPage: FC<{}> = () => {
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('time_taken') && (
-                      <TableCell className="font-mono text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['code-02']}`}
+                      >
                         {formatNanoToReadableMilli(
                           getTimeTakenMetric(row.getMetricsList()),
                         )}
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('stt.latency_ms') && (
-                      <TableCell className="font-mono text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['code-02']}`}
+                      >
                         {getMetricDisplayValue(
                           row,
                           'stt.latency_ms',
@@ -460,7 +497,9 @@ export const ListingPage: FC<{}> = () => {
                     {conversationLogAction.visibleColumn(
                       'agent.latency_ms',
                     ) && (
-                      <TableCell className="font-mono text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['code-02']}`}
+                      >
                         {getMetricDisplayValue(
                           row,
                           'agent.latency_ms',
@@ -469,7 +508,9 @@ export const ListingPage: FC<{}> = () => {
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('agent.ttft_ms') && (
-                      <TableCell className="font-mono text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['code-02']}`}
+                      >
                         {getMetricDisplayValue(
                           row,
                           'agent.ttft_ms',
@@ -478,7 +519,9 @@ export const ListingPage: FC<{}> = () => {
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('tts.latency_ms') && (
-                      <TableCell className="font-mono text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['code-02']}`}
+                      >
                         {getMetricDisplayValue(
                           row,
                           'tts.latency_ms',
@@ -487,7 +530,9 @@ export const ListingPage: FC<{}> = () => {
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('eos.latency_ms') && (
-                      <TableCell className="font-mono text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['code-02']}`}
+                      >
                         {getMetricDisplayValue(
                           row,
                           'eos.latency_ms',
@@ -496,17 +541,23 @@ export const ListingPage: FC<{}> = () => {
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('total_token') && (
-                      <TableCell className="text-sm tabular-nums">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']} tabular-nums`}
+                      >
                         {getMetricDisplayValue(row, 'agent.total_token')}
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('language') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         {getLanguageDisplayValue(row)}
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('user_feedback') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         {getMetricValueOrDefault(
                           row.getMetricsList(),
                           'custom.feedback',
@@ -517,7 +568,9 @@ export const ListingPage: FC<{}> = () => {
                     {conversationLogAction.visibleColumn(
                       'user_text_feedback',
                     ) && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         {getMetricValueOrDefault(
                           row.getMetricsList(),
                           'custom.feedback_text',

@@ -7,7 +7,7 @@ import {
   ServiceError,
 } from '@rapidaai/react';
 import { ApiKey, User } from '@carbon/icons-react';
-import { InlineLoading, Tag } from '@carbon/react';
+import { InlineLoading, Tag } from '@/app/components/ui/primitives/carbon';
 import { OverviewRow, RightSideModal } from '@/app/components/dialogs/shared';
 import { PrimaryButton, Tabs, Text } from '@/app/components/ui/primitives';
 import { getAccessRole } from '@/clients';

@@ -5,6 +5,7 @@ import {
   WebsocketDslRequestFrameType,
   WebsocketDslRequestRule,
   WebsocketDslResponseRule,
+  WebsocketDslScopedContext,
   parseWebsocketDslRequestRules,
   parseWebsocketDslResponseFrame,
   parseWebsocketDslResponseRules,
@@ -55,7 +56,7 @@ export interface CustomSttQueryContext {
   sample_rate: string;
 }
 
-export interface CustomSttRequestRuleContext {
+export interface CustomSttRequestRuleContext extends WebsocketDslScopedContext {
   config: {
     model: string;
     language: string;

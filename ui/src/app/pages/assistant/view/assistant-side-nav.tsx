@@ -7,7 +7,7 @@ import {
   SideNavMenu,
   SideNavMenuItem,
   SkeletonText,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import {
   assistantNavSections,
   AssistantNavSection,

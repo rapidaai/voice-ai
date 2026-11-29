@@ -8,7 +8,10 @@ import SingleAssistant from './single-assistant';
 import { useAssistantPageStore } from '@/stores/assistant/assistant.store';
 import { Assistant } from '@rapidaai/react';
 import { EmptyState } from '@/app/components/ui/feedback';
-import { Pagination } from '@/app/components/ui/primitives';
+import {
+  Pagination,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import {
   Add,
   Bot,
@@ -29,7 +32,7 @@ import {
   ClickableTile,
   SkeletonPlaceholder,
   SkeletonText,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { PrimaryButton, Text } from '@/app/components/ui/primitives';
 import {
   PageHeader,
@@ -488,16 +491,24 @@ function CreateAssistantDialog({
                         className="mt-1 shrink-0 text-muted transition-transform group-hover:translate-x-1 group-hover:text-primary "
                       />
                     </div>
-                    <p className="mt-5 text-xs font-semibold uppercase tracking-[0.16em] text-muted ">
+                    <p
+                      className={`${typographyClassNames['label-01']} mt-5 uppercase text-muted`}
+                    >
                       {option.eyebrow}
                     </p>
-                    <h2 className="mt-2 text-xl font-semibold leading-tight text-foreground ">
+                    <h2
+                      className={`${typographyClassNames['heading-03']} mt-2 text-foreground`}
+                    >
                       {option.title}
                     </h2>
-                    <p className="mt-3 flex-1 text-sm leading-5 text-muted ">
+                    <p
+                      className={`${typographyClassNames['body-01']} mt-3 flex-1 text-muted`}
+                    >
                       {option.description}
                     </p>
-                    <span className="mt-6 inline-flex items-center gap-1 text-sm font-medium text-primary">
+                    <span
+                      className={`${typographyClassNames['heading-01']} mt-6 inline-flex items-center gap-1 text-primary`}
+                    >
                       Select option
                       <ArrowRight size={14} />
                     </span>

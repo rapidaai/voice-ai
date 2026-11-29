@@ -10,7 +10,10 @@ import { UpdateAssistantWebhook } from '@/app/pages/assistant/actions/configure-
 import { useAssistantWebhookPageStore } from '@/stores/assistant/actions';
 import { RecordStatusIndicator } from '@/app/components/ui/feedback';
 import { UrlTableCell } from '@/app/components/ui/table';
-import { Pagination } from '@/app/components/ui/primitives';
+import {
+  Pagination,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { Edit, Power, TrashCan, Webhook } from '@carbon/icons-react';
 import {
   DataTable,
@@ -33,7 +36,7 @@ import {
   ModalBody,
   ModalFooter,
   ModalHeader,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { AssistantSettingsShellHeader } from '@/app/pages/assistant/components/settings-shell-header';
 import { TableSection } from '@/app/components/layout/sections/table-section';
 
@@ -410,13 +413,17 @@ const ConfigureAssistantWebhook: FC<{ assistantId: string }> = ({
                               <UrlTableCell
                                 url={getWebhookUrl(webhook)}
                                 prefix={
-                                  <span className="font-mono text-[13px] shrink-0">
+                                  <span
+                                    className={`${typographyClassNames['code-02']} shrink-0`}
+                                  >
                                     {getWebhookMethod(webhook)}
                                   </span>
                                 }
                                 maxWidthClassName="max-w-[560px]"
                               />
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 <div className="flex flex-wrap gap-1">
                                   {getWebhookEvents(webhook).map(
                                     (event, index) => (
@@ -427,22 +434,32 @@ const ConfigureAssistantWebhook: FC<{ assistantId: string }> = ({
                                   )}
                                 </div>
                               </TableCell>
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 {getWebhookRetryCount(webhook)}
                               </TableCell>
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 {getWebhookTimeoutSecond(webhook)}
                               </TableCell>
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 {getWebhookPriority(webhook)}
                               </TableCell>
-                              <TableCell className="text-sm whitespace-nowrap">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                              >
                                 <RecordStatusIndicator
                                   state={webhook.getStatus()}
                                   textSize={14}
                                 />
                               </TableCell>
-                              <TableCell className="text-[13px] whitespace-nowrap">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                              >
                                 {webhook.getCreateddate()
                                   ? toHumanReadableDateTime(
                                       webhook.getCreateddate()!,

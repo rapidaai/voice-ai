@@ -14,6 +14,8 @@ import { TableCell } from '@/app/components/ui/table';
 import { LabelCell } from '@/app/components/ui/table';
 import { Checkmark, Document, WarningAlt } from '@carbon/icons-react';
 
+import { typographyClassNames } from '@/app/components/ui/primitives';
+
 /**
  *
  */
@@ -97,7 +99,7 @@ export const SingleDocument: FC<SingleDocumentProps> = ({
             <div>
               <span
                 className={cn(
-                  'font-medium block text-xs leading-4 capitalize',
+                  `${typographyClassNames['label-01']} block capitalize`,
                   document.getDisplaystatus() === 'available' &&
                     'text-support-success',
                   document.getDisplaystatus() === 'error' &&
@@ -109,7 +111,9 @@ export const SingleDocument: FC<SingleDocumentProps> = ({
               >
                 {document.getDisplaystatus()}
               </span>
-              <span className="text-xs text-muted capitalize truncate">
+              <span
+                className={`${typographyClassNames['label-01']} text-muted capitalize truncate`}
+              >
                 {document?.getCreateddate() &&
                   toHumanReadableRelativeTime(document?.getCreateddate()!)}
               </span>
@@ -124,10 +128,14 @@ export const SingleDocument: FC<SingleDocumentProps> = ({
               <Document className="w-5 h-5" />
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="text-sm font-semibold line-clamp-1 text-foreground ">
+              <span
+                className={`${typographyClassNames['heading-01']} line-clamp-1 text-foreground`}
+              >
                 {document.getName()}
               </span>
-              <span className="text-xs text-muted truncate">
+              <span
+                className={`${typographyClassNames['label-01']} text-muted truncate`}
+              >
                 Uploaded{' '}
                 {document.getCreateddate() &&
                   toHumanReadableRelativeTime(document.getCreateddate()!)}

@@ -15,7 +15,7 @@ import { ToolDefinitionForm } from '@/app/components/domain/tools/common';
 import toast from 'react-hot-toast/headless';
 import { useRapidaStore } from '@/stores/app';
 import { CreateFullPageWithHeader } from '@/app/components/ui/composites';
-import { ButtonSet } from '@carbon/react';
+import { ButtonSet } from '@/app/components/ui/primitives/carbon';
 import { createAssistantToolForAssistant } from '@/clients/assistant.client';
 
 export const CreateTool: FC<{ assistantId: string }> = ({ assistantId }) => {

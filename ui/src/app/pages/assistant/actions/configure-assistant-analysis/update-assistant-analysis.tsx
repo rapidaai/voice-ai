@@ -3,7 +3,7 @@ import { useConfirmDialog } from '@/app/pages/assistant/actions/hooks/use-confir
 import { useGlobalNavigation } from '@/hooks/use-global-navigator';
 import { PrimaryButton, SecondaryButton } from '@/app/components/ui/primitives';
 import { Stack, TextInput, TextArea } from '@/app/components/ui/primitives';
-import { ButtonSet, NumberInput } from '@carbon/react';
+import { ButtonSet, NumberInput } from '@/app/components/ui/primitives/carbon';
 import { useCurrentCredential } from '@/hooks/use-credential';
 import { randomMeaningfullName } from '@/utils';
 import { EndpointDropdown } from '@/app/components/domain/dropdowns/endpoint-dropdown';

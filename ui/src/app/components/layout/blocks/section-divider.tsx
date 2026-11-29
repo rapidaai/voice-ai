@@ -1,6 +1,8 @@
 import type { HTMLAttributes } from 'react';
 import { cn } from '@/utils';
 
+import { typographyClassNames } from '@/app/components/ui/primitives';
+
 interface SectionDividerProps extends HTMLAttributes<HTMLDivElement> {
   label: string;
 }
@@ -16,7 +18,9 @@ export function SectionDivider({
       className={cn('flex items-center gap-3', className)}
       role="separator"
     >
-      <span className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+      <span
+        className={`${typographyClassNames['label-01']} whitespace-nowrap uppercase text-muted`}
+      >
         {label}
       </span>
       <div className="h-px flex-1 bg-border-subtle" />

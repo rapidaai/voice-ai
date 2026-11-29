@@ -7,7 +7,7 @@ import {
   DEFAULT_UNCLEAR_INPUT_TIMEOUT,
   ExperienceConfig,
 } from '@/app/pages/assistant/actions/create-deployment/commons/configure-experience';
-import { Slider } from '@carbon/react';
+import { Slider } from '@/app/components/ui/primitives/carbon';
 import { ChevronDown } from '@carbon/icons-react';
 import { cn } from '@/utils';
 import { FC, useState } from 'react';

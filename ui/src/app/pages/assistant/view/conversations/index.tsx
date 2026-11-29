@@ -35,8 +35,11 @@ import {
   TableToolbarContent,
   Loading,
   Link,
-} from '@carbon/react';
-import { Pagination } from '@/app/components/ui/primitives';
+} from '@/app/components/ui/primitives/carbon';
+import {
+  Pagination,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { IconOnlyButton } from '@/app/components/ui/primitives';
 import { EmptyState } from '@/app/components/ui/feedback';
 import { ErrorContainer } from '@/app/components/ui/feedback/error-container';
@@ -224,10 +227,12 @@ export function Conversations({ currentAssistant }: ConversationProps) {
                 (row, idx) => (
                   <TableRow key={idx}>
                     {assistantConversationListAction.visibleColumn('id') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <Link
                           href={`/deployment/assistant/${row.getAssistantid()}/sessions/${row.getId()}`}
-                          className="!text-sm !inline-flex !items-center !gap-1"
+                          className={`${typographyClassNames['body-01']} !inline-flex !items-center !gap-1`}
                         >
                           <span>{row.getId()}</span>
                           <Launch size={12} />
@@ -237,7 +242,9 @@ export function Conversations({ currentAssistant }: ConversationProps) {
                     {assistantConversationListAction.visibleColumn(
                       'created_date',
                     ) && (
-                      <TableCell className="text-[13px] whitespace-nowrap">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                      >
                         {row.getCreateddate()
                           ? toHumanReadableDateTime(row.getCreateddate()!)
                           : '—'}
@@ -246,14 +253,18 @@ export function Conversations({ currentAssistant }: ConversationProps) {
                     {assistantConversationListAction.visibleColumn(
                       'identifier',
                     ) && (
-                      <TableCell className="min-w-[220px] max-w-[280px] truncate text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']} min-w-[220px] max-w-[280px] truncate`}
+                      >
                         {row.getIdentifier()}
                       </TableCell>
                     )}
                     {assistantConversationListAction.visibleColumn(
                       'status',
                     ) && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <div className="inline-flex items-center gap-1">
                           <CarbonStatusIndicator
                             state={getStatusMetric(row.getMetricsList())}
@@ -270,7 +281,9 @@ export function Conversations({ currentAssistant }: ConversationProps) {
                     {assistantConversationListAction.visibleColumn(
                       'action',
                     ) && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <div className="flex items-center gap-0">
                           {row.getTelephonyeventsList().length > 0 && (
                             <IconOnlyButton
@@ -318,7 +331,9 @@ export function Conversations({ currentAssistant }: ConversationProps) {
                     {assistantConversationListAction.visibleColumn(
                       'duration',
                     ) && (
-                      <TableCell className="min-w-[150px] whitespace-nowrap text-sm tabular-nums">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']} min-w-[150px] whitespace-nowrap tabular-nums`}
+                      >
                         <div className="flex items-center gap-1.5">
                           <span>
                             {getConversationDuration(row.getMetricsList())}
@@ -330,7 +345,9 @@ export function Conversations({ currentAssistant }: ConversationProps) {
                     {assistantConversationListAction.visibleColumn(
                       'direction',
                     ) && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <ConversationDirectionIndicator
                           direction={row.getDirection() || 'inbound'}
                         />
@@ -339,14 +356,18 @@ export function Conversations({ currentAssistant }: ConversationProps) {
                     {assistantConversationListAction.visibleColumn(
                       'channel',
                     ) && (
-                      <TableCell className="min-w-[130px] whitespace-nowrap text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']} min-w-[130px] whitespace-nowrap`}
+                      >
                         <ChannelIndicator channel={getChannelValue(row)} />
                       </TableCell>
                     )}
                     {assistantConversationListAction.visibleColumn(
                       'assistant_id',
                     ) && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         {row.getAssistantid()}
                       </TableCell>
                     )}
@@ -354,14 +375,18 @@ export function Conversations({ currentAssistant }: ConversationProps) {
                     {assistantConversationListAction.visibleColumn(
                       'assistant_provider_model_id',
                     ) && (
-                      <TableCell className="font-mono text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['code-02']}`}
+                      >
                         vrsn_{row.getAssistantprovidermodelid()}
                       </TableCell>
                     )}
                     {assistantConversationListAction.visibleColumn(
                       'source',
                     ) && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <SourceIndicator source={row.getSource()} />
                       </TableCell>
                     )}

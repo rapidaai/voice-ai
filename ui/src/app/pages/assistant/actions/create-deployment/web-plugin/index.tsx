@@ -43,7 +43,10 @@ import {
   GhostButton,
 } from '@/app/components/ui/primitives';
 import { InputCheckbox } from '@/app/components/ui/primitives';
-import { ButtonSet, CheckboxGroup } from '@carbon/react';
+import {
+  ButtonSet,
+  CheckboxGroup,
+} from '@/app/components/ui/primitives/carbon';
 import {
   createAssistantDeploymentByType,
   getAssistantDeploymentByType,

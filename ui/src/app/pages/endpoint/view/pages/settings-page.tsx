@@ -8,6 +8,7 @@ import {
   TertiaryButton,
   TextArea,
   TextInput,
+  typographyClassNames,
 } from '@/app/components/ui/primitives';
 import { useCredential } from '@/hooks/use-credential';
 import { useRapidaStore } from '@/stores/app';
@@ -20,7 +21,7 @@ import {
   Toggletip as CarbonToggletip,
   ToggletipButton,
   ToggletipContent,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Information } from '@carbon/icons-react';
 import { FormEvent, ReactNode, useEffect, useState } from 'react';
 import toast from 'react-hot-toast/headless';
@@ -101,7 +102,9 @@ export function EndpointSettingsPage(props: { currentEndpoint: Endpoint }) {
             Endpoint
           </BreadcrumbItem>
         </Breadcrumb>
-        <h1 className="text-2xl font-light tracking-tight">General Settings</h1>
+        <h1 className={`${typographyClassNames['heading-04']}`}>
+          General Settings
+        </h1>
       </div>
 
       <InputGroup title="Identity" childClass="opacity-100!">
@@ -111,7 +114,9 @@ export function EndpointSettingsPage(props: { currentEndpoint: Endpoint }) {
             description="Your endpoint's unique identifier. This cannot be changed."
           />
           <div className="inline-flex max-w-full items-center gap-1">
-            <span className="min-w-0 max-w-[32rem] truncate font-mono text-sm text-muted ">
+            <span
+              className={`${typographyClassNames['code-02']} min-w-0 max-w-[32rem] truncate text-muted`}
+            >
               {endpointId}
             </span>
             <CopyButton className="h-6 w-6 shrink-0">{endpointId}</CopyButton>
@@ -173,7 +178,9 @@ export function EndpointSettingsPage(props: { currentEndpoint: Endpoint }) {
                 </Tag>
               ))
             ) : (
-              <p className="text-sm text-muted">No tags assigned.</p>
+              <p className={`${typographyClassNames['body-01']} text-muted`}>
+                No tags assigned.
+              </p>
             )}
           </div>
           <TertiaryButton
