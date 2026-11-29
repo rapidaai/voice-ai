@@ -14,7 +14,11 @@ import { cn } from '@/utils';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { InputVarType } from '@/models/common';
 import { Notification, LinkNotification } from '@/app/components/ui/feedback';
-import { GhostButton, IconOnlyButton } from '@/app/components/ui/primitives';
+import {
+  GhostButton,
+  IconOnlyButton,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { EmptyState } from '@/app/components/ui/feedback';
 import { Activity, Copy, FilterRemove } from '@carbon/icons-react';
 import {
@@ -24,7 +28,7 @@ import {
   TableCell,
   TableRow,
   Tag,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Tabs } from '@/app/components/ui/primitives';
 import { Text } from '@/app/components/ui/primitives';
 import { ArrowLeft } from '@carbon/icons-react';
@@ -127,7 +131,7 @@ export const ConversationEventRow: FC<{ entry: EventEntry }> = ({ entry }) => {
           </TableCell>
           <TableCell
             className={cn(
-              'px-2 py-[3px] whitespace-nowrap font-semibold',
+              `${typographyClassNames['heading-01']} px-2 py-[3px] whitespace-nowrap`,
               color,
             )}
           >
@@ -144,7 +148,9 @@ export const ConversationEventRow: FC<{ entry: EventEntry }> = ({ entry }) => {
           <TableRow className="bg-layer ">
             <TableCell />
             <TableCell colSpan={3} className="pl-2 pr-3 pt-1 pb-2">
-              <pre className="whitespace-pre-wrap break-all text-muted text-sm/6">
+              <pre
+                className={`${typographyClassNames['code-02']} whitespace-pre-wrap break-all text-muted`}
+              >
                 {JSON.stringify(jsonPayload, null, 2)}
               </pre>
             </TableCell>
@@ -195,7 +201,7 @@ export const ConversationEventRow: FC<{ entry: EventEntry }> = ({ entry }) => {
         </TableCell>
         <TableCell
           className={cn(
-            'px-2 py-[3px] whitespace-nowrap font-semibold',
+            `${typographyClassNames['heading-01']} px-2 py-[3px] whitespace-nowrap`,
             labelColor,
           )}
         >
@@ -212,7 +218,9 @@ export const ConversationEventRow: FC<{ entry: EventEntry }> = ({ entry }) => {
         <TableRow className="bg-layer ">
           <TableCell />
           <TableCell colSpan={3} className="pl-2 pr-3 pt-1 pb-2">
-            <pre className="whitespace-pre-wrap break-all text-muted text-sm/6">
+            <pre
+              className={`${typographyClassNames['code-02']} whitespace-pre-wrap break-all text-muted`}
+            >
               {JSON.stringify(entry.payload, null, 2)}
             </pre>
           </TableCell>
@@ -394,7 +402,9 @@ export const VoiceAgent: FC<{
   const enableVoiceHref = `/deployment/assistant/${agentConfig.id}/deployment/debugger`;
 
   return (
-    <div className="flex h-dvh min-h-0 flex-col bg-surface text-sm/6 ">
+    <div
+      className={`${typographyClassNames['body-01']} flex h-dvh min-h-0 flex-col bg-surface`}
+    >
       <PreviewAgentHeader />
       <PanelGroup
         className="!flex !min-h-0 !flex-1 !overflow-hidden"
@@ -419,7 +429,9 @@ export const VoiceAgent: FC<{
                     window.location.href = `/deployment/assistant/${agentConfig.id}/overview`;
                   }}
                 />
-                <span className="text-sm font-medium text-foreground ">
+                <span
+                  className={`${typographyClassNames['heading-01']} text-foreground`}
+                >
                   Back to Assistant
                 </span>
               </div>
@@ -506,7 +518,9 @@ export const VoiceAgent: FC<{
               {/* Filter bar */}
               {availableEventLabels.length > 0 && (
                 <div className="shrink-0 flex flex-wrap items-center gap-2 px-3 py-2 border-b border-border-subtle ">
-                  <span className="text-xs font-medium text-muted select-none">
+                  <span
+                    className={`${typographyClassNames['label-01']} text-muted select-none`}
+                  >
                     Filter
                   </span>
                   {availableEventLabels.map(label =>
@@ -558,7 +572,9 @@ export const VoiceAgent: FC<{
                     className="h-full"
                   />
                 ) : (
-                  <CarbonTable className="w-full table-fixed font-mono text-sm/6 border-collapse">
+                  <CarbonTable
+                    className={`${typographyClassNames['code-02']} w-full table-fixed border-collapse`}
+                  >
                     <colgroup>
                       <col className="w-[9rem]" />
                       <col className="w-[6rem]" />
@@ -647,7 +663,9 @@ export const VoiceAgentDebugger: FC<{
   const outputMode = 'Text' + (tts ? ', Audio' : '');
 
   return (
-    <div className="flex flex-col h-full overflow-hidden text-sm">
+    <div
+      className={`${typographyClassNames['body-01']} flex flex-col h-full overflow-hidden`}
+    >
       {/* Tab bar */}
       <div className="border-b border-border-subtle ">
         <Tabs
@@ -808,7 +826,7 @@ const AssistantPlaceholder: FC<{
         isLoading={isLoading}
         heading
         skeletonWidth="200px"
-        className="text-2xl font-semibold text-foreground italic"
+        className={`${typographyClassNames['heading-04']} text-foreground italic`}
       >
         Hello,
       </Text>
@@ -816,7 +834,7 @@ const AssistantPlaceholder: FC<{
         as="span"
         isLoading={isLoading}
         skeletonWidth="280px"
-        className="text-lg text-muted font-semibold italic"
+        className={`${typographyClassNames['heading-03']} text-muted italic`}
       >
         How can I help you today?
       </Text>
@@ -836,11 +854,17 @@ export const DebuggerTabHeader: FC<{
 }> = ({ title, subtitle }) => (
   <div className="border-b border-border-subtle/90 px-4 py-3 ">
     <div className="min-w-0">
-      <h3 className="truncate text-sm font-semibold text-foreground ">
+      <h3
+        className={`${typographyClassNames['heading-01']} truncate text-foreground`}
+      >
         {title}
       </h3>
       {subtitle && (
-        <p className="mt-0.5 truncate text-xs text-muted ">{subtitle}</p>
+        <p
+          className={`${typographyClassNames['label-01']} mt-0.5 truncate text-muted`}
+        >
+          {subtitle}
+        </p>
       )}
     </div>
   </div>
@@ -892,13 +916,15 @@ const ArgumentRow: FC<{
       <div className="mb-2 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div
-            className="truncate font-mono text-sm font-semibold text-foreground "
+            className={`${typographyClassNames['code-02']} truncate text-foreground`}
             title={variable.getName()}
           >
             {`{{${variable.getName()}}}`}
           </div>
           {variable.getDefaultvalue() && (
-            <div className="mt-0.5 truncate text-xs text-muted ">
+            <div
+              className={`${typographyClassNames['label-01']} mt-0.5 truncate text-muted`}
+            >
               Default value loaded
             </div>
           )}
@@ -928,7 +954,9 @@ const ArgumentRow: FC<{
 };
 
 const ArgumentTypePill: FC<{ type: string }> = ({ type }) => (
-  <span className="shrink-0 border border-border-subtle bg-layer px-2 py-1 text-xs font-medium lowercase text-muted ">
+  <span
+    className={`${typographyClassNames['label-01']} shrink-0 border border-border-subtle bg-layer px-2 py-1 lowercase text-muted`}
+  >
     {type || 'unknown'}
   </span>
 );
@@ -940,7 +968,9 @@ export const ConfigBlock: FC<{
   skeletonRows?: number;
 }> = ({ title, children, isLoading = false, skeletonRows = 3 }) => (
   <section>
-    <div className="border-y border-border-subtle/90 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-muted ">
+    <div
+      className={`${typographyClassNames['label-01']} border-y border-border-subtle/90 px-4 py-2 uppercase text-muted`}
+    >
       {title}
     </div>
     {isLoading ? (
@@ -962,13 +992,13 @@ export const InfoRow: FC<{ label: string; value: string }> = ({
   return (
     <div className="grid grid-cols-[8rem_minmax(0,1fr)_2rem] items-center gap-x-3 border-t border-border-subtle/80 py-2.5 first:border-t-0 ">
       <span
-        className="truncate text-sm lowercase tracking-wide text-muted "
+        className={`${typographyClassNames['body-01']} truncate lowercase text-muted`}
         title={label}
       >
         {label}
       </span>
       <span
-        className="truncate text-right text-sm font-medium text-foreground "
+        className={`${typographyClassNames['heading-01']} truncate text-right text-foreground`}
         title={value}
       >
         {value}
@@ -988,7 +1018,9 @@ export const InfoRow: FC<{ label: string; value: string }> = ({
 
 export const ConfigEmpty: FC<{ label: string }> = ({ label }) => (
   <div className="border-t border-border-subtle/80 py-2.5 first:border-t-0">
-    <span className="text-sm text-muted ">{label}</span>
+    <span className={`${typographyClassNames['body-01']} text-muted`}>
+      {label}
+    </span>
   </div>
 );
 
@@ -1043,7 +1075,9 @@ const MetricSection: FC<{
 
   return (
     <section>
-      <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted ">
+      <div
+        className={`${typographyClassNames['label-01']} mb-2 uppercase text-muted`}
+      >
         {title}
       </div>
       <div
@@ -1062,11 +1096,13 @@ export const MetricCard: FC<{ label: string; value: string }> = ({
   value,
 }) => (
   <div className="min-w-0 border border-border-subtle bg-layer px-3 py-2.5 ">
-    <span className="block truncate text-xs uppercase tracking-wide text-muted ">
+    <span
+      className={`${typographyClassNames['label-01']} block truncate uppercase text-muted`}
+    >
       {label.replace(/_/g, ' ')}
     </span>
     <span
-      className="mt-1 block truncate text-sm font-semibold tabular-nums text-foreground "
+      className={`${typographyClassNames['heading-01']} mt-1 block truncate tabular-nums text-foreground`}
       title={value}
     >
       {value}

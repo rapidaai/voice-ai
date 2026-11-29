@@ -13,7 +13,11 @@ import { ChevronDown } from '@carbon/icons-react';
 import { cn } from '@/utils';
 import { GhostButton, TextInput } from '@/app/components/ui/primitives';
 import { Text } from '@/app/components/ui/primitives/text';
-import { Dropdown, MultiSelect, Slider } from '@carbon/react';
+import {
+  Dropdown,
+  MultiSelect,
+  Slider,
+} from '@/app/components/ui/primitives/carbon';
 
 const AMBIENT_OPTIONS = [
   { id: 'none', label: 'None' },

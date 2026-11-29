@@ -6,7 +6,7 @@ import { useRapidaStore } from '@/stores/app';
 import toast from 'react-hot-toast/headless';
 import { PrimaryButton, SecondaryButton } from '@/app/components/ui/primitives';
 import { Stack } from '@/app/components/ui/primitives';
-import { ButtonSet } from '@carbon/react';
+import { ButtonSet } from '@/app/components/ui/primitives/carbon';
 import { useConfirmDialog } from '@/app/pages/assistant/actions/hooks/use-confirmation';
 import {
   CloudStorageProvider,

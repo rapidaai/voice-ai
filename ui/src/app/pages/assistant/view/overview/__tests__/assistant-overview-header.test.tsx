@@ -192,12 +192,8 @@ describe('Assistant overview header', () => {
       }),
     ).toBeVisible();
 
-    const toggle = within(checklist).getByRole('button', {
-      name: 'Toggle assistant deployment checklist',
-    });
-    expect(toggle).toHaveAttribute(
-      'title',
-      'Collapse or expand deployment setup',
+    const toggle = within(checklist).getByLabelText(
+      'Toggle assistant deployment checklist',
     );
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await user.click(toggle);

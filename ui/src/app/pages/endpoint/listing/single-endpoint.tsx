@@ -3,12 +3,20 @@ import { Endpoint } from '@rapidaai/react';
 import { useEndpointPageStore } from '@/stores/endpoint';
 import { nanoToMilli, toHumanReadableRelativeTime } from '@/utils/date';
 import { useNavigate } from 'react-router-dom';
-import { TableRow, TableCell, Tag, Link } from '@carbon/react';
+import {
+  TableRow,
+  TableCell,
+  Tag,
+  Link,
+} from '@/app/components/ui/primitives/carbon';
 import { ProviderTag } from '@/app/components/domain/provider-tag';
 import { Launch, View, SourceControl } from '@carbon/icons-react';
 import { RecordStatusIndicator } from '@/app/components/ui/feedback';
 import { VersionIndicator } from '@/app/components/domain/indicators/version';
-import { IconOnlyButton } from '@/app/components/ui/primitives';
+import {
+  IconOnlyButton,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { CopyButton } from '@/app/components/ui/primitives';
 import { cn } from '@/utils';
 import { auditActorLabel, createdAuditActor } from '@/utils/audit-actor';
@@ -37,11 +45,11 @@ export const SingleEndpoint: FC<SingleEndpointProps> = ({ endpoint }) => {
   return (
     <TableRow>
       {endpointAction.visibleColumn('getName') && (
-        <TableCell className="text-sm">
+        <TableCell className={`${typographyClassNames['body-01']}`}>
           <div className="flex min-w-0 items-center gap-1">
             <Link
               href={`/deployment/endpoint/${endpointId}`}
-              className="!inline-flex !min-w-0 !items-center !gap-1 !text-sm"
+              className={`${typographyClassNames['body-01']} !inline-flex !min-w-0 !items-center !gap-1`}
             >
               <span className="truncate">{endpoint.getName()}</span>
               <Launch size={12} className="shrink-0" />
@@ -52,7 +60,7 @@ export const SingleEndpoint: FC<SingleEndpointProps> = ({ endpoint }) => {
       {endpointAction.visibleColumn('getId') && (
         <TableCell className="max-w-[260px]">
           <div className="flex min-w-0 items-center gap-1">
-            <span className="truncate font-mono text-[13px]">
+            <span className={`${typographyClassNames['code-02']} truncate`}>
               {endpointId || '-'}
             </span>
             {endpointId && (
@@ -62,26 +70,28 @@ export const SingleEndpoint: FC<SingleEndpointProps> = ({ endpoint }) => {
         </TableCell>
       )}
       {endpointAction.visibleColumn('getStatus') && (
-        <TableCell className="text-sm">
+        <TableCell className={`${typographyClassNames['body-01']}`}>
           <RecordStatusIndicator state={status} />
         </TableCell>
       )}
       {endpointAction.visibleColumn('getCurrentModel') && (
-        <TableCell className="text-sm">
+        <TableCell className={`${typographyClassNames['body-01']}`}>
           <ProviderTag provider={providerModel?.getModelprovidername()} />
         </TableCell>
       )}
       {endpointAction.visibleColumn('getVersion') && (
-        <TableCell className="text-sm">
+        <TableCell className={`${typographyClassNames['body-01']}`}>
           {providerModel?.getId() ? (
             <VersionIndicator id={providerModel.getId()} />
           ) : (
-            <span className="text-sm text-muted">-</span>
+            <span className={`${typographyClassNames['body-01']} text-muted`}>
+              -
+            </span>
           )}
         </TableCell>
       )}
       {endpointAction.visibleColumn('getTags') && (
-        <TableCell className="text-sm">
+        <TableCell className={`${typographyClassNames['body-01']}`}>
           {tags.length > 0 ? (
             <div className="flex flex-wrap gap-1">
               {visibleTags.map(tag => (
@@ -96,39 +106,53 @@ export const SingleEndpoint: FC<SingleEndpointProps> = ({ endpoint }) => {
               )}
             </div>
           ) : (
-            <span className="text-sm text-muted">-</span>
+            <span className={`${typographyClassNames['body-01']} text-muted`}>
+              -
+            </span>
           )}
         </TableCell>
       )}
       {endpointAction.visibleColumn('getCount') && (
-        <TableCell className="min-w-28 whitespace-nowrap text-sm tabular-nums">
+        <TableCell
+          className={`${typographyClassNames['body-01']} min-w-28 whitespace-nowrap tabular-nums`}
+        >
           {formatInteger(parseMetric(analytics?.getCount()))}
         </TableCell>
       )}
       {endpointAction.visibleColumn('getErrorRate') && (
-        <TableCell className="min-w-36 whitespace-nowrap text-sm">
+        <TableCell
+          className={`${typographyClassNames['body-01']} min-w-36 whitespace-nowrap`}
+        >
           <span className={cn('tabular-nums', errorRateClass(errorRate))}>
             {formatPercent(errorRate)}
           </span>
         </TableCell>
       )}
       {endpointAction.visibleColumn('getP50') && (
-        <TableCell className="min-w-32 whitespace-nowrap font-mono text-[13px] tabular-nums">
+        <TableCell
+          className={`${typographyClassNames['code-02']} min-w-32 whitespace-nowrap tabular-nums`}
+        >
           {formatLatency(analytics?.getP50latency())}
         </TableCell>
       )}
       {endpointAction.visibleColumn('getP99') && (
-        <TableCell className="min-w-32 whitespace-nowrap font-mono text-[13px] tabular-nums">
+        <TableCell
+          className={`${typographyClassNames['code-02']} min-w-32 whitespace-nowrap tabular-nums`}
+        >
           {formatLatency(analytics?.getP99latency())}
         </TableCell>
       )}
       {endpointAction.visibleColumn('getCost') && (
-        <TableCell className="min-w-28 whitespace-nowrap font-mono text-[13px] tabular-nums">
+        <TableCell
+          className={`${typographyClassNames['code-02']} min-w-28 whitespace-nowrap tabular-nums`}
+        >
           {formatCurrency(totalCost)}
         </TableCell>
       )}
       {endpointAction.visibleColumn('getMRR') && (
-        <TableCell className="min-w-36 whitespace-nowrap text-[13px]">
+        <TableCell
+          className={`${typographyClassNames['body-01']} min-w-36 whitespace-nowrap`}
+        >
           {lastActivity &&
           lastActivity.toDate().getTime() > new Date('1970-01-01').getTime() ? (
             toHumanReadableRelativeTime(lastActivity)
@@ -138,7 +162,7 @@ export const SingleEndpoint: FC<SingleEndpointProps> = ({ endpoint }) => {
         </TableCell>
       )}
       {endpointAction.visibleColumn('getCreatedActor') && (
-        <TableCell className="text-sm">
+        <TableCell className={`${typographyClassNames['body-01']}`}>
           <span className="capitalize">
             {auditActorLabel(createdAuditActor(providerModel))}
           </span>

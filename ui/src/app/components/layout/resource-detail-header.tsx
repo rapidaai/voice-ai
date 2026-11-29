@@ -5,7 +5,7 @@ import {
   BreadcrumbItem,
   Button,
   HeaderGlobalBar,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 
 interface ResourceDetailHeaderProps {
   collectionHref: string;
@@ -50,6 +50,7 @@ export function ResourceDetailHeader({
         {resourceMetadata}
       </div>
       <HeaderGlobalBar
+        role="toolbar"
         aria-label={actionsLabel}
         className="h-full items-center"
       >

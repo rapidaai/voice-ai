@@ -1,5 +1,4 @@
-import { Content } from '@rapidaai/react';
-import { KnowledgeDocument } from '@rapidaai/react';
+import { DocumentContent, KnowledgeDocument } from '@rapidaai/react';
 import {
   RapidaDocumentPreProcessing,
   RapidaDocumentSource,
@@ -171,7 +170,7 @@ export type CreateKnowledgeDocumentType = {
     knowledgeId: string,
     documentSource: RapidaDocumentSource,
     datasource: string,
-    contents: Array<Content>,
+    contents: Array<DocumentContent>,
     projectId: string,
     token: string,
     userId: string,

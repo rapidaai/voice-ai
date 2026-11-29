@@ -18,6 +18,7 @@ import {
   IconOnlyButton,
   Pagination,
   Text,
+  typographyClassNames,
 } from '@/app/components/ui/primitives';
 
 import {
@@ -31,7 +32,7 @@ import {
   TableToolbarContent,
   Loading,
   Link,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Renew, View, Launch, ToolKit } from '@carbon/icons-react';
 import { EmptyState } from '@/app/components/ui/feedback';
 import { ToolLogQuerySearch } from './tool-query-search';
@@ -146,10 +147,12 @@ export function ListingPage() {
                 {activities.map((at, idx) => (
                   <TableRow key={idx}>
                     {visibleColumn('assistant_id') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <Link
                           href={`/deployment/assistant/${at.getAssistantid()}`}
-                          className="!text-sm !inline-flex !items-center !gap-1"
+                          className={`${typographyClassNames['body-01']} !inline-flex !items-center !gap-1`}
                         >
                           <span>{at.getAssistantid()}</span>
                           <Launch size={12} />
@@ -157,10 +160,12 @@ export function ListingPage() {
                       </TableCell>
                     )}
                     {visibleColumn('assistant_conversation_id') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <Link
                           href={`/deployment/assistant/${at.getAssistantid()}/sessions/${at.getAssistantconversationid()}`}
-                          className="!text-sm !inline-flex !items-center !gap-1"
+                          className={`${typographyClassNames['body-01']} !inline-flex !items-center !gap-1`}
                         >
                           <span>{at.getAssistantconversationid()}</span>
                           <Launch size={12} />
@@ -168,17 +173,25 @@ export function ListingPage() {
                       </TableCell>
                     )}
                     {visibleColumn('assistant_tool_name') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         {at.getAssistanttoolname()}
                       </TableCell>
                     )}
                     {visibleColumn('tool_call_id') && (
-                      <TableCell className="text-[13px]">
-                        <span className="font-mono">{at.getToolcallid()}</span>
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
+                        <span className={`${typographyClassNames['code-02']}`}>
+                          {at.getToolcallid()}
+                        </span>
                       </TableCell>
                     )}
                     {visibleColumn('action') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <div className="flex items-center gap-0">
                           <IconOnlyButton
                             kind="ghost"
@@ -203,17 +216,23 @@ export function ListingPage() {
                       </TableCell>
                     )}
                     {visibleColumn('status') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <CarbonStatusIndicator state={at.getStatus()} />
                       </TableCell>
                     )}
                     {visibleColumn('time_taken') && (
-                      <TableCell className="font-mono text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['code-02']}`}
+                      >
                         {formatNanoToReadableMilli(at.getTimetaken())}
                       </TableCell>
                     )}
                     {visibleColumn('created_date') && (
-                      <TableCell className="text-[13px] whitespace-nowrap">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                      >
                         {at.getCreateddate() &&
                           toHumanReadableDateTime(at.getCreateddate()!)}
                       </TableCell>

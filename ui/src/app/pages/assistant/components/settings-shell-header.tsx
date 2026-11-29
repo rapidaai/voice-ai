@@ -4,7 +4,7 @@ import {
   HeaderGlobalAction,
   HeaderGlobalBar,
   HeaderName,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { CompactPageHeader } from '@/app/components/layout/compact-page-header';
 import { Text } from '@/app/components/ui/primitives';
 

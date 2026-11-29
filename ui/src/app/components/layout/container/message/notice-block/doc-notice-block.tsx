@@ -4,6 +4,8 @@ import { Link } from '@carbon/react';
 import { useDocumentationUrl } from '@/theme/documentation-url';
 import { cn } from '@/utils';
 
+import { typographyClassNames } from '@/app/components/ui/primitives';
+
 interface DocNoticeBlockProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
   docPath?: string;
@@ -35,12 +37,16 @@ export function DocNoticeBlock({
         size={20}
         className="shrink-0 text-support-info "
       />
-      <span className="flex-1 text-sm text-foreground">{children}</span>
+      <span
+        className={`${typographyClassNames['body-01']} flex-1 text-foreground`}
+      >
+        {children}
+      </span>
       <Link
         href={docUrl ?? configuredDocUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="!font-semibold shrink-0"
+        className={`${typographyClassNames['heading-01']} shrink-0`}
       >
         {linkText}
       </Link>

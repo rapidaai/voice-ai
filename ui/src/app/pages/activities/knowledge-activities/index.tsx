@@ -20,6 +20,7 @@ import {
   IconOnlyButton,
   Pagination,
   Text,
+  typographyClassNames,
 } from '@/app/components/ui/primitives';
 import { Renew, View, DataBase } from '@carbon/icons-react';
 import { EmptyState } from '@/app/components/ui/feedback';
@@ -35,7 +36,7 @@ import {
   TableToolbarContent,
   TableToolbarSearch,
   Loading,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { TableLink } from '@/app/components/ui/table';
 
 export function ListingPage() {
@@ -175,7 +176,9 @@ export function ListingPage() {
                       <TableCell>{at.getDocumentcount()}</TableCell>
                     )}
                     {visibleColumn('time_taken') && (
-                      <TableCell className="!font-mono !text-xs">
+                      <TableCell
+                        className={`${typographyClassNames['code-01']}`}
+                      >
                         {formatNanoToReadableMilli(at.getTimetaken())}
                       </TableCell>
                     )}
@@ -185,7 +188,9 @@ export function ListingPage() {
                       </TableCell>
                     )}
                     {visibleColumn('created_date') && (
-                      <TableCell className="!text-xs whitespace-nowrap">
+                      <TableCell
+                        className={`${typographyClassNames['label-01']} whitespace-nowrap`}
+                      >
                         {at.getCreateddate() &&
                           toHumanReadableDateTime(at.getCreateddate()!)}
                       </TableCell>

@@ -1,6 +1,6 @@
 import { Endpoint, EndpointProviderModel } from '@rapidaai/react';
 import { Code, SourceControl } from '@carbon/icons-react';
-import { HeaderGlobalAction } from '@carbon/react';
+import { HeaderGlobalAction } from '@/app/components/ui/primitives/carbon';
 import { useNavigate } from 'react-router-dom';
 
 import { EndpointActivityDashboard } from './endpoint-activity-dashboard';

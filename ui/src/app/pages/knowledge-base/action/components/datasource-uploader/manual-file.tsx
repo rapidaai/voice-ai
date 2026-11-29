@@ -1,4 +1,7 @@
-import { GhostButton } from '@/app/components/ui/primitives';
+import {
+  GhostButton,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import SingleRowWrapper from '@/app/components/layout/wrapper/single-row-wrapper';
 import { useCreateKnowledgeDocumentPageStore } from '@/stores/knowledge/create-knowledge-document.store';
 import { formatFileSize } from '@/utils/format';
@@ -83,7 +86,9 @@ export const ManualFile: FC<ManualFileProps> = ({
           <div className="p-4 border rounded-[4px] bg-surface/10 backdrop-blur-sm">
             <Upload className="h-8 w-8 flex-no-shrink opacity-60" />
           </div>
-          <p className="cursor-pointer opacity-70 text-base font-medium">
+          <p
+            className={`${typographyClassNames['heading-02']} cursor-pointer opacity-70`}
+          >
             <span className="underline text-support-info ">Drag and drop</span>{' '}
             files here <br /> or select a file from your computer
           </p>
@@ -91,19 +96,23 @@ export const ManualFile: FC<ManualFileProps> = ({
             {knowledgeDocuments.map((knowledgeDocument, idx) => {
               return (
                 <SingleRowWrapper
-                  className="text-sm font-medium group w-full pl-2 bg-surface "
+                  className={`${typographyClassNames['heading-01']} group w-full pl-2 bg-surface`}
                   onClick={e => e.preventDefault()}
                   key={`kd-${idx}`}
                 >
                   <div className="flex items-center">
                     <Document className="w-5 h-5" />
-                    <span className="inline-block pl-2 font-medium">
+                    <span
+                      className={`${typographyClassNames['heading-01']} inline-block pl-2`}
+                    >
                       {knowledgeDocument.name}
                     </span>
                     <span>
                       <DotMark className="w-5 h-5 opacity-75" />
                     </span>
-                    <span className="inline-block pl-2 font-medium">
+                    <span
+                      className={`${typographyClassNames['heading-01']} inline-block pl-2`}
+                    >
                       {formatFileSize(knowledgeDocument.size)}
                     </span>
                   </div>

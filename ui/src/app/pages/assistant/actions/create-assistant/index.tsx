@@ -6,7 +6,10 @@ import {
   CreateFullPageWithGlobalHeader,
   TagInput,
 } from '@/app/components/ui/composites';
-import { PrimaryButton } from '@/app/components/ui/primitives';
+import {
+  PrimaryButton,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import {
   Table,
   TableHead,
@@ -22,7 +25,7 @@ import {
   RadioButton,
   Tag,
   Button,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import {
   Assistant,
   CreateAssistantProviderRequest,
@@ -466,13 +469,19 @@ export function CreateAssistantPage() {
                   onClick={() => setTemplateModalOpen(true)}
                 >
                   <div className="flex flex-col gap-1 min-w-0">
-                    <span className="text-[10px] font-semibold tracking-[0.12em] uppercase text-muted">
+                    <span
+                      className={`${typographyClassNames['label-01']} uppercase text-muted`}
+                    >
                       Quick start
                     </span>
-                    <span className="text-sm font-medium text-foreground ">
+                    <span
+                      className={`${typographyClassNames['heading-01']} text-foreground`}
+                    >
                       Usecase Template
                     </span>
-                    <span className="text-xs text-muted leading-relaxed">
+                    <span
+                      className={`${typographyClassNames['label-01']} text-muted`}
+                    >
                       Browse 8 pre-configured assistant templates and auto-fill
                       your form.
                     </span>
@@ -732,7 +741,9 @@ export function CreateAssistantPage() {
         >
           <div className="max-w-2xl px-8 pb-8 pt-8">
             <Stack gap={7}>
-              <p className="text-[10px] font-semibold tracking-[0.12em] uppercase text-muted ">
+              <p
+                className={`${typographyClassNames['label-01']} uppercase text-muted`}
+              >
                 Identity
               </p>
               <TextInput
@@ -752,7 +763,9 @@ export function CreateAssistantPage() {
                 rows={4}
                 helperText="Provide a description to explain what this assistant is about."
               />
-              <p className="text-[10px] font-semibold tracking-[0.12em] uppercase text-muted ">
+              <p
+                className={`${typographyClassNames['label-01']} uppercase text-muted`}
+              >
                 Labels
               </p>
               <TagInput

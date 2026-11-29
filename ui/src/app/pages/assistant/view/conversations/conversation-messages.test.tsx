@@ -18,6 +18,9 @@ jest.mock('@/app/components/ui/primitives', () => ({
   GhostButton: ({ iconDescription }: { iconDescription: string }) => (
     <button type="button">{iconDescription}</button>
   ),
+  typographyClassNames: jest.requireActual(
+    '@/app/components/ui/primitives/text',
+  ).typographyClassNames,
 }));
 
 jest.mock('@/app/components/ui/composites/audio-player', () => ({
