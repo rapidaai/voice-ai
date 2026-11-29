@@ -5,7 +5,7 @@ import {
   InlineNotification,
   SkeletonPlaceholder,
   SkeletonText,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Area,
@@ -21,7 +21,7 @@ import { listEndpointLogs } from '@/clients/endpoint.client';
 import { useCredential } from '@/hooks/use-credential';
 import { toDate, toDateString } from '@/utils/date';
 import { getTotalTokenMetric } from '@/utils/metadata';
-import { Dropdown } from '@/app/components/ui/primitives';
+import { Dropdown, typographyClassNames } from '@/app/components/ui/primitives';
 import {
   pageCardSurfaceClassName,
   pageContentBoundaryClassName,
@@ -70,7 +70,9 @@ function MetricTile(props: {
   return (
     <article className={`${pageCardSurfaceClassName} h-[156px]`}>
       <div className="flex h-10 items-center border-b border-border-subtle px-4 ">
-        <h3 className="truncate text-sm font-semibold text-foreground ">
+        <h3
+          className={`${typographyClassNames['heading-01']} truncate text-foreground`}
+        >
           {props.title}
         </h3>
       </div>
@@ -89,17 +91,31 @@ function MetricTile(props: {
         ) : (
           <>
             <div>
-              <p className="truncate text-xs text-muted">{props.label}</p>
+              <p
+                className={`${typographyClassNames['label-01']} truncate text-muted`}
+              >
+                {props.label}
+              </p>
               <div className="mt-2 flex items-baseline gap-1">
-                <span className="text-4xl font-light leading-none tabular-nums text-foreground ">
+                <span
+                  className={`${typographyClassNames['heading-06']} tabular-nums text-foreground`}
+                >
                   {props.value}
                 </span>
                 {props.unit && (
-                  <span className="text-sm text-muted">{props.unit}</span>
+                  <span
+                    className={`${typographyClassNames['body-01']} text-muted`}
+                  >
+                    {props.unit}
+                  </span>
                 )}
               </div>
             </div>
-            <p className="truncate text-xs text-muted">{props.description}</p>
+            <p
+              className={`${typographyClassNames['label-01']} truncate text-muted`}
+            >
+              {props.description}
+            </p>
           </>
         )}
       </div>
@@ -181,7 +197,9 @@ function RequestDetailsCard(props: {
   return (
     <section className={`${pageCardSurfaceClassName} h-[310px]`}>
       <div className="flex h-12 items-center border-b border-border-subtle px-4 ">
-        <h2 className="truncate text-sm font-semibold text-foreground ">
+        <h2
+          className={`${typographyClassNames['heading-01']} truncate text-foreground`}
+        >
           Request details
         </h2>
       </div>
@@ -199,16 +217,26 @@ function RequestDetailsCard(props: {
           </>
         ) : (
           <>
-            <p className="text-xs text-muted">Avg request latency</p>
+            <p className={`${typographyClassNames['label-01']} text-muted`}>
+              Avg request latency
+            </p>
             <div className="mt-2 flex items-baseline gap-1">
-              <span className="text-4xl font-light leading-none tabular-nums text-foreground ">
+              <span
+                className={`${typographyClassNames['heading-06']} tabular-nums text-foreground`}
+              >
                 {unavailable ?? averageLatency ?? '--'}
               </span>
               {!unavailable && averageLatency !== undefined && (
-                <span className="text-sm text-muted">ms</span>
+                <span
+                  className={`${typographyClassNames['body-01']} text-muted`}
+                >
+                  ms
+                </span>
               )}
             </div>
-            <p className="mt-2 text-xs text-muted">
+            <p
+              className={`${typographyClassNames['label-01']} mt-2 text-muted`}
+            >
               Average across the latest {props.logs.length || 0} requests
             </p>
             <div className="mt-5 divide-y divide-border-subtle border-t border-border-subtle ">
@@ -224,8 +252,14 @@ function RequestDetailsCard(props: {
                   key={row.label}
                   className="flex items-center justify-between gap-4 py-2.5"
                 >
-                  <span className="text-sm text-muted ">{row.label}</span>
-                  <span className="text-sm font-semibold tabular-nums text-foreground ">
+                  <span
+                    className={`${typographyClassNames['body-01']} text-muted`}
+                  >
+                    {row.label}
+                  </span>
+                  <span
+                    className={`${typographyClassNames['heading-01']} tabular-nums text-foreground`}
+                  >
                     {row.value}
                   </span>
                 </div>
@@ -372,10 +406,12 @@ export function EndpointActivityDashboard({
     >
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-xs text-muted">Dashboard</p>
+          <p className={`${typographyClassNames['label-01']} text-muted`}>
+            Dashboard
+          </p>
           <h1
             id="endpoint-activity-title"
-            className="text-2xl font-normal text-foreground "
+            className={`${typographyClassNames['heading-04']} text-foreground`}
           >
             Endpoint Activity
           </h1>
@@ -437,7 +473,7 @@ export function EndpointActivityDashboard({
           <div className="flex h-12 items-center justify-between border-b border-border-subtle px-4 ">
             <h2
               id="recent-requests-title"
-              className="text-sm font-semibold text-foreground "
+              className={`${typographyClassNames['heading-01']} text-foreground`}
             >
               Request latency
             </h2>
@@ -476,10 +512,14 @@ export function EndpointActivityDashboard({
             </div>
           ) : logs.length === 0 ? (
             <div className="flex h-[262px] flex-col items-start justify-center px-4 py-6">
-              <h3 className="text-base font-semibold text-foreground">
+              <h3
+                className={`${typographyClassNames['heading-02']} text-foreground`}
+              >
                 No requests yet
               </h3>
-              <p className="mt-1 max-w-lg text-sm text-muted">
+              <p
+                className={`${typographyClassNames['body-01']} mt-1 max-w-lg text-muted`}
+              >
                 Run this endpoint in the playground. Its status, latency, and
                 token usage will appear here.
               </p>

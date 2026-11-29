@@ -18,7 +18,10 @@ import {
   ChartLine,
 } from '@carbon/icons-react';
 import { useGlobalNavigation } from '@/hooks/use-global-navigator';
-import { GhostButton } from '@/app/components/ui/primitives';
+import {
+  GhostButton,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { CompactPageHeader } from '@/app/components/layout/compact-page-header';
 import { cn } from '@/utils';
 import { CarbonStatusIndicator } from '@/app/components/ui/feedback';
@@ -33,7 +36,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 
 // ── Tab definitions ───────────────────────────────────────────────────────────
 
@@ -139,7 +142,9 @@ export function ConversationDetailPage() {
           <div className="flex flex-col divide-y divide-border-subtle ">
             {items.map((x, idx) => (
               <div key={idx} className="px-6 py-4 space-y-3 bg-surface ">
-                <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted">
+                <p
+                  className={`${typographyClassNames['label-01']} uppercase text-muted`}
+                >
                   {x.getKey().replace('.', ' › ')}
                 </p>
                 <JsonViewer data={x.getValue()} />
@@ -355,9 +360,13 @@ export function ConversationDetailPage() {
             iconDescription="Back to sessions"
             onClick={() => navigator.goToAssistantSessionList(assistantId!)}
           />
-          <span className="text-sm font-medium text-muted">Sessions</span>
+          <span className={`${typographyClassNames['heading-01']} text-muted`}>
+            Sessions
+          </span>
           <span className="text-muted ">/</span>
-          <span className="text-sm font-medium text-foreground font-mono truncate">
+          <span
+            className={`${typographyClassNames['code-02']} text-foreground truncate`}
+          >
             {sessionId}
           </span>
         </div>
@@ -410,13 +419,15 @@ const DataField = ({
   mono?: boolean;
 }) => (
   <div>
-    <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted mb-1">
+    <p
+      className={`${typographyClassNames['label-01']} uppercase text-muted mb-1`}
+    >
       {label}
     </p>
     <p
       className={cn(
-        'text-sm text-foreground leading-relaxed',
-        mono && 'font-mono',
+        `${typographyClassNames['body-01']} text-foreground`,
+        mono && `${typographyClassNames['code-02']}`,
       )}
     >
       {value ?? '—'}
@@ -484,7 +495,7 @@ const JsonViewer = ({ data, preview = false }: JsonViewerProps) => {
 
   if (isSimpleResult) {
     return (
-      <p className="text-sm text-foreground leading-relaxed">
+      <p className={`${typographyClassNames['body-01']} text-foreground`}>
         {parsedData.result}
       </p>
     );
@@ -497,10 +508,12 @@ const JsonViewer = ({ data, preview = false }: JsonViewerProps) => {
           key={index}
           className="border-l-2 border-primary bg-primary/5 pl-4 py-2"
         >
-          <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted mb-1 capitalize">
+          <p
+            className={`${typographyClassNames['label-01']} uppercase text-muted mb-1 capitalize`}
+          >
             {insight.key}
           </p>
-          <p className="text-sm text-foreground leading-relaxed">
+          <p className={`${typographyClassNames['body-01']} text-foreground`}>
             {formatValue(insight.value, insight.type)}
           </p>
         </div>

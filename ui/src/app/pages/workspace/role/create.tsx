@@ -11,13 +11,13 @@ import {
   ProgressIndicator,
   ProgressStep,
   Search,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import {
   NoDataEmptyState,
   NotFoundEmptyState,
   preview__AddSelect as AddSelect,
   preview__Tearsheet as Tearsheet,
-} from '@carbon/ibm-products';
+} from '@/app/components/ui/composites/carbon-access-role';
 import { Helmet } from '@/app/components/app-shell/helmet';
 import { ActionNotification, Notification } from '@/app/components/ui/feedback';
 import {

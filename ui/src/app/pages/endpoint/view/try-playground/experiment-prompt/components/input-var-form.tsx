@@ -3,8 +3,14 @@ import React from 'react';
 import p from 'google-protobuf/google/protobuf/any_pb';
 import { cn } from '@/utils';
 import { InputVarType } from '@/models/common';
-import { InlineNotification, Tag, TextArea, TextInput } from '@carbon/react';
+import {
+  InlineNotification,
+  Tag,
+  TextInput,
+} from '@/app/components/ui/primitives/carbon';
 import type { UseFormRegisterReturn } from 'react-hook-form';
+
+import { TextArea, typographyClassNames } from '@/app/components/ui/primitives';
 
 export const ENDPOINT_PLAYGROUND_EDITABLE_TYPES = [
   InputVarType.stringInput,
@@ -98,7 +104,7 @@ function renderVariableInput({
       <TextArea
         {...commonProps}
         rows={getRows(type)}
-        className={cn(type === InputVarType.json && '[&_textarea]:font-mono')}
+        isCode={type === InputVarType.json}
       />
     );
   }
@@ -139,13 +145,15 @@ export function EndpointArgumentField(props: {
       >
         <span className="min-w-0">
           <span
-            className="block truncate font-mono text-sm font-semibold text-foreground"
+            className={`${typographyClassNames['code-02']} block truncate text-foreground`}
             title={variable.getName()}
           >
             {`{{${variable.getName()}}}`}
           </span>
           {variable.getDefaultvalue() && (
-            <span className="mt-1 block text-xs text-muted">
+            <span
+              className={`${typographyClassNames['label-01']} mt-1 block text-muted`}
+            >
               Default value loaded
             </span>
           )}
@@ -186,10 +194,14 @@ export function EndpointArgumentList(props: {
     return (
       <div className="flex min-h-[14rem] items-center justify-center bg-layer px-6 text-center">
         <div>
-          <p className="text-sm font-semibold text-foreground">
+          <p
+            className={`${typographyClassNames['heading-01']} text-foreground`}
+          >
             No arguments defined
           </p>
-          <p className="mt-1 max-w-sm text-sm text-muted">
+          <p
+            className={`${typographyClassNames['body-01']} mt-1 max-w-sm text-muted`}
+          >
             This endpoint does not expose prompt variables.
           </p>
         </div>

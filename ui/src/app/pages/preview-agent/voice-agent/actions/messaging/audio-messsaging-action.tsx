@@ -8,7 +8,10 @@ import {
   Chat,
   StopFilledAlt,
 } from '@carbon/icons-react';
-import { GhostButton } from '@/app/components/ui/primitives';
+import {
+  GhostButton,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import {
   useConnectAgent,
   MultibandAudioVisualizerComponent,
@@ -106,7 +109,9 @@ export const AudioMessagingAction: FC<AudioMessagingActionProps> = ({
             ) : (
               <Microphone size={16} className="shrink-0" />
             )}
-            <span className="max-w-0 group-hover:max-w-[120px] overflow-hidden transition-all duration-200 whitespace-nowrap group-hover:ml-2 text-sm font-medium">
+            <span
+              className={`${typographyClassNames['heading-01']} max-w-0 group-hover:max-w-[120px] overflow-hidden transition-all duration-200 whitespace-nowrap group-hover:ml-2`}
+            >
               {isMuted ? 'Unmute' : 'Mute'}
             </span>
           </button>
@@ -129,7 +134,9 @@ export const AudioMessagingAction: FC<AudioMessagingActionProps> = ({
               FlyoutContent={
                 <div className="flex flex-col rounded-[2px] w-[300px] overflow-hidden bg-surface border-subtle border shadow-lg border-border-subtle">
                   <div className="px-3 py-2 border-b border-border-subtle ">
-                    <span className="text-xs font-semibold text-muted uppercase tracking-wide">
+                    <span
+                      className={`${typographyClassNames['label-01']} text-muted uppercase`}
+                    >
                       Select Microphone
                     </span>
                   </div>
@@ -140,7 +147,7 @@ export const AudioMessagingAction: FC<AudioMessagingActionProps> = ({
                         <button
                           key={device.deviceId || idx}
                           className={cn(
-                            'w-full text-left rounded-[2px] px-3 py-2.5 text-sm transition-all duration-150',
+                            `${typographyClassNames['body-01']} w-full text-left rounded-[2px] px-3 py-2.5 transition-all duration-150`,
                             'flex items-center justify-between gap-2',
                             isActive
                               ? 'bg-primary text-on-primary'
@@ -166,7 +173,9 @@ export const AudioMessagingAction: FC<AudioMessagingActionProps> = ({
             >
               {isOpen => (
                 <div className="flex items-center gap-1 px-2 py-2 rounded-[2px] hover:bg-primary/10 transition-colors">
-                  <span className="text-xs font-medium text-muted max-w-[120px] truncate">
+                  <span
+                    className={`${typographyClassNames['label-01']} text-muted max-w-[120px] truncate`}
+                  >
                     {activeDeviceLabel}
                   </span>
                   <ChevronDown
@@ -198,7 +207,9 @@ export const AudioMessagingAction: FC<AudioMessagingActionProps> = ({
             className="group h-10 px-3 flex items-center justify-center bg-support-error hover:bg-support-error disabled:opacity-50 text-inverse transition-all duration-200 cursor-pointer"
           >
             <StopFilledAlt size={16} className="shrink-0" />
-            <span className="max-w-0 group-hover:max-w-[80px] overflow-hidden transition-all duration-200 whitespace-nowrap group-hover:ml-2 text-sm font-medium">
+            <span
+              className={`${typographyClassNames['heading-01']} max-w-0 group-hover:max-w-[80px] overflow-hidden transition-all duration-200 whitespace-nowrap group-hover:ml-2`}
+            >
               {isConnecting ? 'Connecting' : 'Stop'}
             </span>
           </button>

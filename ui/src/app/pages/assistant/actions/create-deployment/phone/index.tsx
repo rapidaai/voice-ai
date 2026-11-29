@@ -44,7 +44,7 @@ import {
   SecondaryButton,
   GhostButton,
 } from '@/app/components/ui/primitives';
-import { ButtonSet } from '@carbon/react';
+import { ButtonSet } from '@/app/components/ui/primitives/carbon';
 import {
   createAssistantDeploymentByType,
   getAssistantDeploymentByType,

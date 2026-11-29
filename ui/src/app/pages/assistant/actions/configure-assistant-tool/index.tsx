@@ -30,10 +30,12 @@ import {
   TableBatchAction,
   TableSelectRow,
   Tag,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { toHumanReadableDateTime } from '@/utils/date';
 import { AssistantSettingsShellHeader } from '@/app/pages/assistant/components/settings-shell-header';
 import { TableSection } from '@/app/components/layout/sections/table-section';
+
+import { typographyClassNames } from '@/app/components/ui/primitives';
 
 const headers = [
   { key: 'name', header: 'Name' },
@@ -271,10 +273,14 @@ const ConfigureAssistantTool: FC<{ assistantId: string }> = ({
                               <TableSelectRow
                                 {...getSelectionProps({ row: tableRow })}
                               />
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 {tool.getName()}
                               </TableCell>
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 <div className="flex items-center gap-1">
                                   {methodMeta && (
                                     <Tag size="sm" type="gray">
@@ -301,10 +307,14 @@ const ConfigureAssistantTool: FC<{ assistantId: string }> = ({
                                   )}
                                 </div>
                               </TableCell>
-                              <TableCell className="max-w-[360px] truncate text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']} max-w-[360px] truncate`}
+                              >
                                 {tool.getDescription()}
                               </TableCell>
-                              <TableCell className="text-[13px] whitespace-nowrap">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                              >
                                 {tool.getCreateddate()
                                   ? toHumanReadableDateTime(
                                       tool.getCreateddate()!,

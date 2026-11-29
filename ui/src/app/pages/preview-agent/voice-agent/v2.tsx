@@ -48,7 +48,6 @@ import {
   Dropdown,
   FluidForm,
   FluidNumberInput,
-  FluidTextArea,
   FluidTextInput,
   HeaderGlobalAction,
   HeaderGlobalBar,
@@ -64,12 +63,14 @@ import {
   ToggletipActions,
   ToggletipButton,
   ToggletipContent,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import {
   CopyButton,
+  FluidTextArea,
   IconOnlyButton,
   PrimaryButton,
   Text,
+  typographyClassNames,
 } from '@/app/components/ui/primitives';
 import { CompactPageHeader } from '@/app/components/layout/compact-page-header';
 import { ConfirmDialog } from '@/app/components/dialogs/shared';
@@ -1118,7 +1119,7 @@ function PreviewVoiceAgentV2Workspace({
                 <div
                   role="status"
                   aria-live="polite"
-                  className="flex min-h-10 min-w-40 flex-1 items-center gap-2 px-2 text-sm text-foreground"
+                  className={`${typographyClassNames['body-01']} flex min-h-10 min-w-40 flex-1 items-center gap-2 px-2 text-foreground`}
                 >
                   {isVoiceMuted ? (
                     <MicrophoneOff size={16} />
@@ -1280,7 +1281,7 @@ function PreviewVoiceAgentV2Workspace({
   return (
     <div
       className={cn(
-        'flex min-h-0 flex-col bg-surface text-sm',
+        `${typographyClassNames['body-01']} flex min-h-0 flex-col bg-surface`,
         embedded ? 'h-full' : 'h-dvh',
       )}
     >
@@ -1372,7 +1373,7 @@ function PreviewVoiceAgentV2Workspace({
                 <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-layer pl-4">
                   <h2
                     id="debugger-details-title"
-                    className="min-w-0 truncate text-sm font-semibold text-foreground"
+                    className={`${typographyClassNames['heading-01']} min-w-0 truncate text-foreground`}
                   >
                     Session configuration
                   </h2>
@@ -1412,10 +1413,14 @@ function PreviewVoiceAgentV2Workspace({
                                   size={16}
                                   className="shrink-0 text-icon-secondary"
                                 />
-                                <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                                <span
+                                  className={`${typographyClassNames['heading-01']} min-w-0 flex-1 truncate text-foreground`}
+                                >
                                   {item.label}
                                 </span>
-                                <span className="max-w-36 shrink truncate text-xs text-muted">
+                                <span
+                                  className={`${typographyClassNames['label-01']} max-w-36 shrink truncate text-muted`}
+                                >
                                   {summary}
                                 </span>
                               </span>
@@ -1431,16 +1436,22 @@ function PreviewVoiceAgentV2Workspace({
                                 {item.configuration.map(option => (
                                   <StructuredListRow key={option.id}>
                                     <StructuredListCell className="!w-[48%] !py-2 !pl-4 !pr-2 align-top">
-                                      <span className="block text-sm text-foreground">
+                                      <span
+                                        className={`${typographyClassNames['body-01']} block text-foreground`}
+                                      >
                                         {option.label}
                                       </span>
-                                      <span className="block break-all font-mono text-[0.6875rem] leading-4 text-helper">
+                                      <span
+                                        className={`${typographyClassNames['code-01']} block break-all text-helper`}
+                                      >
                                         {option.key}
                                       </span>
                                     </StructuredListCell>
                                     <StructuredListCell className="min-w-0 !py-2 !pl-2 !pr-4 align-top">
                                       <div className="flex min-w-0 items-start justify-end gap-1 text-right">
-                                        <span className="min-w-0 break-all pt-1.5 text-sm text-foreground">
+                                        <span
+                                          className={`${typographyClassNames['body-01']} min-w-0 break-all pt-1.5 text-foreground`}
+                                        >
                                           {option.value}
                                         </span>
                                         {isCopyableConfigurationKey(
@@ -1471,10 +1482,14 @@ function PreviewVoiceAgentV2Workspace({
                               size={16}
                               className="shrink-0 text-icon-secondary"
                             />
-                            <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                            <span
+                              className={`${typographyClassNames['heading-01']} min-w-0 flex-1 truncate text-foreground`}
+                            >
                               Arguments
                             </span>
-                            <span className="max-w-36 shrink truncate text-xs text-muted">
+                            <span
+                              className={`${typographyClassNames['label-01']} max-w-36 shrink truncate text-muted`}
+                            >
                               {promptVariables.length} variables
                             </span>
                           </span>
@@ -1487,10 +1502,14 @@ function PreviewVoiceAgentV2Workspace({
                           {promptVariables.length === 0 ? (
                             <div className="flex min-h-32 items-center justify-center px-4 text-center">
                               <div>
-                                <p className="text-sm font-semibold text-foreground">
+                                <p
+                                  className={`${typographyClassNames['heading-01']} text-foreground`}
+                                >
                                   No arguments defined
                                 </p>
-                                <p className="mt-1 text-sm text-muted">
+                                <p
+                                  className={`${typographyClassNames['body-01']} mt-1 text-muted`}
+                                >
                                   This assistant does not expose prompt
                                   variables.
                                 </p>
@@ -1509,12 +1528,14 @@ function PreviewVoiceAgentV2Workspace({
                                 );
                                 const labelContent = (
                                   <span className="flex items-center justify-between gap-3">
-                                    <span className="truncate font-mono">
+                                    <span
+                                      className={`${typographyClassNames['code-02']} truncate`}
+                                    >
                                       {label}
                                     </span>
                                     <span
                                       aria-hidden="true"
-                                      className="text-xs font-normal text-helper"
+                                      className={`${typographyClassNames['label-01']} text-helper`}
                                     >
                                       {helperText}
                                     </span>
@@ -1539,7 +1560,9 @@ function PreviewVoiceAgentV2Workspace({
                                       key={variable.name}
                                       className="border-b border-border-subtle bg-field px-4 py-3 last:border-b-0"
                                     >
-                                      <p className="mb-2 font-mono text-sm font-medium text-foreground">
+                                      <p
+                                        className={`${typographyClassNames['code-02']} mb-2 text-foreground`}
+                                      >
                                         {label}
                                       </p>
                                       <InlineNotification
@@ -1568,10 +1591,9 @@ function PreviewVoiceAgentV2Workspace({
                                           : 4
                                       }
                                       value={variable.value}
-                                      className={cn(
-                                        variable.type === InputVarType.json &&
-                                          '[&_textarea]:font-mono',
-                                      )}
+                                      isCode={
+                                        variable.type === InputVarType.json
+                                      }
                                       onChange={onChange}
                                     />
                                   );

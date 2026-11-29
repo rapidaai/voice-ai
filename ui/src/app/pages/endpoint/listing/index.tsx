@@ -28,7 +28,7 @@ import {
   TableToolbar,
   TableToolbarContent,
   Button,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import {
   EndpointQuerySearch,
   getEndpointSearchCriteria,

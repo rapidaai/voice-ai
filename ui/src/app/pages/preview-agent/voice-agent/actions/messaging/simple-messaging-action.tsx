@@ -7,7 +7,10 @@ import {
 import { Send, VoiceMode, StopFilledAlt } from '@carbon/icons-react';
 import { FC, HTMLAttributes } from 'react';
 import { useForm } from 'react-hook-form';
-import { ScalableTextarea } from '@/app/components/ui/primitives';
+import {
+  ScalableTextarea,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { PrimaryButton } from '@/app/components/ui/primitives';
 
 interface SimpleMessagingAcitonProps extends HTMLAttributes<HTMLDivElement> {
@@ -91,7 +94,9 @@ export const SimpleMessagingAction: FC<SimpleMessagingAcitonProps> = ({
               className="group h-10 px-3 flex items-center justify-center bg-support-error hover:bg-support-error disabled:opacity-50 text-inverse transition-all duration-200 cursor-pointer"
             >
               <StopFilledAlt size={16} className="shrink-0" />
-              <span className="max-w-0 group-hover:max-w-15 overflow-hidden transition-all duration-200 whitespace-nowrap group-hover:ml-2 text-sm font-medium">
+              <span
+                className={`${typographyClassNames['heading-01']} max-w-0 group-hover:max-w-15 overflow-hidden transition-all duration-200 whitespace-nowrap group-hover:ml-2`}
+              >
                 Stop
               </span>
             </button>

@@ -10,7 +10,10 @@ import { CreateAssistantAnalysis } from '@/app/pages/assistant/actions/configure
 import { useAssistantAnalysisPageStore } from '@/stores/assistant/actions';
 import { UpdateAssistantAnalysis } from '@/app/pages/assistant/actions/configure-assistant-analysis/update-assistant-analysis';
 import { RecordStatusIndicator } from '@/app/components/ui/feedback';
-import { Pagination } from '@/app/components/ui/primitives';
+import {
+  Pagination,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import {
   Button,
   Table,
@@ -31,7 +34,7 @@ import {
   TableToolbar,
   TableToolbarContent,
   TableToolbarSearch,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { TableSection } from '@/app/components/layout/sections/table-section';
 import { AssistantSettingsShellHeader } from '@/app/pages/assistant/components/settings-shell-header';
 
@@ -382,27 +385,41 @@ const ConfigureAssistantAnalysis: FC<{ assistantId: string }> = ({
                               <TableSelectRow
                                 {...getSelectionProps({ row: tableRow })}
                               />
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 {getAnalysisName(analysis)}
                               </TableCell>
-                              <TableCell className="text-sm">
-                                <span className="font-mono text-[13px]">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
+                                <span
+                                  className={`${typographyClassNames['code-02']}`}
+                                >
                                   {getAnalysisEndpointId(analysis) || '—'}
                                 </span>
                               </TableCell>
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 {getAnalysisEndpointVersion(analysis)}
                               </TableCell>
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 {getAnalysisPriority(analysis)}
                               </TableCell>
-                              <TableCell className="text-sm whitespace-nowrap">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                              >
                                 <RecordStatusIndicator
                                   state={analysis.getStatus()}
                                   textSize={14}
                                 />
                               </TableCell>
-                              <TableCell className="text-[13px] whitespace-nowrap">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                              >
                                 {analysis.getCreateddate()
                                   ? toHumanReadableDateTime(
                                       analysis.getCreateddate()!,

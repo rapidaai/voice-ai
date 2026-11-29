@@ -14,7 +14,7 @@ import {
   Toggletip,
   ToggletipButton,
   ToggletipContent,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { ChevronDown, Information } from '@carbon/icons-react';
 import { CreateFullPageWithHeader } from '@/app/components/ui/composites';
 import { FieldSet } from '@/app/components/ui/primitives';

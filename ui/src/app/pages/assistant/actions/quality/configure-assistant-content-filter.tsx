@@ -5,6 +5,7 @@ import {
   GhostButton,
   InputCheckbox,
   PrimaryButton,
+  typographyClassNames,
 } from '@/app/components/ui/primitives';
 import { Select } from '@/app/components/ui/primitives';
 import { Slider } from '@/app/components/ui/primitives';
@@ -48,7 +49,9 @@ function HarmfulCategoriesTable() {
               aria-label={`${cat.label} category enabled`}
               className="mr-2"
             />
-            <span className="font-medium">{cat.label}</span>
+            <span className={`${typographyClassNames['heading-01']}`}>
+              {cat.label}
+            </span>
           </div>
           <div className="ml-4 w-[120px]">
             <Select
@@ -56,7 +59,7 @@ function HarmfulCategoriesTable() {
               onChange={e => {
                 //   setGroundingAction(e.target.value);
               }}
-              className="text-sm! h-9 pl-3 bg-light-background"
+              className={`${typographyClassNames['body-01']} h-9 pl-3 bg-light-background`}
               // value={groundingAction}
               options={[
                 { name: 'Block', value: 'block' },
@@ -66,7 +69,9 @@ function HarmfulCategoriesTable() {
           </div>
           <div className="flex-1 ml-4">
             <Slider onSlide={e => {}} min={0.0} max={1.0} step={0.01} />
-            <div className="flex text-xs text-muted-foreground justify-between mt-1 px-1">
+            <div
+              className={`${typographyClassNames['label-01']} flex text-muted-foreground justify-between mt-1 px-1`}
+            >
               <span>0.0</span>
               <span>0.25</span>
               <span>0.5</span>
@@ -84,11 +89,11 @@ const HarmfulCategoriesBlock = () => {
   return (
     <>
       <div>
-        <h3 className="text-md font-semibold mb-2">Input</h3>
+        <h3 className={`${typographyClassNames['heading-01']} mb-2`}>Input</h3>
         <HarmfulCategoriesTable />
       </div>
       <div>
-        <h3 className="text-md font-semibold mb-2">Output</h3>
+        <h3 className={`${typographyClassNames['heading-01']} mb-2`}>Output</h3>
         <HarmfulCategoriesTable />
       </div>
     </>
@@ -102,14 +107,16 @@ function PromptAttacksBlock() {
       {/* Placeholder table with two example attacks */}
 
       <div className="flex items-center border-b border-muted py-1 px-1">
-        <div className="w-[160px] font-medium">Jailbreak</div>
+        <div className={`${typographyClassNames['heading-01']} w-[160px]`}>
+          Jailbreak
+        </div>
         <div className="ml-4 w-[120px]">
           <Select
             placeholder={'Action'}
             onChange={e => {
               //   setGroundingAction(e.target.value);
             }}
-            className="text-sm! h-9 pl-3 bg-light-background"
+            className={`${typographyClassNames['body-01']} h-9 pl-3 bg-light-background`}
             // value={groundingAction}
             options={[
               { name: 'Block', value: 'block' },
@@ -119,7 +126,9 @@ function PromptAttacksBlock() {
         </div>
         <div className="flex-1 ml-4">
           <Slider onSlide={e => {}} min={0.0} max={1.0} step={0.01} />
-          <div className="flex text-xs text-muted-foreground justify-between mt-1 px-1">
+          <div
+            className={`${typographyClassNames['label-01']} flex text-muted-foreground justify-between mt-1 px-1`}
+          >
             <span>0.0</span>
             <span>0.25</span>
             <span>0.5</span>
@@ -129,14 +138,16 @@ function PromptAttacksBlock() {
         </div>
       </div>
       <div className="flex items-center py-1 px-1">
-        <div className="w-[160px] font-medium">Prompt injection</div>
+        <div className={`${typographyClassNames['heading-01']} w-[160px]`}>
+          Prompt injection
+        </div>
         <div className="ml-4 w-[120px]">
           <Select
             placeholder={'Action'}
             onChange={e => {
               //   setGroundingAction(e.target.value);
             }}
-            className="text-sm! h-9 pl-3"
+            className={`${typographyClassNames['body-01']} h-9 pl-3`}
             // value={groundingAction}
             options={[
               { name: 'Block', value: 'block' },
@@ -146,7 +157,9 @@ function PromptAttacksBlock() {
         </div>
         <div className="flex-1 ml-4">
           <Slider onSlide={e => {}} min={0.0} max={1.0} step={0.01} />
-          <div className="flex text-xs text-muted-foreground justify-between mt-1 px-1">
+          <div
+            className={`${typographyClassNames['label-01']} flex text-muted-foreground justify-between mt-1 px-1`}
+          >
             <span>0.0</span>
             <span>0.25</span>
             <span>0.5</span>
@@ -179,7 +192,7 @@ export const ConfigureAssistantContentFilterPage = () => {
           </InputGroup>
         </div>
       </div>
-      <PageActionButtonBlock errorMessage={errorMessage}>
+      <PageActionButtonBlock>
         <GhostButton
           size="md"
           onClick={() => {

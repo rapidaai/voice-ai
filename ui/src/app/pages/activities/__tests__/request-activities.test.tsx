@@ -109,7 +109,7 @@ jest.mock('@/stores/activity/webhook-log.store', () => ({
 }));
 
 jest.mock('@/app/pages/assistant/actions/hooks/use-confirmation', () => {
-  const React = require('react');
+  const React = require('react') as typeof import('react');
   return {
     useConfirmDialog: ({ title = 'Confirm' }: { title?: string } = {}) => {
       const [isOpen, setIsOpen] = React.useState(false);
@@ -200,7 +200,7 @@ jest.mock('@/app/components/domain/indicators/http-status', () => ({
 }));
 
 jest.mock('@carbon/react', () => {
-  const React = require('react');
+  const React = require('react') as typeof import('react');
   const Div = ({ children, ...props }: any) =>
     React.createElement('div', props, children);
   return {

@@ -12,7 +12,7 @@ import {
   NumberInput,
   Checkbox,
   Tooltip,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Information } from '@carbon/icons-react';
 import { Slider } from '@/app/components/ui/primitives';
 import { APiHeader } from '@/app/components/domain/external-api/api-header';

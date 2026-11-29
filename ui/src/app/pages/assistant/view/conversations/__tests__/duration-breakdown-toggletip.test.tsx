@@ -34,9 +34,7 @@ jest.mock('@carbon/react', () => ({
 describe('DurationBreakdownToggletip', () => {
   it('uses logical Carbon alignment while presenting duration details', () => {
     render(
-      <DurationBreakdownToggletip
-        conversation={new AssistantConversation()}
-      />,
+      <DurationBreakdownToggletip conversation={new AssistantConversation()} />,
     );
 
     expect(screen.getByTestId('duration-toggletip')).toHaveAttribute(

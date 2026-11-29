@@ -5,14 +5,18 @@ import {
   Select as CarbonSelect,
   SelectItem,
   Slider,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import toast from 'react-hot-toast/headless';
 
 import { useCurrentCredential } from '@/hooks/use-credential';
 import { useGlobalNavigation } from '@/hooks/use-global-navigator';
 import { useConfirmDialog } from '@/app/pages/assistant/actions/hooks/use-confirmation';
 import { Notification } from '@/app/components/ui/feedback';
-import { PrimaryButton, SecondaryButton } from '@/app/components/ui/primitives';
+import {
+  PrimaryButton,
+  SecondaryButton,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { InputGroup } from '@/app/components/ui/primitives';
 import { APiStringHeader } from '@/app/components/domain/external-api/api-header';
 import {
@@ -434,7 +438,9 @@ const AuthenticationFormBase: FC<SharedAuthenticationFormProps> = ({
               </div>
 
               <div>
-                <p className="text-xs font-medium mb-2">Headers</p>
+                <p className={`${typographyClassNames['label-01']} mb-2`}>
+                  Headers
+                </p>
                 <APiStringHeader
                   headerValue={headers}
                   setHeaderValue={value => {

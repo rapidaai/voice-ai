@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Table, TableBody } from '@carbon/react';
+import { Table, TableBody } from '@/app/components/ui/primitives/carbon';
 import { ConversationEventRow } from '../voice-agent';
 
 jest.mock('@uiw/react-markdown-preview', () => ({

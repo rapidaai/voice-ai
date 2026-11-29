@@ -10,7 +10,7 @@ import {
   ToggletipButton,
   ToggletipContent,
   Toggle,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Information } from '@carbon/icons-react';
 import { useDocumentationUrl } from '@/theme/documentation-url';
 

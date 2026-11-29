@@ -1,7 +1,7 @@
 import { KnowledgeDocumentSegment } from '@rapidaai/react';
 import { TablePagination } from '@/app/components/ui/table';
 import { BluredWrapper } from '@/app/components/layout/wrapper/blured-wrapper';
-import { BaseCard } from '@/app/components/ui/primitives';
+import { BaseCard, typographyClassNames } from '@/app/components/ui/primitives';
 import { useRapidaStore } from '@/stores/app';
 import { useKnowledgeDocumentSegmentPageStore } from '@/stores/knowledge/knowledge-document-segment.store';
 import { FC, useCallback, useEffect, useState } from 'react';
@@ -87,7 +87,9 @@ export const DocumentSegments: FC<{
                 <BaseCard key={index} className="p-6 gap-6">
                   {/* Segment header */}
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono text-muted ">
+                    <span
+                      className={`${typographyClassNames['code-01']} text-muted`}
+                    >
                       {segment.getDocumentId().substring(0, 12)}
                     </span>
                     <div className="flex">
@@ -99,7 +101,9 @@ export const DocumentSegments: FC<{
                   </div>
 
                   {/* Segment text */}
-                  <div className="text-sm text-foreground leading-[20px] flex-1">
+                  <div
+                    className={`${typographyClassNames['body-01']} text-foreground flex-1`}
+                  >
                     {parseMarkdown(segment.getText())}
                   </div>
 
@@ -107,7 +111,9 @@ export const DocumentSegments: FC<{
                   {Object.entries(segment.getEntities()?.toObject() || {}).some(
                     ([, values]) => Array.isArray(values) && values.length > 0,
                   ) && (
-                    <div className="flex flex-col gap-3 text-sm border-t border-border-subtle pt-4">
+                    <div
+                      className={`${typographyClassNames['body-01']} flex flex-col gap-3 border-t border-border-subtle pt-4`}
+                    >
                       {Object.entries(
                         segment.getEntities()?.toObject() || {},
                       ).map(
@@ -115,7 +121,9 @@ export const DocumentSegments: FC<{
                           Array.isArray(values) &&
                           values.length > 0 && (
                             <div key={key} className="flex flex-col gap-2">
-                              <span className="text-[10px] font-semibold tracking-[0.12em] uppercase text-muted ">
+                              <span
+                                className={`${typographyClassNames['label-01']} uppercase text-muted`}
+                              >
                                 {key
                                   .replace('List', '')
                                   .replace(/([A-Z])/g, ' $1')
@@ -125,7 +133,7 @@ export const DocumentSegments: FC<{
                                 {values.map((value, i) => (
                                   <span
                                     key={i}
-                                    className="inline-flex items-center h-6 px-3 text-xs font-medium bg-layer text-muted "
+                                    className={`${typographyClassNames['label-01']} inline-flex items-center h-6 px-3 bg-layer text-muted`}
                                   >
                                     {value}
                                   </span>

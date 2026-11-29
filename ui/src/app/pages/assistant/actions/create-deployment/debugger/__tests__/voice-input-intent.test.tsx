@@ -236,7 +236,7 @@ jest.mock('@/app/components/domain/providers/text-to-speech/provider', () => ({
 }));
 
 jest.mock('@/app/pages/assistant/actions/hooks/use-confirmation', () => {
-  const React = require('react');
+  const React = require('react') as typeof import('react');
   return {
     useConfirmDialog: ({
       title = 'Are you sure?',

@@ -5,11 +5,11 @@ import {
   Renew,
   WarningAltFilled,
 } from '@carbon/icons-react';
-import { Checklist } from '@carbon/ibm-products/lib/components/Checklist/Checklist';
+import { Checklist } from '@/app/components/ui/composites/carbon-checklist';
 import type {
   Kind as ChecklistTaskKind,
   Theme as ChecklistTheme,
-} from '@carbon/ibm-products/lib/components/Checklist/Checklist.types';
+} from '@/app/components/ui/composites/carbon-checklist';
 import {
   Button,
   DataTable,
@@ -29,7 +29,7 @@ import {
   Toggletip,
   ToggletipButton,
   ToggletipContent,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import {
   Alignments,
   ChartTheme,
@@ -258,11 +258,7 @@ function PanelHeader({
   return (
     <header className="flex min-h-[76px] flex-col items-start gap-4 border-b border-border-subtle px-6 py-4 sm:flex-row sm:justify-between ">
       <div>
-        <Text
-          as="h2"
-          variant="heading-02"
-          className="font-semibold! text-foreground"
-        >
+        <Text as="h2" variant="heading-02" className="text-foreground">
           {title}
         </Text>
         <Text as="p" variant="helper-text-02" className="mt-1 text-helper">
@@ -346,7 +342,7 @@ function DashboardNoActivity({
           as="h2"
           id="dashboard-getting-started-title"
           variant="heading-05"
-          className="mt-2 font-semibold! text-foreground"
+          className="mt-2 text-foreground"
         >
           {isFirstTimeWorkspace
             ? 'Build your first dashboard insights'
@@ -446,7 +442,7 @@ function MetricCard({ metric }: { metric: DashboardMetric }) {
         <Text
           as="h2"
           variant="heading-compact-01"
-          className="truncate font-semibold! text-foreground"
+          className="truncate text-foreground"
         >
           {metric.label}
         </Text>
@@ -601,11 +597,7 @@ function HealthPanel({ analytics }: { analytics: ProjectDashboardAnalytics }) {
             className="shrink-0 text-support-error"
           />
           <div className="min-w-0">
-            <Text
-              as="p"
-              variant="heading-compact-01"
-              className="font-semibold!"
-            >
+            <Text as="p" variant="heading-compact-01">
               Failed sessions
             </Text>
             <Text as="p" variant="helper-text-01" className="mt-1 text-helper">
@@ -624,11 +616,7 @@ function HealthPanel({ analytics }: { analytics: ProjectDashboardAnalytics }) {
             className="shrink-0 text-support-warning"
           />
           <div className="min-w-0">
-            <Text
-              as="p"
-              variant="heading-compact-01"
-              className="font-semibold!"
-            >
+            <Text as="p" variant="heading-compact-01">
               Slow sessions
             </Text>
             <Text as="p" variant="helper-text-01" className="mt-1 text-helper">
@@ -646,11 +634,7 @@ function HealthPanel({ analytics }: { analytics: ProjectDashboardAnalytics }) {
             className="shrink-0 text-support-success"
           />
           <div className="min-w-0">
-            <Text
-              as="p"
-              variant="heading-compact-01"
-              className="font-semibold!"
-            >
+            <Text as="p" variant="heading-compact-01">
               Healthy assistants
             </Text>
             <Text as="p" variant="helper-text-01" className="mt-1 text-helper">
@@ -682,11 +666,7 @@ function EmptyContent({
         aria-hidden="true"
         className="text-disabled"
       />
-      <Text
-        as="h3"
-        variant="heading-02"
-        className="mt-4 font-semibold! text-foreground"
-      >
+      <Text as="h3" variant="heading-02" className="mt-4 text-foreground">
         {title}
       </Text>
       <Text
@@ -843,10 +823,7 @@ function RecentFailuresTable({
                                 href={failureRoutes.get(row.id)}
                                 className="text-link hover:underline focus:underline"
                               >
-                                <Text
-                                  variant="heading-compact-01"
-                                  className="font-semibold!"
-                                >
+                                <Text variant="heading-compact-01">
                                   {cell.value}
                                 </Text>
                               </a>
@@ -977,10 +954,7 @@ function AssistantsTable({
                                 )}`}
                                 className="text-link hover:underline focus:underline"
                               >
-                                <Text
-                                  variant="heading-compact-01"
-                                  className="font-semibold!"
-                                >
+                                <Text variant="heading-compact-01">
                                   {cell.value}
                                 </Text>
                               </a>

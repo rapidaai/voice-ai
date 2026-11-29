@@ -11,7 +11,7 @@ import {
   SideNavLink,
   SideNavMenu,
   SideNavMenuItem,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Fragment, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import {

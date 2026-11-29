@@ -34,7 +34,7 @@ import {
   TableToolbar,
   TableToolbarContent,
   Tag,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { toHumanReadableDateTime } from '@/utils/date';
 import { DocNoticeBlock } from '@/app/components/layout/container/message/notice-block/doc-notice-block';
 import {
