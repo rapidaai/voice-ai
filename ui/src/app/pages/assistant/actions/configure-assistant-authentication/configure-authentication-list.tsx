@@ -13,7 +13,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Add } from '@carbon/icons-react';
 import toast from 'react-hot-toast/headless';
 
@@ -39,7 +39,11 @@ import {
   updateAssistantConfigurationEnabled,
 } from '@/clients/assistant.client';
 import { AssistantSettingsShellHeader } from '@/app/pages/assistant/components/settings-shell-header';
-import { OverflowMenu, OverflowMenuItem } from '@/app/components/ui/primitives';
+import {
+  OverflowMenu,
+  OverflowMenuItem,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 
 const authenticationConfigurationType = 'authentication';
 
@@ -284,25 +288,33 @@ export const ConfigureAuthenticationList: FC<
               </TableHead>
               <TableBody>
                 <TableRow>
-                  <TableCell className="text-sm whitespace-nowrap">
+                  <TableCell
+                    className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                  >
                     {authentication.getProvider() || 'http'}
                   </TableCell>
-                  <TableCell className="text-sm whitespace-nowrap">
+                  <TableCell
+                    className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                  >
                     {optionMap[AUTH_OPTION_METHOD] || '-'}
                   </TableCell>
                   <UrlTableCell url={optionMap[AUTH_OPTION_ENDPOINT]} />
-                  <TableCell className="text-sm whitespace-nowrap">
+                  <TableCell
+                    className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                  >
                     <RecordStatusIndicator
                       state={authentication.getStatus()}
                       textSize={14}
                     />
                   </TableCell>
-                  <TableCell className="text-[13px] whitespace-nowrap">
+                  <TableCell
+                    className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                  >
                     {authentication.getCreateddate() &&
                       toHumanReadableDateTime(authentication.getCreateddate()!)}
                   </TableCell>
                   <TableCell
-                    className="text-sm whitespace-nowrap"
+                    className={`${typographyClassNames['body-01']} whitespace-nowrap`}
                     onClick={e => e.stopPropagation()}
                   >
                     <OverflowMenu

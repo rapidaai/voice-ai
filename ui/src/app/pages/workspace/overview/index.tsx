@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Helmet } from '@/app/components/app-shell/helmet';
 import { DescriptiveHeading } from '@/app/components/layout/heading/descriptive-heading';
-import { Input } from '@/app/components/ui/primitives';
+import { Input, typographyClassNames } from '@/app/components/ui/primitives';
 import { Label } from '@/app/components/ui/primitives';
 import { ArrowButton } from '@/app/components/ui/primitives/buttons/arrow-button';
 import { DangerTertiaryButton } from '@/app/components/ui/primitives';
@@ -148,10 +148,10 @@ export function OverviewPage() {
           </div>
         </fieldset>
         <fieldset>
-          <h3 className="font-semibold text-lg leading-normal">
+          <h3 className={`${typographyClassNames['heading-03']}`}>
             Organization Contact
           </h3>
-          <p className="text-sm mt-1">
+          <p className={`${typographyClassNames['body-01']} mt-1`}>
             Organization-level alerts, billing updates, and operational
             notifications will be sent to this email.
           </p>

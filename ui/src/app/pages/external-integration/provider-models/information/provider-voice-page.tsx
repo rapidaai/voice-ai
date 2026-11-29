@@ -14,7 +14,7 @@ import {
 import { useAllProviderCredentials } from '@/hooks/use-model';
 import { RapidaProvider } from '@/providers';
 import { Add, ModelAlt } from '@carbon/icons-react';
-import { Tag } from '@carbon/react';
+import { Tag } from '@/app/components/ui/primitives/carbon';
 import { useMemo, useState } from 'react';
 
 export function ProviderVoicePage(props: {

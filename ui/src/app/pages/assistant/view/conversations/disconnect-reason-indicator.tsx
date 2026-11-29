@@ -6,8 +6,10 @@ import {
   Toggletip,
   ToggletipButton,
   ToggletipContent,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { getDisconnectReasonDisplay } from './disconnect-reason';
+
+import { typographyClassNames } from '@/app/components/ui/primitives';
 
 export const DisconnectReasonIndicator = ({
   reason,
@@ -37,11 +39,17 @@ export const DisconnectReasonIndicator = ({
           <Information size={14} className="text-muted " />
         </ToggletipButton>
         <ToggletipContent>
-          <div className="grid max-w-[360px] grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 whitespace-normal text-xs">
+          <div
+            className={`${typographyClassNames['label-01']} grid max-w-[360px] grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 whitespace-normal`}
+          >
             {display.details.map(row => (
               <Fragment key={row.label}>
                 <div className="whitespace-nowrap">{row.label}</div>
-                <div className="break-words font-mono">{row.value}</div>
+                <div
+                  className={`${typographyClassNames['code-02']} break-words`}
+                >
+                  {row.value}
+                </div>
               </Fragment>
             ))}
           </div>

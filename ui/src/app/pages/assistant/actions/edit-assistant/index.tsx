@@ -13,6 +13,7 @@ import {
   Stack,
   TextInput,
   TextArea,
+  typographyClassNames,
 } from '@/app/components/ui/primitives';
 import { PrimaryButton, DangerButton } from '@/app/components/ui/primitives';
 import { CopyButton } from '@/app/components/ui/primitives';
@@ -20,7 +21,7 @@ import {
   Toggletip as CarbonToggletip,
   ToggletipButton,
   ToggletipContent,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Information, WarningAlt } from '@carbon/icons-react';
 import { InputGroup } from '@/app/components/ui/primitives';
 import {
@@ -187,7 +188,9 @@ export const EditAssistant: FC<{ assistantId: string }> = ({ assistantId }) => {
             id="assistant-id"
             className="inline-flex max-w-full items-center gap-1"
           >
-            <span className="min-w-0 max-w-[32rem] truncate font-mono text-sm text-muted ">
+            <span
+              className={`${typographyClassNames['code-02']} min-w-0 max-w-[32rem] truncate text-muted`}
+            >
               {assistantId}
             </span>
             <CopyButton className="h-6 w-6 shrink-0">{assistantId}</CopyButton>
@@ -253,17 +256,21 @@ export const EditAssistant: FC<{ assistantId: string }> = ({ assistantId }) => {
 
         {/* ── Danger Zone ── */}
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-support-error mb-4">
+          <h2
+            className={`${typographyClassNames['heading-01']} uppercase text-support-error mb-4`}
+          >
             Danger Zone
           </h2>
           <div>
             <div className="flex items-start justify-between gap-6">
               <div className="flex flex-col gap-1">
-                <p className="text-sm font-semibold flex items-center gap-2">
+                <p
+                  className={`${typographyClassNames['heading-01']} flex items-center gap-2`}
+                >
                   <WarningAlt size={16} className="text-support-error" />
                   Delete this assistant
                 </p>
-                <p className="text-xs leading-relaxed text-muted">
+                <p className={`${typographyClassNames['label-01']} text-muted`}>
                   Once deleted, all active connections will be terminated
                   immediately and data will be permanently removed. This action
                   cannot be undone.

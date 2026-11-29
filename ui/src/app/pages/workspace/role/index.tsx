@@ -29,7 +29,7 @@ import {
   TableToolbar,
   TableToolbarContent,
   Tag,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Helmet } from '@/app/components/app-shell/helmet';
 import {
   PageHeader,

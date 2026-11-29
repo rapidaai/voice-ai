@@ -32,9 +32,12 @@ import {
   TableToolbarContent,
   TableToolbarSearch,
   Tag,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { AssistantConfiguration, Metadata } from '@rapidaai/react';
-import { Pagination } from '@/app/components/ui/primitives';
+import {
+  Pagination,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { TableSection } from '@/app/components/layout/sections/table-section';
 import { AssistantSettingsShellHeader } from '@/app/pages/assistant/components/settings-shell-header';
 
@@ -386,24 +389,34 @@ const ConfigureAssistantStorage: FC<{ assistantId: string }> = ({
                               <TableSelectRow
                                 {...getSelectionProps({ row: tableRow })}
                               />
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 {providerName}
                               </TableCell>
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 <Tag type="blue" size="sm">
                                   {storage.getConfigurationtype() || 'storage'}
                                 </Tag>
                               </TableCell>
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 {getStorageTarget(storage)}
                               </TableCell>
-                              <TableCell className="text-sm whitespace-nowrap">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                              >
                                 <RecordStatusIndicator
                                   state={storage.getStatus()}
                                   textSize={14}
                                 />
                               </TableCell>
-                              <TableCell className="text-[13px] whitespace-nowrap">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                              >
                                 {storage.getCreateddate()
                                   ? toHumanReadableDateTime(
                                       storage.getCreateddate()!,

@@ -5,5 +5,6 @@ export * from './help-toggletip';
 export * from './menu';
 export * from './organization-project-selector';
 export * from './query-search';
+export * from './rich-text-content';
 export * from './table-toolbar-filter';
 export * from './tag-input';

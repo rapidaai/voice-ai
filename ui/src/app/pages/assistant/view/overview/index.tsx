@@ -1,9 +1,9 @@
 import { Assistant } from '@rapidaai/react';
-import { Checklist } from '@carbon/ibm-products/lib/components/Checklist/Checklist';
+import { Checklist } from '@/app/components/ui/composites/carbon-checklist';
 import type {
   Kind as ChecklistTaskKind,
   Theme as ChecklistTheme,
-} from '@carbon/ibm-products/lib/components/Checklist/Checklist.types';
+} from '@/app/components/ui/composites/carbon-checklist';
 import { SectionLoader } from '@/app/components/ui/feedback';
 import { AssistantAnalytics } from '@/app/pages/assistant/view/overview/assistant-analytics';
 import { useRapidaStore } from '@/stores/app';

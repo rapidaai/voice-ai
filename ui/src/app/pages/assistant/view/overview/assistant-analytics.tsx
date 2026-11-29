@@ -31,7 +31,7 @@ import {
 import { cn } from '@/utils';
 import { useCurrentCredential } from '@/hooks/use-credential';
 import { useGlobalNavigation } from '@/hooks/use-global-navigator';
-import { Dropdown } from '@/app/components/ui/primitives';
+import { Dropdown, typographyClassNames } from '@/app/components/ui/primitives';
 import { Tile } from '@/app/components/ui/primitives';
 import toast from 'react-hot-toast/headless';
 import {
@@ -41,7 +41,7 @@ import {
   Toggletip,
   ToggletipButton,
   ToggletipContent,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Information } from '@carbon/icons-react';
 import { getAssistantDashboardRange } from '@/clients/assistant.client';
 import { pageContentBoundaryClassName } from '@/app/components/layout/page-content';
@@ -74,8 +74,6 @@ type DateRangeId =
   | 'last_3_days'
   | 'last_7_days'
   | 'last_30_days';
-
-type DropdownItem = { id: string; text: string };
 
 type DistributionData = {
   name: string;
@@ -306,7 +304,7 @@ export const AssistantAnalytics: FC<{ assistant: Assistant }> = props => {
         <Information size={16} className="text-muted " />
       </ToggletipButton>
       <ToggletipContent>
-        <p className="text-xs mb-2">
+        <p className={`${typographyClassNames['label-01']} mb-2`}>
           Open the full sessions page for this assistant.
         </p>
         <div className="flex justify-end">
@@ -332,8 +330,12 @@ export const AssistantAnalytics: FC<{ assistant: Assistant }> = props => {
     >
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-xs text-muted">Dashboard</p>
-          <h2 className="text-2xl font-normal text-foreground ">
+          <p className={`${typographyClassNames['label-01']} text-muted`}>
+            Dashboard
+          </p>
+          <h2
+            className={`${typographyClassNames['heading-04']} text-foreground`}
+          >
             Assistant Activity
           </h2>
         </div>
@@ -346,7 +348,7 @@ export const AssistantAnalytics: FC<{ assistant: Assistant }> = props => {
             size="sm"
             items={DATE_RANGES}
             selectedItem={DATE_RANGES.find(r => r.id === selectedRange)}
-            itemToString={(item: DropdownItem) => item?.text || ''}
+            itemToString={item => item?.text || ''}
             onChange={({ selectedItem }) => {
               if (selectedItem)
                 setSelectedRange(selectedItem.id as DateRangeId);
@@ -363,7 +365,7 @@ export const AssistantAnalytics: FC<{ assistant: Assistant }> = props => {
             selectedItem={AUTO_REFRESH_OPTIONS.find(
               o => o.id === String(autoRefreshInterval || 0),
             )}
-            itemToString={(item: DropdownItem) => item?.text || ''}
+            itemToString={item => item?.text || ''}
             onChange={({ selectedItem }) => {
               if (selectedItem)
                 setAutoRefreshInterval(
@@ -635,8 +637,12 @@ export const AssistantAnalytics: FC<{ assistant: Assistant }> = props => {
                         agentLatency: 'Agent',
                       };
                       return (
-                        <div className="bg-surface border border-border-subtle shadow-lg px-3 py-2 text-sm min-w-[140px]">
-                          <p className="text-xs mb-1.5 text-muted">
+                        <div
+                          className={`${typographyClassNames['body-01']} bg-surface border border-border-subtle shadow-lg px-3 py-2 min-w-[140px]`}
+                        >
+                          <p
+                            className={`${typographyClassNames['label-01']} mb-1.5 text-muted`}
+                          >
                             {payload[0]?.payload?.label}
                           </p>
                           {(payload as ChartTooltipPayload[]).map(p => (
@@ -648,10 +654,15 @@ export const AssistantAnalytics: FC<{ assistant: Assistant }> = props => {
                                 className="w-2 h-2"
                                 style={{ backgroundColor: p.stroke }}
                               />
-                              <span className="text-muted uppercase text-xs">
-                                {labelMap[p.dataKey] || p.dataKey}
+                              <span
+                                className={`${typographyClassNames['label-01']} text-muted uppercase`}
+                              >
+                                {(p.dataKey && labelMap[p.dataKey]) ||
+                                  p.dataKey}
                               </span>
-                              <span className="ml-auto font-semibold tabular-nums">
+                              <span
+                                className={`${typographyClassNames['heading-01']} ml-auto tabular-nums`}
+                              >
                                 {p.value} ms
                               </span>
                             </div>
@@ -664,7 +675,9 @@ export const AssistantAnalytics: FC<{ assistant: Assistant }> = props => {
               </AreaChart>
             </ResponsiveContainer>
           </div>
-          <div className="flex flex-wrap gap-4 px-4 pb-4 text-xs">
+          <div
+            className={`${typographyClassNames['label-01']} flex flex-wrap gap-4 px-4 pb-4`}
+          >
             <LegendItem color="var(--color-data-3)" label="STT" />
             <LegendItem color="var(--color-data-2)" label="EOS" />
             <LegendItem color="var(--color-primary)" label="TTS" />
@@ -780,7 +793,7 @@ export const AssistantAnalytics: FC<{ assistant: Assistant }> = props => {
           skeletonVariant="bar-chart"
           bodyClassName="pt-4"
         >
-          <p className="mb-3 text-xs text-muted">
+          <p className={`${typographyClassNames['label-01']} mb-3 text-muted`}>
             Messages over selected range
           </p>
           <div className="h-[206px]">
@@ -812,14 +825,20 @@ export const AssistantAnalytics: FC<{ assistant: Assistant }> = props => {
                     (({ active, payload }) => {
                       if (!active || !payload?.length) return null;
                       return (
-                        <div className="bg-surface border border-border-subtle shadow-lg px-3 py-2.5 text-sm min-w-[140px]">
-                          <p className="text-xs mb-1.5 text-muted">
+                        <div
+                          className={`${typographyClassNames['body-01']} bg-surface border border-border-subtle shadow-lg px-3 py-2.5 min-w-[140px]`}
+                        >
+                          <p
+                            className={`${typographyClassNames['label-01']} mb-1.5 text-muted`}
+                          >
                             {payload[0]?.payload?.label}
                           </p>
                           <div className="flex items-center gap-2">
                             <div className="h-2 w-2 bg-primary" />
                             <span className="text-muted ">Messages</span>
-                            <span className="ml-auto font-semibold tabular-nums">
+                            <span
+                              className={`${typographyClassNames['heading-01']} ml-auto tabular-nums`}
+                            >
                               {payload[0]?.value}
                             </span>
                           </div>
@@ -871,7 +890,9 @@ const DashboardWidget: FC<{
   >
     <div className="flex h-12 items-center justify-between border-b border-border-subtle px-4 ">
       <div className="min-w-0">
-        <h3 className="truncate text-sm font-semibold text-foreground ">
+        <h3
+          className={`${typographyClassNames['heading-01']} truncate text-foreground`}
+        >
           {title}
         </h3>
       </div>
@@ -898,7 +919,9 @@ const KpiTile: FC<{
 }> = ({ title, label, value, unit, caption, action, isLoading = false }) => (
   <Tile className="!rounded-lg !p-0 !bg-surface border border-border-subtle h-[156px]">
     <div className="flex h-10 items-center justify-between border-b border-border-subtle px-4 ">
-      <h3 className="truncate text-sm font-semibold text-foreground ">
+      <h3
+        className={`${typographyClassNames['heading-01']} truncate text-foreground`}
+      >
         {title}
       </h3>
       {action && <div className="ml-3 shrink-0">{action}</div>}
@@ -909,15 +932,33 @@ const KpiTile: FC<{
       ) : (
         <>
           <div>
-            <p className="truncate text-xs text-muted">{label}</p>
+            <p
+              className={`${typographyClassNames['label-01']} truncate text-muted`}
+            >
+              {label}
+            </p>
             <div className="mt-2 flex items-baseline gap-1">
-              <span className="text-4xl font-light leading-none tabular-nums text-foreground ">
+              <span
+                className={`${typographyClassNames['heading-06']} tabular-nums text-foreground`}
+              >
                 {typeof value === 'number' ? value.toLocaleString() : value}
               </span>
-              {unit && <span className="text-sm text-muted">{unit}</span>}
+              {unit && (
+                <span
+                  className={`${typographyClassNames['body-01']} text-muted`}
+                >
+                  {unit}
+                </span>
+              )}
             </div>
           </div>
-          {caption && <p className="truncate text-xs text-muted">{caption}</p>}
+          {caption && (
+            <p
+              className={`${typographyClassNames['label-01']} truncate text-muted`}
+            >
+              {caption}
+            </p>
+          )}
         </>
       )}
     </div>
@@ -1033,14 +1074,24 @@ const WidgetHeroMetric: FC<{
   caption?: string;
 }> = ({ label, value, unit, caption }) => (
   <div>
-    <p className="text-xs text-muted">{label}</p>
+    <p className={`${typographyClassNames['label-01']} text-muted`}>{label}</p>
     <div className="mt-2 flex items-baseline gap-1">
-      <span className="text-4xl font-light leading-none tabular-nums text-foreground ">
+      <span
+        className={`${typographyClassNames['heading-06']} tabular-nums text-foreground`}
+      >
         {typeof value === 'number' ? value.toLocaleString() : value}
       </span>
-      {unit && <span className="text-sm text-muted">{unit}</span>}
+      {unit && (
+        <span className={`${typographyClassNames['body-01']} text-muted`}>
+          {unit}
+        </span>
+      )}
     </div>
-    {caption && <p className="mt-2 text-xs text-muted">{caption}</p>}
+    {caption && (
+      <p className={`${typographyClassNames['label-01']} mt-2 text-muted`}>
+        {caption}
+      </p>
+    )}
   </div>
 );
 
@@ -1050,12 +1101,18 @@ const InlineMetric: FC<{
   unit?: string;
 }> = ({ label, value, unit }) => (
   <div>
-    <p className="text-xs text-muted">{label}</p>
+    <p className={`${typographyClassNames['label-01']} text-muted`}>{label}</p>
     <div className="mt-1 flex items-baseline gap-1">
-      <span className="text-2xl font-light leading-none tabular-nums text-foreground ">
+      <span
+        className={`${typographyClassNames['heading-04']} tabular-nums text-foreground`}
+      >
         {typeof value === 'number' ? value.toLocaleString() : value}
       </span>
-      {unit && <span className="text-xs text-muted">{unit}</span>}
+      {unit && (
+        <span className={`${typographyClassNames['label-01']} text-muted`}>
+          {unit}
+        </span>
+      )}
     </div>
   </div>
 );
@@ -1069,10 +1126,14 @@ const WidgetList: FC<{
         key={row.label}
         className="flex items-center justify-between gap-4 py-2.5"
       >
-        <span className="min-w-0 truncate text-sm text-muted ">
+        <span
+          className={`${typographyClassNames['body-01']} min-w-0 truncate text-muted`}
+        >
           {row.label}
         </span>
-        <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground ">
+        <span
+          className={`${typographyClassNames['heading-01']} shrink-0 tabular-nums text-foreground`}
+        >
           {row.value}
         </span>
       </div>
@@ -1097,7 +1158,9 @@ const DonutContent: FC<{
 }> = ({ data, dataKey, nameKey, total }) => {
   if (data.length === 0)
     return (
-      <div className="flex h-full items-center justify-center text-sm text-muted">
+      <div
+        className={`${typographyClassNames['body-01']} flex h-full items-center justify-center text-muted`}
+      >
         No source data
       </div>
     );
@@ -1129,7 +1192,9 @@ const DonutContent: FC<{
                   const item = payload[0];
                   const itemColor = item.color || 'var(--color-data-1)';
                   return (
-                    <div className="bg-surface border border-border-subtle shadow-lg px-3 py-2 text-sm">
+                    <div
+                      className={`${typographyClassNames['body-01']} bg-surface border border-border-subtle shadow-lg px-3 py-2`}
+                    >
                       <div className="flex items-center gap-2">
                         <div
                           className="w-2.5 h-2.5 shrink-0"
@@ -1138,7 +1203,11 @@ const DonutContent: FC<{
                         <span className="capitalize">
                           {item.name || 'Unknown'}
                         </span>
-                        <span className="ml-3 font-semibold">{item.value}</span>
+                        <span
+                          className={`${typographyClassNames['heading-01']} ml-3`}
+                        >
+                          {item.value}
+                        </span>
                       </div>
                     </div>
                   );
@@ -1149,8 +1218,14 @@ const DonutContent: FC<{
         </ResponsiveContainer>
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className="text-center">
-            <p className="text-lg font-bold tabular-nums">{total}</p>
-            <p className="text-[10px] uppercase text-muted">Total</p>
+            <p className={`${typographyClassNames['heading-03']} tabular-nums`}>
+              {total}
+            </p>
+            <p
+              className={`${typographyClassNames['label-01']} uppercase text-muted`}
+            >
+              Total
+            </p>
           </div>
         </div>
       </div>
@@ -1158,7 +1233,7 @@ const DonutContent: FC<{
         {data.slice(0, 4).map((item, i) => (
           <div
             key={item[nameKey] || i}
-            className="flex items-center gap-2 text-xs"
+            className={`${typographyClassNames['label-01']} flex items-center gap-2`}
           >
             <div
               className="w-2.5 h-2.5 shrink-0"
@@ -1167,7 +1242,9 @@ const DonutContent: FC<{
             <span className="truncate flex-1 capitalize text-muted">
               {item[nameKey] || 'Unknown'}
             </span>
-            <span className="font-semibold tabular-nums">
+            <span
+              className={`${typographyClassNames['heading-01']} tabular-nums`}
+            >
               {item.percentage}%
             </span>
             <span className="tabular-nums text-muted">({item.count})</span>
@@ -1183,7 +1260,9 @@ const LanguageContent: FC<{
 }> = ({ data }) => {
   if (data.length === 0)
     return (
-      <div className="flex h-full items-center justify-center text-sm text-muted">
+      <div
+        className={`${typographyClassNames['body-01']} flex h-full items-center justify-center text-muted`}
+      >
         No language data
       </div>
     );
@@ -1192,11 +1271,15 @@ const LanguageContent: FC<{
     <div className="space-y-4">
       {data.slice(0, 5).map((item, i) => (
         <div key={item.name || i}>
-          <div className="mb-1.5 flex items-center justify-between gap-4 text-sm">
+          <div
+            className={`${typographyClassNames['body-01']} mb-1.5 flex items-center justify-between gap-4`}
+          >
             <span className="truncate capitalize text-muted ">
               {item.name || 'Unknown'}
             </span>
-            <span className="shrink-0 font-semibold tabular-nums text-foreground ">
+            <span
+              className={`${typographyClassNames['heading-01']} shrink-0 tabular-nums text-foreground`}
+            >
               {item.percentage}%
             </span>
           </div>
@@ -1209,7 +1292,7 @@ const LanguageContent: FC<{
               }}
             />
           </div>
-          <p className="mt-1 text-xs text-muted">
+          <p className={`${typographyClassNames['label-01']} mt-1 text-muted`}>
             {item.count.toLocaleString()} messages
           </p>
         </div>

@@ -1,5 +1,5 @@
 import { useState, type FC } from 'react';
-import { Button, Tag } from '@carbon/react';
+import { Button, Tag } from '@/app/components/ui/primitives/carbon';
 import { ChevronDown, ChevronRight } from '@carbon/icons-react';
 import type { TimelineDocument, TimelineGroup, TimelineItem } from '../types';
 import {
@@ -8,6 +8,8 @@ import {
   getDocumentColor,
   getDocumentComponent,
 } from '../utils';
+
+import { typographyClassNames } from '@/app/components/ui/primitives';
 
 type ConversationWaterfallProps = {
   groups: TimelineGroup[];
@@ -57,7 +59,9 @@ const ComponentRow: FC<{
         style={{ backgroundColor: getDocumentColor(item) }}
       />
       <div className="min-w-0">
-        <p className="truncate text-sm text-foreground ">
+        <p
+          className={`${typographyClassNames['body-01']} truncate text-foreground`}
+        >
           {item.title || item.name}
         </p>
       </div>
@@ -91,18 +95,26 @@ const GroupRow: FC<{
     <div className="flex min-w-0 items-center gap-2 px-4 py-2">
       {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
       <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-foreground ">
+        <p
+          className={`${typographyClassNames['heading-01']} truncate text-foreground`}
+        >
           {group.title}
         </p>
       </div>
     </div>
-    <div className="flex items-center px-3 py-2 text-xs text-muted">
+    <div
+      className={`${typographyClassNames['label-01']} flex items-center px-3 py-2 text-muted`}
+    >
       {group.items.length} records
     </div>
-    <div className="flex items-center px-3 py-2 font-mono text-xs text-muted">
+    <div
+      className={`${typographyClassNames['code-01']} flex items-center px-3 py-2 text-muted`}
+    >
       {formatDurationMs(group.durationMs)}
     </div>
-    <div className="flex items-center px-3 py-2 text-xs text-muted">
+    <div
+      className={`${typographyClassNames['label-01']} flex items-center px-3 py-2 text-muted`}
+    >
       {formatTime(new Date(group.startMs).toISOString())}
     </div>
   </Button>
@@ -127,7 +139,9 @@ export const ConversationWaterfall: FC<ConversationWaterfallProps> = ({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="grid min-w-[880px] grid-cols-[360px_120px_120px_minmax(420px,1fr)] bg-surface text-xs font-medium uppercase text-muted ">
+      <div
+        className={`${typographyClassNames['label-01']} grid min-w-[880px] grid-cols-[360px_120px_120px_minmax(420px,1fr)] bg-surface uppercase text-muted`}
+      >
         <div className="px-4 py-2">Message / Component</div>
         <div className="px-3 py-2">Component</div>
         <div className="px-3 py-2">Outcome</div>

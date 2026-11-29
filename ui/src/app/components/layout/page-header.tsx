@@ -56,7 +56,7 @@ export function PageHeader({
   className,
   contentClassName,
   descriptionClassName = 'text-muted',
-  titleClassName = 'font-semibold!',
+  titleClassName,
   titleVariant = 'heading-03',
   showDivider = true,
 }: PageHeaderProps) {

@@ -42,8 +42,12 @@ import {
   PrimaryButton,
   SecondaryButton,
   GhostButton,
+  typographyClassNames,
 } from '@/app/components/ui/primitives';
-import { ButtonSet, CheckboxGroup } from '@carbon/react';
+import {
+  ButtonSet,
+  CheckboxGroup,
+} from '@/app/components/ui/primitives/carbon';
 import { InputCheckbox } from '@/app/components/ui/primitives';
 import {
   createAssistantDeploymentByType,
@@ -551,7 +555,9 @@ const ConfigureAssistantDebuggerDeployment: FC<{ assistantId: string }> = ({
             </div>
             <div className="px-6 py-4 border-t border-border-subtle ">
               {errorMessage && (
-                <p className="text-sm text-support-error mb-3">
+                <p
+                  className={`${typographyClassNames['body-01']} text-support-error mb-3`}
+                >
                   {errorMessage}
                 </p>
               )}

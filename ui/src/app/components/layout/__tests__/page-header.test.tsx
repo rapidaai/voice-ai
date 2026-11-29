@@ -37,7 +37,7 @@ describe('PageHeader', () => {
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Projects' }),
-    ).toHaveClass('text-[1.25rem]', 'leading-[1.75rem]', 'font-semibold!');
+    ).toHaveClass('text-[1.25rem]', 'leading-[1.75rem]', 'font-normal');
     expect(screen.getByText('Organization')).toBeInTheDocument();
     expect(screen.getByText('Manage workspace projects.')).toHaveClass(
       'text-muted',
@@ -82,11 +82,11 @@ describe('PageHeader', () => {
   });
 
   it('accepts a semantic weight override for the page title', () => {
-    render(<PageHeader title="Dashboard" titleClassName="font-semibold!" />);
+    render(<PageHeader title="Dashboard" titleClassName="text-primary" />);
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Dashboard' }),
-    ).toHaveClass('font-semibold!');
+    ).toHaveClass('text-primary');
   });
 
   it('allows pages to override the shared title and description typography', () => {

@@ -10,6 +10,8 @@ import { cn } from '@/utils';
 import { useTheme } from '@/theme/theme-provider';
 import { useDashboardInterfaceTour } from '@/app/components/layout/navigation/dashboard-interface-tour';
 
+import { typographyClassNames } from '@/app/components/ui/primitives';
+
 export function MissionBox({
   children,
   className,
@@ -28,7 +30,9 @@ export function MissionBox({
           className={cn('relative flex h-[100dvh] w-[100dvw]', className)}
         >
           <SidebarNavigation interfaceTour={interfaceTour} />
-          <main className="relative flex min-w-0 flex-1 overflow-hidden bg-surface font-sans text-sm text-foreground antialiased">
+          <main
+            className={`${typographyClassNames['body-01']} relative flex min-w-0 flex-1 overflow-hidden bg-surface text-foreground antialiased`}
+          >
             <div className="flex h-full w-full flex-col">
               <ActionableHeader interfaceTour={interfaceTour} />
               <div className="relative flex flex-1 flex-col overflow-hidden bg-surface">

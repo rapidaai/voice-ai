@@ -5,7 +5,11 @@ import { useAllProviderCredentials } from '@/hooks/use-model';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast/headless';
 import { Helmet } from '@/app/components/app-shell/helmet';
-import { Toggletip, ToggletipButton, ToggletipContent } from '@carbon/react';
+import {
+  Toggletip,
+  ToggletipButton,
+  ToggletipContent,
+} from '@/app/components/ui/primitives/carbon';
 import { Api_1, ArrowUpRight, Information } from '@carbon/icons-react';
 import {
   CreateFullPageStep,
@@ -28,7 +32,7 @@ import {
 } from '@/app/components/domain/providers/text';
 import { ConfigPrompt } from '@/app/components/domain/configuration/config-prompt';
 import { randomMeaningfullName, randomString } from '@/utils';
-import { FieldSet } from '@/app/components/ui/primitives';
+import { FieldSet, typographyClassNames } from '@/app/components/ui/primitives';
 import { FormLabel } from '@/app/components/ui/primitives';
 import { Input } from '@/app/components/ui/primitives';
 import { EndpointTag } from '@/app/components/domain/tags/endpoint-tags';
@@ -325,13 +329,19 @@ export function CreateEndpointPage() {
               onClick={() => setIsConfigureEndpointPromptOpen(true)}
             >
               <div className="flex min-w-0 flex-col gap-1">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                <span
+                  className={`${typographyClassNames['label-01']} uppercase text-muted`}
+                >
                   Quick start
                 </span>
-                <span className="text-sm font-medium text-foreground">
+                <span
+                  className={`${typographyClassNames['heading-01']} text-foreground`}
+                >
                   Usecase Template
                 </span>
-                <span className="text-xs leading-relaxed text-muted">
+                <span
+                  className={`${typographyClassNames['label-01']} text-muted`}
+                >
                   Browse pre-configured templates and auto-fill your form.
                 </span>
               </div>
@@ -381,7 +391,9 @@ export function CreateEndpointPage() {
                       </ToggletipContent>
                     </Toggletip>
                   </div>
-                  <span className="text-xs tabular-nums text-muted">
+                  <span
+                    className={`${typographyClassNames['label-01']} tabular-nums text-muted`}
+                  >
                     {name.length}/100
                   </span>
                 </div>
