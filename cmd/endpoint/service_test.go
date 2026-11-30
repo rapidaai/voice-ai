@@ -1,3 +1,9 @@
+// Copyright (c) 2023-2025 RapidaAI
+// Author: Prashant Srivastav <prashant@rapida.ai>
+//
+// Licensed under GPL-2.0 with Rapida Additional Terms.
+// See LICENSE.md or contact sales@rapida.ai for commercial usage.
+
 package main
 
 import (
@@ -10,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	integration_config "github.com/rapidaai/api/integration-api/config"
+	endpoint_config "github.com/rapidaai/api/endpoint-api/config"
 	app_config "github.com/rapidaai/config"
 	"github.com/rapidaai/pkg/commons"
 )
@@ -21,7 +27,7 @@ func TestInitInitializesRapidaClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	app := AppRunner{
-		Cfg: &integration_config.IntegrationConfig{AppConfig: app_config.AppConfig{
+		Cfg: &endpoint_config.EndpointConfig{AppConfig: app_config.AppConfig{
 			Web:         app_config.ServiceHostConfig{Host: "passthrough:///web-api"},
 			Integration: app_config.ServiceHostConfig{Host: "passthrough:///integration-api"},
 			Endpoint:    app_config.ServiceHostConfig{Host: "passthrough:///endpoint-api"},
@@ -43,24 +49,29 @@ func TestInitInitializesRapidaClient(t *testing.T) {
 }
 
 func TestGRPCUsesPrincipalAuthenticationMiddlewareOrder(t *testing.T) {
-	file := parseCommandSource(t, "integration.go")
+	file := parseCommandSource(t, "endpoint.go")
 
-	assertAuthenticationMiddlewareOrder(t, interceptorChain(t, file, "ChainUnaryInterceptor"), []string{
+	unary := interceptorChain(t, file, "ChainUnaryInterceptor")
+	assertAuthenticationMiddlewareOrder(t, unary, []string{
 		"NewProjectUnaryMiddleware",
 		"NewOrganizationUnaryMiddleware",
 		"NewServiceUnaryMiddleware",
 		"NewUserUnaryMiddleware",
 	})
-	assertAuthenticationMiddlewareOrder(t, interceptorChain(t, file, "ChainStreamInterceptor"), []string{
+	assertPolicyAfterAuthentication(t, unary, "NewPolicyUnaryMiddleware")
+
+	stream := interceptorChain(t, file, "ChainStreamInterceptor")
+	assertAuthenticationMiddlewareOrder(t, stream, []string{
 		"NewProjectStreamMiddleware",
 		"NewOrganizationStreamMiddleware",
 		"NewServiceStreamMiddleware",
 		"NewUserStreamMiddleware",
 	})
+	assertPolicyAfterAuthentication(t, stream, "NewPolicyStreamMiddleware")
 }
 
 func TestInitDoesNotRegisterAuditActorCallbacks(t *testing.T) {
-	file := parseCommandSource(t, "integration.go")
+	file := parseCommandSource(t, "endpoint.go")
 	ast.Inspect(file, func(node ast.Node) bool {
 		call, ok := node.(*ast.CallExpr)
 		if ok && callName(call) == "RegisterAuditActorCallbacks" {
@@ -70,8 +81,8 @@ func TestInitDoesNotRegisterAuditActorCallbacks(t *testing.T) {
 	})
 }
 
-func TestIntegrationDerivesServiceAuthenticationKeyAtConsumers(t *testing.T) {
-	file := parseCommandSource(t, "integration.go")
+func TestEndpointDerivesServiceAuthenticationKeyAtConsumers(t *testing.T) {
+	file := parseCommandSource(t, "endpoint.go")
 	resolverCalls := 0
 	keyCalls := 0
 	ast.Inspect(file, func(node ast.Node) bool {
@@ -107,7 +118,7 @@ func TestIntegrationDerivesServiceAuthenticationKeyAtConsumers(t *testing.T) {
 }
 
 func TestUsesRapidaAuthenticationClient(t *testing.T) {
-	file := parseCommandSource(t, "integration.go")
+	file := parseCommandSource(t, "endpoint.go")
 	constructedClients := 0
 	resolverCalls := 0
 	sharedClientCalls := 0
@@ -214,5 +225,26 @@ func assertAuthenticationMiddlewareOrder(t *testing.T, chain []string, expected 
 		if actual[index] != expected[index] {
 			t.Fatalf("authentication middleware = %v, want %v", actual, expected)
 		}
+	}
+}
+
+func assertPolicyAfterAuthentication(t *testing.T, chain []string, policyName string) {
+	t.Helper()
+	lastAuthentication, policyIndex, policyCount := -1, -1, 0
+	for index, middleware := range chain {
+		if strings.HasPrefix(middleware, "NewProject") || strings.HasPrefix(middleware, "NewOrganization") ||
+			strings.HasPrefix(middleware, "NewService") || strings.HasPrefix(middleware, "NewUser") {
+			lastAuthentication = index
+		}
+		if middleware == policyName {
+			policyIndex = index
+			policyCount++
+		}
+		if middleware == "UnaryServerInterceptor" {
+			t.Fatalf("selector interceptor remains in %v", chain)
+		}
+	}
+	if policyCount != 1 || policyIndex <= lastAuthentication {
+		t.Fatalf("interceptor chain = %v, %s count = %d", chain, policyName, policyCount)
 	}
 }
