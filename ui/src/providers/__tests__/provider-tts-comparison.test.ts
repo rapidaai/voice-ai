@@ -29,13 +29,13 @@ const cred = () => createMetadata('rapida.credential_id', 'test-cred');
 describe('60dB TTS config', () => {
   const config = loadProviderConfig('60db')!;
 
-  it('provides HTTP stream defaults and accepts a configured voice', () => {
+  it('provides WebSocket defaults and accepts a configured voice', () => {
     const defaults = getDefaultsFromConfig(config, 'tts', [], '60db');
     expect(findMeta(defaults, 'speak.speed')).toBe('1');
     expect(findMeta(defaults, 'speak.wpm')).toBeUndefined();
     expect(findMeta(defaults, 'speak.stability')).toBe('50');
     expect(findMeta(defaults, 'speak.similarity')).toBe('75');
-    expect(findMeta(defaults, 'speak.enhance')).toBe('true');
+    expect(findMeta(defaults, 'speak.enhance')).toBeUndefined();
 
     const options = [
       cred(),

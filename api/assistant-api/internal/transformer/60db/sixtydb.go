@@ -17,30 +17,28 @@ import (
 )
 
 const (
-	defaultEndpoint   = "https://api.60db.ai/tts-stream"
+	defaultEndpoint   = "wss://api.60db.ai/ws/tts"
 	defaultSpeed      = 1.0
 	defaultStability  = 50
 	defaultSimilarity = 75
 )
 
 const (
-	optionWPM        = "speak.wpm"
 	optionStability  = "speak.stability"
 	optionSimilarity = "speak.similarity"
-	optionEnhance    = "speak.enhance"
 )
 
-type sixtyDBOption struct {
+// SixtyDBOption contains validated 60dB synthesis configuration.
+type SixtyDBOption struct {
 	key        string
 	voiceID    string
 	speed      float64
-	wpm        *int
 	stability  int
 	similarity int
-	enhance    bool
 }
 
-func newSixtyDBOption(credential *protos.VaultCredential, options utils.Option) (*sixtyDBOption, error) {
+// NewSixtyDBOption validates credentials and synthesis options.
+func NewSixtyDBOption(credential *protos.VaultCredential, options utils.Option) (*SixtyDBOption, error) {
 	if credential == nil || credential.GetValue() == nil {
 		return nil, fmt.Errorf("60db-tts: vault credential is required")
 	}
@@ -56,13 +54,12 @@ func newSixtyDBOption(credential *protos.VaultCredential, options utils.Option) 
 		return nil, fmt.Errorf("60db-tts: %s is required", internal_options.SpeakOptionVoiceID)
 	}
 
-	result := &sixtyDBOption{
+	result := &SixtyDBOption{
 		key:        apiKey,
 		voiceID:    strings.TrimSpace(voiceID),
 		speed:      defaultSpeed,
 		stability:  defaultStability,
 		similarity: defaultSimilarity,
-		enhance:    true,
 	}
 
 	if _, exists := options[internal_options.SpeakOptionSpeed]; exists {
@@ -72,60 +69,36 @@ func newSixtyDBOption(credential *protos.VaultCredential, options utils.Option) 
 		}
 		result.speed = speed
 	}
-	if result.speed < 0.5 || result.speed > 2 {
+	if !(result.speed >= 0.5 && result.speed <= 2) {
 		return nil, fmt.Errorf("60db-tts: %s must be between 0.5 and 2", internal_options.SpeakOptionSpeed)
 	}
 
-	if _, exists := options[optionWPM]; exists {
-		wpm, err := options.GetFloat64(optionWPM)
-		if err != nil {
-			return nil, fmt.Errorf("60db-tts: %s must be a number: %w", optionWPM, err)
-		}
-		if math.Trunc(wpm) != wpm {
-			return nil, fmt.Errorf("60db-tts: %s must be a whole number", optionWPM)
-		}
-		value := int(wpm)
-		if value < 60 || value > 300 {
-			return nil, fmt.Errorf("60db-tts: %s must be between 60 and 300", optionWPM)
-		}
-		result.wpm = &value
+	result.stability, err = sixtyDBPercentageOption(options, optionStability, defaultStability)
+	if err != nil {
+		return nil, err
 	}
-
-	if _, exists := options[optionStability]; exists {
-		stability, err := options.GetFloat64(optionStability)
-		if err != nil {
-			return nil, fmt.Errorf("60db-tts: %s must be a number: %w", optionStability, err)
-		}
-		if math.Trunc(stability) != stability {
-			return nil, fmt.Errorf("60db-tts: %s must be a whole number", optionStability)
-		}
-		result.stability = int(stability)
-	}
-	if result.stability < 0 || result.stability > 100 {
-		return nil, fmt.Errorf("60db-tts: %s must be between 0 and 100", optionStability)
-	}
-
-	if _, exists := options[optionSimilarity]; exists {
-		similarity, err := options.GetFloat64(optionSimilarity)
-		if err != nil {
-			return nil, fmt.Errorf("60db-tts: %s must be a number: %w", optionSimilarity, err)
-		}
-		if math.Trunc(similarity) != similarity {
-			return nil, fmt.Errorf("60db-tts: %s must be a whole number", optionSimilarity)
-		}
-		result.similarity = int(similarity)
-	}
-	if result.similarity < 0 || result.similarity > 100 {
-		return nil, fmt.Errorf("60db-tts: %s must be between 0 and 100", optionSimilarity)
-	}
-
-	if _, exists := options[optionEnhance]; exists {
-		enhance, err := options.GetBool(optionEnhance)
-		if err != nil {
-			return nil, fmt.Errorf("60db-tts: %s must be a boolean: %w", optionEnhance, err)
-		}
-		result.enhance = enhance
+	result.similarity, err = sixtyDBPercentageOption(options, optionSimilarity, defaultSimilarity)
+	if err != nil {
+		return nil, err
 	}
 
 	return result, nil
+}
+
+func sixtyDBPercentageOption(options utils.Option, key string, defaultValue int) (int, error) {
+	value := defaultValue
+	if _, exists := options[key]; exists {
+		parsed, err := options.GetFloat64(key)
+		if err != nil {
+			return 0, fmt.Errorf("60db-tts: %s must be a number: %w", key, err)
+		}
+		if math.Trunc(parsed) != parsed {
+			return 0, fmt.Errorf("60db-tts: %s must be a whole number", key)
+		}
+		value = int(parsed)
+	}
+	if value < 0 || value > 100 {
+		return 0, fmt.Errorf("60db-tts: %s must be between 0 and 100", key)
+	}
+	return value, nil
 }

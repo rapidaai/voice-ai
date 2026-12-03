@@ -22,17 +22,6 @@
       "errorMessage": "Speed must be between 0.5 and 2."
     },
     {
-      "key": "speak.wpm",
-      "label": "Words Per Minute",
-      "type": "number",
-      "required": false,
-      "min": 60,
-      "max": 300,
-      "step": 1,
-      "advanced": true,
-      "errorMessage": "Words per minute must be between 60 and 300."
-    },
-    {
       "key": "speak.stability",
       "label": "Stability",
       "type": "slider",
@@ -55,27 +44,6 @@
       "step": 1,
       "advanced": true,
       "errorMessage": "Similarity must be between 0 and 100."
-    },
-    {
-      "key": "speak.enhance",
-      "label": "Audio Enhancement",
-      "type": "select",
-      "required": true,
-      "default": "true",
-      "choices": [
-        {
-          "label": "Disabled",
-          "value": "false"
-        },
-        {
-          "label": "Enabled",
-          "value": "true"
-        }
-      ],
-      "advanced": true,
-      "helpText": "Audio enhancement can increase synthesis latency.",
-      "helpTextDisplay": "toggletip",
-      "errorMessage": "Please select a valid audio enhancement setting."
     }
   ]
 }

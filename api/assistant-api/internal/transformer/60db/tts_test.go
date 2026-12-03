@@ -2,304 +2,343 @@ package internal_transformer_sixtydb
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
-	"io"
+	"encoding/base64"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/gorilla/websocket"
+	"github.com/stretchr/testify/require"
+
+	"github.com/rapidaai/api/assistant-api/internal/observability"
+	sixtydb_internal "github.com/rapidaai/api/assistant-api/internal/transformer/60db/internal"
 	testutil "github.com/rapidaai/api/assistant-api/internal/transformer/tests/testutil"
 	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
 	"github.com/rapidaai/pkg/utils"
-	"github.com/stretchr/testify/require"
 )
 
-const sixtyDBTestAudio = "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU3LjcxLjEwMAAAAAAAAAAAAAAA//NgxAAdI/3kAUMYAAAAKu7uBgAAIREREd3d3dwMAAABOuaAYt+J/+iIhaIiIiJ/u7u5//9cAEJ/6O7u7/u7u5/+7ufEAwN3f0R3d3d3f//9E///93d+u7u7v//ERHf93c/0L9Hd3d3d0LiIiF/7u7l/+iAYGBu7vo7u/9cAEIGJdRkMtpsbBo9D6hoNBqLv8AvDJXXo/zsRNehi"
+const (
+	sixtyDBTestContextID     = "message-1"
+	sixtyDBContextCreatedKey = "context_created"
+	sixtyDBAudioContentKey   = "audioContent"
+	sixtyDBContextIDKey      = "context_id"
+	sixtyDBAudioChunkKey     = "audio_chunk"
+)
 
-type sixtyDBTestTransport func(*http.Request) (*http.Response, error)
-
-func (transport sixtyDBTestTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	return transport(request)
+type sixtyDBTestServer struct {
+	endpoint string
+	done     chan error
 }
 
-func newSixtyDBTestTTS(
-	t *testing.T,
-	transport sixtyDBTestTransport,
-) (*sixtyDBTTS, *testutil.PacketCollector) {
+func newSixtyDBTestServer(t *testing.T, handler func(*websocket.Conn, int32) error) *sixtyDBTestServer {
 	t.Helper()
-	client := http.DefaultClient
-	http.DefaultClient = &http.Client{Transport: transport}
-	t.Cleanup(func() { http.DefaultClient = client })
+	var connections atomic.Int32
+	done := make(chan error, 8)
+	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Query().Get("apiKey") != "test-key" {
+			done <- fmt.Errorf("apiKey = %q", request.URL.Query().Get("apiKey"))
+			writer.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		connection, err := upgrader.Upgrade(writer, request, nil)
+		if err != nil {
+			done <- err
+			return
+		}
+		handlerErr := handler(connection, connections.Add(1))
+		if closeErr := connection.Close(); handlerErr == nil {
+			handlerErr = closeErr
+		}
+		done <- handlerErr
+	}))
+	t.Cleanup(server.Close)
+	return &sixtyDBTestServer{
+		endpoint: "ws" + strings.TrimPrefix(server.URL, "http"),
+		done:     done,
+	}
+}
+
+func (server *sixtyDBTestServer) wait(t *testing.T) {
+	t.Helper()
+	select {
+	case err := <-server.done:
+		require.NoError(t, err)
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for 60db WebSocket server")
+	}
+}
+
+func authenticateSixtyDBConnection(connection *websocket.Conn) error {
+	return connection.WriteJSON(map[string]any{
+		"connection_established": map[string]any{"service": "tts"},
+	})
+}
+
+func readSixtyDBInput(connection *websocket.Conn) (sixtydb_internal.TextToSpeechInput, error) {
+	var input sixtydb_internal.TextToSpeechInput
+	err := connection.ReadJSON(&input)
+	return input, err
+}
+
+func newSixtyDBTestTTS(t *testing.T, endpoint string, onPacket func(...internal_type.Packet) error) (*sixtyDBTTS, *testutil.PacketCollector) {
+	t.Helper()
 	collector := testutil.NewPacketCollector()
+	if onPacket == nil {
+		onPacket = collector.OnPacket
+	}
 	transformer, err := NewSixtyDBTextToSpeech(
 		context.Background(),
 		testutil.NewTestLogger(),
 		sixtyDBCredential(t, map[string]any{"api_key": "test-key"}),
-		collector.OnPacket,
+		onPacket,
 		utils.Option{"speak.voice.id": "voice-1"},
 	)
 	require.NoError(t, err)
-	tts := transformer.(*sixtyDBTTS)
+	tts, ok := transformer.(*sixtyDBTTS)
+	require.True(t, ok)
+	tts.endpoint = endpoint
 	t.Cleanup(func() { require.NoError(t, tts.Close(context.Background())) })
 	return tts, collector
 }
 
-func errorPackets(packets []internal_type.Packet) []internal_type.TextToSpeechErrorPacket {
-	var errors []internal_type.TextToSpeechErrorPacket
+func sixtyDBErrorPackets(packets []internal_type.Packet) []internal_type.TextToSpeechErrorPacket {
+	var failures []internal_type.TextToSpeechErrorPacket
 	for _, packet := range packets {
-		if typed, ok := packet.(internal_type.TextToSpeechErrorPacket); ok {
-			errors = append(errors, typed)
+		if failure, ok := packet.(internal_type.TextToSpeechErrorPacket); ok {
+			failures = append(failures, failure)
 		}
 	}
-	return errors
+	return failures
 }
 
-func TestTextToSpeechStreamsAudioOnDone(t *testing.T) {
-	tts, collector := newSixtyDBTestTTS(t, func(request *http.Request) (*http.Response, error) {
-		require.Equal(t, http.MethodPost, request.Method)
-		require.Equal(t, defaultEndpoint, request.URL.String())
-		require.Equal(t, "Bearer test-key", request.Header.Get("Authorization"))
-		require.Equal(t, "application/json", request.Header.Get("Content-Type"))
-
-		var body map[string]any
-		require.NoError(t, json.NewDecoder(request.Body).Decode(&body))
-		require.Equal(t, map[string]any{
-			"text":       "hello world",
-			"voice_id":   "voice-1",
-			"enhance":    true,
-			"speed":      1.0,
-			"stability":  float64(50),
-			"similarity": float64(75),
-		}, body)
-
-		stream := strings.Join([]string{
-			`{"type":"chunk","result":{"audioContent":"` + sixtyDBTestAudio + `"}}`,
-			`{"type":"complete"}`,
-		}, "\n")
-		return &http.Response{
-			StatusCode: http.StatusOK,
-			Header:     http.Header{"Content-Type": []string{"application/x-ndjson"}},
-			Body:       io.NopCloser(strings.NewReader(stream)),
-		}, nil
+func TestTextToSpeechWebSocketLifecycle(t *testing.T) {
+	audio := []byte{1, 2, 3, 4}
+	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
+		if err := authenticateSixtyDBConnection(connection); err != nil {
+			return err
+		}
+		create, readErr := readSixtyDBInput(connection)
+		if readErr != nil {
+			return readErr
+		}
+		if create.CreateContext == nil || create.CreateContext.ContextID != sixtyDBTestContextID || create.CreateContext.VoiceID != "voice-1" {
+			return fmt.Errorf("unexpected create context: %+v", create)
+		}
+		if create.CreateContext.Audio.Encoding != "LINEAR16" || create.CreateContext.Audio.SampleRate != 16000 {
+			return fmt.Errorf("unexpected audio config: %+v", create.CreateContext.Audio)
+		}
+		if create.CreateContext.Speed != 1 || create.CreateContext.Stability != 50 || create.CreateContext.Similarity != 75 {
+			return fmt.Errorf("unexpected voice settings: %+v", create.CreateContext)
+		}
+		if writeErr := connection.WriteJSON(map[string]any{
+			sixtyDBContextCreatedKey: map[string]any{sixtyDBContextIDKey: sixtyDBTestContextID, "session_id": "session-1"},
+		}); writeErr != nil {
+			return writeErr
+		}
+		first, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		second, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		flush, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		if first.SendText == nil || first.SendText.Text != "hello " || second.SendText == nil || second.SendText.Text != "world" {
+			return fmt.Errorf("unexpected text messages: %+v %+v", first, second)
+		}
+		if flush.FlushContext == nil || flush.FlushContext.ContextID != sixtyDBTestContextID {
+			return fmt.Errorf("unexpected flush: %+v", flush)
+		}
+		if err := connection.WriteJSON(map[string]any{
+			sixtyDBAudioChunkKey: map[string]any{sixtyDBContextIDKey: sixtyDBTestContextID, sixtyDBAudioContentKey: base64.StdEncoding.EncodeToString(audio)},
+		}); err != nil {
+			return err
+		}
+		return connection.WriteJSON(map[string]any{
+			"flush_completed": map[string]any{sixtyDBContextIDKey: sixtyDBTestContextID},
+		})
 	})
+	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
 
 	require.NoError(t, tts.Initialize())
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: "message-1", Text: "hello "}))
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: "message-1", Text: "world"}))
-	require.Empty(t, collector.AudioPackets())
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: "message-1"}))
-	collector.WaitFor(t, 3*time.Second, "TTS terminal packet", func() bool {
-		return len(collector.EndPackets())+len(errorPackets(collector.GetPackets())) > 0
-	})
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: sixtyDBTestContextID, Text: "hello "}))
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: sixtyDBTestContextID, Text: "world"}))
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: sixtyDBTestContextID}))
+	collector.WaitForTTSEnd(t, 3*time.Second)
+	server.wait(t)
 
-	require.Empty(t, errorPackets(collector.GetPackets()))
-	require.NotEmpty(t, collector.AudioPackets())
-	for _, packet := range collector.AudioPackets() {
-		require.NotEmpty(t, packet.AudioChunk)
-	}
-	require.Equal(t, "message-1", collector.EndPackets()[0].ContextID)
+	require.Empty(t, sixtyDBErrorPackets(collector.GetPackets()))
+	require.Len(t, collector.AudioPackets(), 1)
+	require.Equal(t, audio, collector.AudioPackets()[0].AudioChunk)
 	require.Len(t, collector.EndPackets(), 1)
+	require.Equal(t, sixtyDBTestContextID, collector.EndPackets()[0].ContextID)
 	require.NotEmpty(t, collector.MetricPackets())
 }
 
 func TestTextToSpeechProviderError(t *testing.T) {
-	tts, collector := newSixtyDBTestTTS(t, func(*http.Request) (*http.Response, error) {
-		return &http.Response{
-			StatusCode: http.StatusOK,
-			Header:     make(http.Header),
-			Body:       io.NopCloser(strings.NewReader(`{"type":"error","message":"Invalid voice_id"}`)),
-		}, nil
+	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
+		if err := authenticateSixtyDBConnection(connection); err != nil {
+			return err
+		}
+		create, readErr := readSixtyDBInput(connection)
+		if readErr != nil {
+			return readErr
+		}
+		return connection.WriteJSON(map[string]any{
+			"error": map[string]any{sixtyDBContextIDKey: create.CreateContext.ContextID, "message": "Invalid voice_id"},
+		})
 	})
+	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
 
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: "message-1", Text: "hello"}))
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: "message-1"}))
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: sixtyDBTestContextID, Text: "hello"}))
 	collector.WaitFor(t, 3*time.Second, "TTS error packet", func() bool {
-		return len(errorPackets(collector.GetPackets())) == 1
+		return len(sixtyDBErrorPackets(collector.GetPackets())) == 1
 	})
+	server.wait(t)
 
-	require.EqualError(t, errorPackets(collector.GetPackets())[0].Error, "60db-tts: Invalid voice_id")
+	require.EqualError(t, sixtyDBErrorPackets(collector.GetPackets())[0].Error, "60db-tts: Invalid voice_id")
+	require.Equal(t, internal_type.TTSInvalidInput, sixtyDBErrorPackets(collector.GetPackets())[0].Type)
 	require.Empty(t, collector.EndPackets())
 }
 
 func TestTextToSpeechRejectsMalformedAudio(t *testing.T) {
-	tts, collector := newSixtyDBTestTTS(t, func(*http.Request) (*http.Response, error) {
-		return &http.Response{
-			StatusCode: http.StatusOK,
-			Header:     make(http.Header),
-			Body:       io.NopCloser(strings.NewReader(`{"type":"chunk","result":{"audioContent":"not-base64"}}`)),
-		}, nil
+	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
+		if err := authenticateSixtyDBConnection(connection); err != nil {
+			return err
+		}
+		create, createErr := readSixtyDBInput(connection)
+		if createErr != nil {
+			return createErr
+		}
+		contextID := create.CreateContext.ContextID
+		if writeErr := connection.WriteJSON(map[string]any{sixtyDBContextCreatedKey: map[string]any{sixtyDBContextIDKey: contextID}}); writeErr != nil {
+			return writeErr
+		}
+		if _, readErr := readSixtyDBInput(connection); readErr != nil {
+			return readErr
+		}
+		if _, readErr := readSixtyDBInput(connection); readErr != nil {
+			return readErr
+		}
+		return connection.WriteJSON(map[string]any{
+			sixtyDBAudioChunkKey: map[string]any{sixtyDBContextIDKey: contextID, sixtyDBAudioContentKey: "not-base64"},
+		})
 	})
+	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
 
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: "message-1", Text: "hello"}))
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: "message-1"}))
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: sixtyDBTestContextID, Text: "hello"}))
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: sixtyDBTestContextID}))
 	collector.WaitFor(t, 3*time.Second, "TTS error packet", func() bool {
-		return len(errorPackets(collector.GetPackets())) == 1
+		return len(sixtyDBErrorPackets(collector.GetPackets())) == 1
 	})
-	require.Contains(t, errorPackets(collector.GetPackets())[0].Error.Error(), "decode audio chunk")
+	server.wait(t)
+
+	require.Contains(t, sixtyDBErrorPackets(collector.GetPackets())[0].Error.Error(), "decode audio chunk")
 	require.Empty(t, collector.EndPackets())
 }
 
-func TestTextToSpeechReportsHTTPError(t *testing.T) {
-	tts, collector := newSixtyDBTestTTS(t, func(*http.Request) (*http.Response, error) {
-		return &http.Response{
-			StatusCode: http.StatusUnauthorized,
-			Header:     make(http.Header),
-			Body:       io.NopCloser(strings.NewReader(`{"message":"invalid API key"}`)),
-		}, nil
-	})
-
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: "message-1", Text: "hello"}))
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: "message-1"}))
-	collector.WaitFor(t, 3*time.Second, "TTS error packet", func() bool {
-		return len(errorPackets(collector.GetPackets())) == 1
-	})
-
-	require.EqualError(t, errorPackets(collector.GetPackets())[0].Error, "60db-tts: unexpected status code: 401")
-	require.Equal(t, internal_type.TTSAuthentication, errorPackets(collector.GetPackets())[0].Type)
-	require.Empty(t, collector.EndPackets())
-}
-
-func TestTextToSpeechCountsUnicodeCharacters(t *testing.T) {
-	requestReceived := make(chan struct{}, 1)
-	tts, collector := newSixtyDBTestTTS(t, func(*http.Request) (*http.Response, error) {
-		requestReceived <- struct{}{}
-		return &http.Response{
-			StatusCode: http.StatusOK,
-			Header:     make(http.Header),
-			Body: io.NopCloser(strings.NewReader(strings.Join([]string{
-				`{"type":"chunk","result":{"audioContent":"` + sixtyDBTestAudio + `"}}`,
-				`{"type":"complete"}`,
-			}, "\n"))),
-		}, nil
-	})
-
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{
-		ContextID: "message-1",
-		Text:      strings.Repeat("界", 5000),
-	}))
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: "message-1"}))
-	select {
-	case <-requestReceived:
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for 60db request")
-	}
-	collector.WaitForTTSEnd(t, 3*time.Second)
-	require.Empty(t, errorPackets(collector.GetPackets()))
-}
-
-type blockingBody struct {
-	closed chan struct{}
-	once   sync.Once
-}
-
-func (body *blockingBody) Read([]byte) (int, error) {
-	<-body.closed
-	return 0, errors.New("body closed")
-}
-
-func (body *blockingBody) Close() error {
-	body.once.Do(func() { close(body.closed) })
-	return nil
-}
-
-func TestTextToSpeechInterruptCancelsStream(t *testing.T) {
-	body := &blockingBody{closed: make(chan struct{})}
-	started := make(chan struct{}, 1)
-	tts, collector := newSixtyDBTestTTS(t, func(*http.Request) (*http.Response, error) {
-		started <- struct{}{}
-		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: body}, nil
-	})
-
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: "message-1", Text: "hello"}))
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: "message-1"}))
-	select {
-	case <-started:
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for 60db request")
-	}
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechInterruptPacket{ContextID: "message-1"}))
-	select {
-	case <-body.closed:
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for response body cancellation")
-	}
-	time.Sleep(20 * time.Millisecond)
-	require.Empty(t, collector.AudioPackets())
-	require.Empty(t, collector.EndPackets())
-	require.Empty(t, errorPackets(collector.GetPackets()))
-}
-
-func TestTextToSpeechInterruptWaitsForActiveAudioEmission(t *testing.T) {
-	collector := testutil.NewPacketCollector()
-	audioEntered := make(chan struct{})
-	releaseAudio := make(chan struct{})
-	var audioEnteredOnce sync.Once
-	var releaseAudioOnce sync.Once
-	t.Cleanup(func() { releaseAudioOnce.Do(func() { close(releaseAudio) }) })
-	client := http.DefaultClient
-	t.Cleanup(func() { http.DefaultClient = client })
-	transformer, err := NewSixtyDBTextToSpeech(
-		context.Background(),
-		testutil.NewTestLogger(),
-		sixtyDBCredential(t, map[string]any{"api_key": "test-key"}),
-		func(packets ...internal_type.Packet) error {
-			for _, packet := range packets {
-				if _, ok := packet.(internal_type.TextToSpeechAudioPacket); ok {
-					audioEnteredOnce.Do(func() { close(audioEntered) })
-					<-releaseAudio
-					break
-				}
+func TestTextToSpeechInterruptClosesConnectionAndReconnects(t *testing.T) {
+	firstClosed := make(chan struct{})
+	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, number int32) error {
+		if err := authenticateSixtyDBConnection(connection); err != nil {
+			return err
+		}
+		create, createErr := readSixtyDBInput(connection)
+		if createErr != nil {
+			return createErr
+		}
+		contextID := create.CreateContext.ContextID
+		if writeErr := connection.WriteJSON(map[string]any{sixtyDBContextCreatedKey: map[string]any{sixtyDBContextIDKey: contextID}}); writeErr != nil {
+			return writeErr
+		}
+		if _, readErr := readSixtyDBInput(connection); readErr != nil {
+			return readErr
+		}
+		if number == 1 {
+			if _, _, readErr := connection.ReadMessage(); readErr == nil {
+				return fmt.Errorf("interrupted connection remained open")
 			}
-			return collector.OnPacket(packets...)
-		},
-		utils.Option{"speak.voice.id": "voice-1"},
-	)
-	require.NoError(t, err)
-	tts := transformer.(*sixtyDBTTS)
-	http.DefaultClient = &http.Client{Transport: sixtyDBTestTransport(func(*http.Request) (*http.Response, error) {
-		return &http.Response{
-			StatusCode: http.StatusOK,
-			Header:     make(http.Header),
-			Body: io.NopCloser(strings.NewReader(strings.Join([]string{
-				`{"type":"chunk","result":{"audioContent":"` + sixtyDBTestAudio + `"}}`,
-				`{"type":"complete"}`,
-			}, "\n"))),
-		}, nil
-	})}
-	t.Cleanup(func() { require.NoError(t, tts.Close(context.Background())) })
+			close(firstClosed)
+			return nil
+		}
+		flush, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		if flush.FlushContext == nil {
+			return fmt.Errorf("expected flush, got %+v", flush)
+		}
+		if err := connection.WriteJSON(map[string]any{
+			sixtyDBAudioChunkKey: map[string]any{sixtyDBContextIDKey: contextID, sixtyDBAudioContentKey: base64.StdEncoding.EncodeToString([]byte{5, 6})},
+		}); err != nil {
+			return err
+		}
+		return connection.WriteJSON(map[string]any{"flush_completed": map[string]any{sixtyDBContextIDKey: contextID}})
+	})
+	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
 
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: "message-1", Text: "hello"}))
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: "message-1"}))
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: "old", Text: "old text"}))
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechInterruptPacket{ContextID: "old"}))
 	select {
-	case <-audioEntered:
+	case <-firstClosed:
 	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for active audio emission")
+		t.Fatal("timed out waiting for interrupted connection to close")
 	}
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: "fresh", Text: "fresh text"}))
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: "fresh"}))
+	collector.WaitForTTSEnd(t, 3*time.Second)
+	server.wait(t)
+	server.wait(t)
 
-	interruptReturned := make(chan error, 1)
-	go func() {
-		interruptReturned <- tts.Transform(context.Background(), internal_type.TextToSpeechInterruptPacket{ContextID: "message-1"})
-	}()
-	select {
-	case err := <-interruptReturned:
-		t.Fatalf("interrupt returned before active audio emission completed: %v", err)
-	case <-time.After(50 * time.Millisecond):
-	}
+	require.Len(t, collector.AudioPackets(), 1)
+	require.Equal(t, "fresh", collector.AudioPackets()[0].ContextID)
+	require.Len(t, collector.EndPackets(), 1)
+	require.Equal(t, "fresh", collector.EndPackets()[0].ContextID)
+	require.Empty(t, sixtyDBErrorPackets(collector.GetPackets()))
+}
 
-	releaseAudioOnce.Do(func() { close(releaseAudio) })
-	select {
-	case err := <-interruptReturned:
-		require.NoError(t, err)
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for interrupt to return")
+func TestTextToSpeechAuthenticationFailure(t *testing.T) {
+	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
+		return connection.WriteJSON(map[string]any{"error": map[string]any{"message": "invalid API key"}})
+	})
+	tts, _ := newSixtyDBTestTTS(t, server.endpoint, nil)
+
+	require.EqualError(t, tts.Initialize(), "60db-tts: authenticate: invalid API key")
+	server.wait(t)
+}
+
+func TestTextToSpeechCloseIsIdempotent(t *testing.T) {
+	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
+		if err := authenticateSixtyDBConnection(connection); err != nil {
+			return err
+		}
+		_, _, readErr := connection.ReadMessage()
+		if readErr == nil {
+			return fmt.Errorf("closed transformer connection remained open")
+		}
+		return nil
+	})
+	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
+
+	require.NoError(t, tts.Initialize())
+	require.NoError(t, tts.Close(context.Background()))
+	require.NoError(t, tts.Close(context.Background()))
+	server.wait(t)
+
+	closedEvents := 0
+	for _, packet := range collector.EventPackets() {
+		if packet.Record.Event == observability.TTSClosed {
+			closedEvents++
+		}
 	}
-	audioCount := len(collector.AudioPackets())
-	endCount := len(collector.EndPackets())
-	time.Sleep(20 * time.Millisecond)
-	require.Len(t, collector.AudioPackets(), audioCount)
-	require.Len(t, collector.EndPackets(), endCount)
-	require.Empty(t, errorPackets(collector.GetPackets()))
+	require.Equal(t, 1, closedEvents)
 }

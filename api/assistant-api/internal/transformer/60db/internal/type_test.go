@@ -7,13 +7,32 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestTextToSpeechStreamTypes(t *testing.T) {
-	request, err := json.Marshal(TextToSpeechStreamRequest{Text: "hello", VoiceID: "voice-1"})
+func TestTextToSpeechWebSocketTypes(t *testing.T) {
+	request, err := json.Marshal(TextToSpeechInput{CreateContext: &CreateContext{
+		ContextID: "message-1",
+		VoiceID:   "voice-1",
+		Audio: AudioConfig{
+			Encoding:   "LINEAR16",
+			SampleRate: 16000,
+		},
+		Speed:      1,
+		Stability:  50,
+		Similarity: 75,
+	}})
 	require.NoError(t, err)
-	require.NotContains(t, string(request), `"wpm"`)
+	require.JSONEq(t, `{
+		"create_context": {
+			"context_id": "message-1",
+			"voice_id": "voice-1",
+			"audio_config": {"audio_encoding": "LINEAR16", "sample_rate_hertz": 16000},
+			"speed": 1,
+			"stability": 50,
+			"similarity": 75
+		}
+	}`, string(request))
 
-	var event TextToSpeechStreamEvent
-	require.NoError(t, json.Unmarshal([]byte(`{"type":"chunk","result":{"audioContent":"AQID"}}`), &event))
-	require.Equal(t, "chunk", event.Type)
-	require.Equal(t, "AQID", event.Result.AudioContent)
+	var output TextToSpeechOutput
+	require.NoError(t, json.Unmarshal([]byte(`{"audio_chunk":{"context_id":"message-1","audioContent":"AQID"}}`), &output))
+	require.Equal(t, "message-1", output.AudioChunk.ContextID)
+	require.Equal(t, "AQID", output.AudioChunk.AudioContent)
 }

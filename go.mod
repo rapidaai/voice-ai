@@ -34,7 +34,6 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.3
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.0.1
-	github.com/hajimehoshi/go-mp3 v0.3.4
 	github.com/improbable-eng/grpc-web v0.15.0
 	github.com/mark3labs/mcp-go v0.43.2
 	github.com/mitchellh/mapstructure v1.5.0
