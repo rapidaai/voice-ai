@@ -749,6 +749,23 @@
         "website": "https://www.minimax.io"
     },
     {
+        "code": "60db",
+        "name": "60dB",
+        "description": "60dB provides low-latency streaming text-to-speech with configurable workspace voices.",
+        "featureList": [
+            "tts",
+            "external"
+        ],
+        "configurations": [
+            {
+                "name": "api_key",
+                "type": "string",
+                "label": "API Key"
+            }
+        ],
+        "website": "https://60db.ai"
+    },
+    {
         "code": "groq",
         "name": "Groq",
         "description": "Groq provides ultra-fast AI inference with OpenAI-compatible speech-to-text and text-to-speech APIs.",
