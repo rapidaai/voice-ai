@@ -27,7 +27,10 @@ import (
 	"github.com/rapidaai/protos"
 )
 
-const sixtyDBAttributeType = "type"
+const (
+	sixtyDBAttributeType          = "type"
+	sixtyDBContextCreationTimeout = 2 * time.Second
+)
 
 var errSixtyDBContextRetired = errors.New("60db-tts: context retired")
 
@@ -66,13 +69,10 @@ func NewSixtyDBTextToSpeech(
 ) (internal_type.TextToSpeechTransformer, error) {
 	providerOptions, err := NewSixtyDBOption(credential, options)
 	if err != nil {
-		logger.Errorf("60db-tts: initializing 60db failed %+v", err)
 		return nil, err
 	}
 	if onPacket == nil {
-		err := fmt.Errorf("60db-tts: packet callback is required")
-		logger.Errorf("60db-tts: initializing 60db failed %+v", err)
-		return nil, err
+		return nil, fmt.Errorf("60db-tts: packet callback is required")
 	}
 
 	providerCtx, contextCancel := context.WithCancel(ctx)
@@ -554,29 +554,6 @@ func (tts *sixtyDBTTS) prepareTextContext(ctx context.Context, contextID string)
 		replacedReady = tts.contextReady
 		tts.contextReady = nil
 	}
-	tts.stateMu.Unlock()
-	tts.emissionMu.Unlock()
-	if replacedReady != nil {
-		replacedReady <- errSixtyDBContextRetired
-	}
-	tts.closeConnection(replacedConnection)
-
-	errorType, connectErr := tts.connect(ctx)
-	if connectErr != nil {
-		if ctx.Err() != nil || tts.ctx.Err() != nil {
-			return nil, nil, false, connectErr
-		}
-		tts.emissionMu.Lock()
-		tts.stateMu.Lock()
-		tts.retired[contextID] = struct{}{}
-		tts.stateMu.Unlock()
-		tts.publishError(contextID, errorType, connectErr)
-		tts.emissionMu.Unlock()
-		return nil, nil, false, nil
-	}
-
-	tts.stateMu.Lock()
-	connection := tts.connection
 	createContext := tts.contextID == ""
 	if createContext {
 		tts.contextID = contextID
@@ -586,6 +563,47 @@ func (tts *sixtyDBTTS) prepareTextContext(ctx context.Context, contextID string)
 	}
 	ready := tts.contextReady
 	tts.stateMu.Unlock()
+	tts.emissionMu.Unlock()
+	if replacedReady != nil {
+		replacedReady <- errSixtyDBContextRetired
+	}
+	tts.closeConnection(replacedConnection)
+
+	errorType, connectErr := tts.connect(ctx)
+	if connectErr != nil {
+		canceled := ctx.Err() != nil || tts.ctx.Err() != nil
+		tts.emissionMu.Lock()
+		tts.stateMu.Lock()
+		active := tts.contextID == contextID && tts.contextReady == ready
+		connection := tts.connection
+		if active {
+			tts.connection = nil
+			tts.retired[contextID] = struct{}{}
+			tts.contextID = ""
+			tts.contextReady = nil
+		}
+		tts.stateMu.Unlock()
+		if active && connection != nil {
+			tts.closeConnection(connection)
+		}
+		if active && !canceled {
+			tts.publishError(contextID, errorType, connectErr)
+		}
+		tts.emissionMu.Unlock()
+		if canceled {
+			return nil, nil, false, connectErr
+		}
+		return nil, nil, false, nil
+	}
+
+	tts.stateMu.Lock()
+	connection := tts.connection
+	_, retired = tts.retired[contextID]
+	active := connection != nil && tts.contextID == contextID && tts.contextReady == ready && !retired
+	tts.stateMu.Unlock()
+	if !active {
+		return nil, nil, false, nil
+	}
 	return connection, ready, createContext, nil
 }
 
@@ -606,13 +624,42 @@ func (tts *sixtyDBTTS) createProviderContext(ctx context.Context, connection *we
 	if writeErr != nil || !active {
 		return active, writeErr
 	}
+	retirePendingContext := func(failure error, publish bool) {
+		tts.emissionMu.Lock()
+		tts.stateMu.Lock()
+		active := tts.connection == connection && tts.contextID == contextID && tts.contextReady == ready
+		if active {
+			tts.connection = nil
+			tts.retired[contextID] = struct{}{}
+			tts.contextID = ""
+			tts.contextReady = nil
+		}
+		tts.stateMu.Unlock()
+		if active {
+			tts.closeConnection(connection)
+			if publish {
+				tts.publishError(contextID, internal_type.TTSNetworkTimeout, failure)
+			}
+		}
+		tts.emissionMu.Unlock()
+	}
+	timer := time.NewTimer(sixtyDBContextCreationTimeout)
+	defer timer.Stop()
 	select {
 	case readyErr := <-ready:
 		return readyErr == nil, nil
+	case <-timer.C:
+		failure := fmt.Errorf("60db-tts: context creation timed out")
+		retirePendingContext(failure, true)
+		return false, nil
 	case <-ctx.Done():
-		return false, ctx.Err()
+		failure := ctx.Err()
+		retirePendingContext(failure, false)
+		return false, failure
 	case <-tts.ctx.Done():
-		return false, tts.ctx.Err()
+		failure := tts.ctx.Err()
+		retirePendingContext(failure, false)
+		return false, failure
 	}
 }
 
