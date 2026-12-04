@@ -53,7 +53,6 @@ type sixtyDBTTS struct {
 	ttsConnectedAt time.Time
 	ttsStartedAt   time.Time
 
-	endpoint string
 	dialer   *websocket.Dialer
 	logger   commons.Logger
 	onPacket func(...internal_type.Packet) error
@@ -82,7 +81,6 @@ func NewSixtyDBTextToSpeech(
 		ctx:           providerCtx,
 		ctxCancel:     contextCancel,
 		retired:       make(map[string]struct{}),
-		endpoint:      defaultEndpoint,
 		dialer:        &dialer,
 		logger:        logger,
 		onPacket:      onPacket,
@@ -624,10 +622,59 @@ func (tts *sixtyDBTTS) createProviderContext(ctx context.Context, connection *we
 	if writeErr != nil || !active {
 		return active, writeErr
 	}
-	retirePendingContext := func(failure error, publish bool) {
+	timer := time.NewTimer(sixtyDBContextCreationTimeout)
+	defer timer.Stop()
+	select {
+	case readyErr := <-ready:
+		return readyErr == nil, nil
+	case <-timer.C:
 		tts.emissionMu.Lock()
 		tts.stateMu.Lock()
-		active := tts.connection == connection && tts.contextID == contextID && tts.contextReady == ready
+		active := tts.connection == connection && tts.contextID == contextID
+		callerErr := ctx.Err()
+		sessionErr := tts.ctx.Err()
+		if callerErr != nil || sessionErr != nil {
+			if active {
+				tts.connection = nil
+				tts.retired[contextID] = struct{}{}
+				tts.contextID = ""
+				tts.contextReady = nil
+			}
+			tts.stateMu.Unlock()
+			if active {
+				tts.closeConnection(connection)
+			}
+			tts.emissionMu.Unlock()
+			if callerErr != nil {
+				return false, callerErr
+			}
+			return false, sessionErr
+		}
+		acknowledged := active && tts.contextReady == nil
+		pending := active && tts.contextReady == ready
+		if pending {
+			tts.connection = nil
+			tts.retired[contextID] = struct{}{}
+			tts.contextID = ""
+			tts.contextReady = nil
+		}
+		tts.stateMu.Unlock()
+		if acknowledged {
+			tts.emissionMu.Unlock()
+			return true, nil
+		}
+		if pending {
+			failure := fmt.Errorf("60db-tts: context creation timed out")
+			tts.closeConnection(connection)
+			tts.publishError(contextID, internal_type.TTSNetworkTimeout, failure)
+		}
+		tts.emissionMu.Unlock()
+		return false, nil
+	case <-ctx.Done():
+		failure := ctx.Err()
+		tts.emissionMu.Lock()
+		tts.stateMu.Lock()
+		active := tts.connection == connection && tts.contextID == contextID
 		if active {
 			tts.connection = nil
 			tts.retired[contextID] = struct{}{}
@@ -637,28 +684,25 @@ func (tts *sixtyDBTTS) createProviderContext(ctx context.Context, connection *we
 		tts.stateMu.Unlock()
 		if active {
 			tts.closeConnection(connection)
-			if publish {
-				tts.publishError(contextID, internal_type.TTSNetworkTimeout, failure)
-			}
 		}
 		tts.emissionMu.Unlock()
-	}
-	timer := time.NewTimer(sixtyDBContextCreationTimeout)
-	defer timer.Stop()
-	select {
-	case readyErr := <-ready:
-		return readyErr == nil, nil
-	case <-timer.C:
-		failure := fmt.Errorf("60db-tts: context creation timed out")
-		retirePendingContext(failure, true)
-		return false, nil
-	case <-ctx.Done():
-		failure := ctx.Err()
-		retirePendingContext(failure, false)
 		return false, failure
 	case <-tts.ctx.Done():
 		failure := tts.ctx.Err()
-		retirePendingContext(failure, false)
+		tts.emissionMu.Lock()
+		tts.stateMu.Lock()
+		active := tts.connection == connection && tts.contextID == contextID
+		if active {
+			tts.connection = nil
+			tts.retired[contextID] = struct{}{}
+			tts.contextID = ""
+			tts.contextReady = nil
+		}
+		tts.stateMu.Unlock()
+		if active {
+			tts.closeConnection(connection)
+		}
+		tts.emissionMu.Unlock()
 		return false, failure
 	}
 }

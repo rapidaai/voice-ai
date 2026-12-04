@@ -12,6 +12,7 @@ import '@testing-library/jest-dom';
 import { Metadata } from '@rapidaai/react';
 import { ConfigRenderer } from '../config-renderer';
 import { CategoryConfig } from '@/providers/config-loader';
+import sixtyDBTTSConfig from '@/providers/60db/tts.json';
 
 jest.mock('@/utils', () => ({
   cn: (...inputs: any[]) => inputs.filter(Boolean).join(' '),
@@ -790,6 +791,25 @@ describe('ConfigRenderer', () => {
 
       expect(screen.getByText('Max Tokens')).toBeInTheDocument();
       expect(screen.getByDisplayValue('2048')).toBeInTheDocument();
+    });
+
+    it('renders 60dB tuning as number inputs without sliders', () => {
+      render(
+        <ConfigRenderer
+          provider="60db"
+          category="tts"
+          config={sixtyDBTTSConfig as CategoryConfig}
+          parameters={[]}
+          onParameterChange={mockOnChange}
+        />,
+      );
+
+      expect(screen.getByRole('textbox', { name: 'Voice' })).toBeInTheDocument();
+      expect(screen.getAllByRole('spinbutton')).toHaveLength(3);
+      expect(screen.getByPlaceholderText('1 (default)')).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('50 (default)')).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('75 (default)')).toBeInTheDocument();
+      expect(screen.queryByRole('slider')).not.toBeInTheDocument();
     });
   });
 
