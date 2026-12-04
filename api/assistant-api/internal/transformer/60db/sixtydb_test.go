@@ -24,10 +24,39 @@ func TestNewSixtyDBOption(t *testing.T) {
 	)
 	require.NoError(t, err)
 	require.Equal(t, "secret", config.key)
+	require.Equal(t, defaultEndpoint, config.endpoint)
 	require.Equal(t, "voice-1", config.voiceID)
 	require.Equal(t, 1.0, config.speed)
 	require.Equal(t, 50, config.stability)
 	require.Equal(t, 75, config.similarity)
+}
+
+func TestNewSixtyDBOptionEndpoint(t *testing.T) {
+	tests := []struct {
+		name     string
+		endpoint any
+		want     string
+	}{
+		{name: "missing", want: defaultEndpoint},
+		{name: "blank", endpoint: "  ", want: defaultEndpoint},
+		{name: "custom", endpoint: " wss://custom.60db.example/ws/tts?region=in ", want: "wss://custom.60db.example/ws/tts?region=in"},
+		{name: "development", endpoint: "ws://localhost:8080/ws/tts", want: "ws://localhost:8080/ws/tts"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			credential := map[string]any{"api_key": "secret"}
+			if test.endpoint != nil {
+				credential["endpoint"] = test.endpoint
+			}
+			config, err := NewSixtyDBOption(
+				sixtyDBCredential(t, credential),
+				utils.Option{"speak.voice.id": "voice-1"},
+			)
+			require.NoError(t, err)
+			require.Equal(t, test.want, config.endpoint)
+		})
+	}
 }
 
 func TestNewSixtyDBOptionOverrides(t *testing.T) {
@@ -56,6 +85,10 @@ func TestNewSixtyDBOptionRejectsInvalidInput(t *testing.T) {
 		{name: "nil credential", options: utils.Option{"speak.voice.id": "voice-1"}, wantError: "60db-tts: vault credential is required"},
 		{name: "missing api key", credential: sixtyDBCredential(t, map[string]any{}), options: utils.Option{"speak.voice.id": "voice-1"}, wantError: "60db-tts: api_key is required in credentials"},
 		{name: "missing voice", credential: sixtyDBCredential(t, map[string]any{"api_key": "secret"}), options: utils.Option{}, wantError: "60db-tts: speak.voice.id is required"},
+		{name: "endpoint is not a string", credential: sixtyDBCredential(t, map[string]any{"api_key": "secret", "endpoint": 42}), options: utils.Option{"speak.voice.id": "voice-1"}, wantError: "60db-tts: endpoint must be a WebSocket URL"},
+		{name: "endpoint is malformed", credential: sixtyDBCredential(t, map[string]any{"api_key": "secret", "endpoint": "wss://%"}), options: utils.Option{"speak.voice.id": "voice-1"}, wantError: "60db-tts: endpoint must be a WebSocket URL: parse \"wss://%\": invalid URL escape \"%\""},
+		{name: "endpoint has invalid scheme", credential: sixtyDBCredential(t, map[string]any{"api_key": "secret", "endpoint": "https://api.60db.ai/ws/tts"}), options: utils.Option{"speak.voice.id": "voice-1"}, wantError: "60db-tts: endpoint must use ws or wss"},
+		{name: "endpoint has no host", credential: sixtyDBCredential(t, map[string]any{"api_key": "secret", "endpoint": "wss:///ws/tts"}), options: utils.Option{"speak.voice.id": "voice-1"}, wantError: "60db-tts: endpoint must include a host"},
 		{name: "invalid speed", credential: sixtyDBCredential(t, map[string]any{"api_key": "secret"}), options: utils.Option{"speak.voice.id": "voice-1", "speak.speed": "3"}, wantError: "60db-tts: speak.speed must be between 0.5 and 2"},
 		{name: "non-finite speed", credential: sixtyDBCredential(t, map[string]any{"api_key": "secret"}), options: utils.Option{"speak.voice.id": "voice-1", "speak.speed": "NaN"}, wantError: "60db-tts: speak.speed must be between 0.5 and 2"},
 		{name: "malformed speed", credential: sixtyDBCredential(t, map[string]any{"api_key": "secret"}), options: utils.Option{"speak.voice.id": "voice-1", "speak.speed": "fast"}, wantError: "60db-tts: speak.speed must be a number: strconv.ParseFloat: parsing \"fast\": invalid syntax"},
