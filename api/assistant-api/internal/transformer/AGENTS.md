@@ -6,5 +6,8 @@ These rules extend the repository root instructions:
 
 - Activate `system-understanding` and either `stt-integration` or `tts-integration` before changing provider behavior.
 - Keep provider implementation under its provider folder and factory selection in `transformer.go`.
+- Use Cartesia as the reference design for stateful network providers: derive and store one provider-lifetime context with its cancel function, bridge it to each operation, cancel it in `Close`, and join owned goroutines before returning. This is a transformer-only exception to the root rule against storing contexts; never retain a `Transform` or request context.
+- Keep wire request and response types in the provider `type.go` and runtime transport state in `stt.go` or `tts.go`. Do not add utility or helper layers unless current reuse or complexity requires them.
+- Preserve input, interruption, completion, and `Close` ordering. Canceled work must not publish late packets.
 - Do not change telephony, VAD, or end-of-speech internals from this path without explicit scope expansion.
 - Add package-level success and fallback tests, then run the selected domain validator.

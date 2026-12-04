@@ -26,6 +26,36 @@ function findMeta(arr: Metadata[], key: string): string | undefined {
 
 const cred = () => createMetadata('rapida.credential_id', 'test-cred');
 
+describe('60dB TTS config', () => {
+  const config = loadProviderConfig('60db')!;
+
+  it('provides WebSocket defaults and accepts a configured voice', () => {
+    const defaults = getDefaultsFromConfig(config, 'tts', [], '60db');
+    expect(findMeta(defaults, 'speak.speed')).toBe('1');
+    expect(findMeta(defaults, 'speak.wpm')).toBeUndefined();
+    expect(findMeta(defaults, 'speak.stability')).toBe('50');
+    expect(findMeta(defaults, 'speak.similarity')).toBe('75');
+    expect(findMeta(defaults, 'speak.enhance')).toBeUndefined();
+
+    const options = [
+      cred(),
+      ...defaults,
+      createMetadata('speak.voice.id', 'workspace-voice-id'),
+    ];
+    expect(validateFromConfig(config, 'tts', '60db', options)).toBeUndefined();
+  });
+
+  it('rejects a missing voice ID', () => {
+    const options = [
+      cred(),
+      ...getDefaultsFromConfig(config, 'tts', [], '60db'),
+    ];
+    expect(validateFromConfig(config, 'tts', '60db', options)).toBe(
+      'Please provide a 60dB voice ID.',
+    );
+  });
+});
+
 describe('Groq TTS — config vs original', () => {
   const config = loadProviderConfig('groq')!;
 
