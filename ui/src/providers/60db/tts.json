@@ -1,0 +1,46 @@
+{
+  "preservePrefix": "speaker.",
+  "parameters": [
+    {
+      "key": "speak.voice.id",
+      "label": "Voice",
+      "type": "input",
+      "required": true,
+      "placeholder": "Enter a 60dB workspace voice ID",
+      "errorMessage": "Please provide a 60dB voice ID."
+    },
+    {
+      "key": "speak.speed",
+      "label": "Speed",
+      "type": "number",
+      "required": false,
+      "min": 0.5,
+      "max": 2,
+      "step": 0.05,
+      "placeholder": "1 (default)",
+      "errorMessage": "Speed must be between 0.5 and 2."
+    },
+    {
+      "key": "speak.stability",
+      "label": "Stability",
+      "type": "number",
+      "required": false,
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "placeholder": "50 (default)",
+      "errorMessage": "Stability must be between 0 and 100."
+    },
+    {
+      "key": "speak.similarity",
+      "label": "Similarity",
+      "type": "number",
+      "required": false,
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "placeholder": "75 (default)",
+      "errorMessage": "Similarity must be between 0 and 100."
+    }
+  ]
+}

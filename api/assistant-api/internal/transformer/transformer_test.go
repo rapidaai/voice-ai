@@ -80,6 +80,11 @@ func TestAudioTransformerString(t *testing.T) {
 			input:    SMALLEST,
 			expected: "smallest",
 		},
+		{
+			name:     "60dB",
+			input:    SIXTYDB,
+			expected: "60db",
+		},
 	}
 
 	for _, tt := range tests {
@@ -146,6 +151,22 @@ func TestRevaiTextToSpeechFactoryRejectsUnsupportedProvider(t *testing.T) {
 		}, utils.Option{})
 	assert.Nil(t, transformer)
 	assert.EqualError(t, err, "revai-tts: text-to-speech is not supported")
+}
+
+func TestSixtyDBTextToSpeechFactory(t *testing.T) {
+	value, err := structpb.NewStruct(map[string]interface{}{"api_key": "test-key"})
+	assert.NoError(t, err)
+	transformer, err := GetTextToSpeechTransformer(
+		context.Background(),
+		nil,
+		"60db",
+		&protos.VaultCredential{Value: value},
+		func(...internal_type.Packet) error { return nil },
+		utils.Option{"speak.voice.id": "voice-1"},
+	)
+	assert.NoError(t, err)
+	assert.Equal(t, "60db-tts", transformer.Name())
+	assert.NoError(t, transformer.Close(context.Background()))
 }
 
 func TestNewSpeechToText(t *testing.T) {
