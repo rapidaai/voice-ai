@@ -21,6 +21,7 @@ import {
   Text,
 } from '@/app/components/ui/primitives';
 import { HelpToggletip } from '@/app/components/ui/composites';
+import { ErrorMessage } from '@/app/components/ui/feedback';
 import { createProjectPublishableCredential, listAccessRoles } from '@/clients';
 
 type CredentialAuth = {
@@ -264,14 +265,7 @@ export function CreateProjectToken({
             )}
             {listStatus === 'error' && (
               <div className="flex flex-col gap-3">
-                <Text
-                  as="p"
-                  variant="label-01"
-                  role="alert"
-                  className="text-support-error"
-                >
-                  {error}
-                </Text>
+                <ErrorMessage message={error} />
                 <TertiaryButton
                   size="md"
                   type="button"
@@ -304,14 +298,7 @@ export function CreateProjectToken({
               />
             )}
             {error && listStatus !== 'error' && (
-              <Text
-                as="p"
-                variant="label-01"
-                role="alert"
-                className="text-support-error"
-              >
-                {error}
-              </Text>
+              <ErrorMessage message={error} />
             )}
             {isSubmitting && (
               <InlineLoading
@@ -370,24 +357,10 @@ export function CreateProjectToken({
                 </div>
               </>
             ) : (
-              <Text
-                as="p"
-                variant="label-01"
-                role="alert"
-                className="text-support-error"
-              >
-                {error}
-              </Text>
+              <ErrorMessage message={error} />
             )}
             {generatedKey && error && (
-              <Text
-                as="p"
-                variant="label-01"
-                role="alert"
-                className="text-support-error"
-              >
-                {error}
-              </Text>
+              <ErrorMessage message={error} />
             )}
           </div>
         )}

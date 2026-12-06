@@ -159,7 +159,7 @@ describe('EndpointOverviewPage', () => {
         ?.parentElement;
       expect(card).toHaveClass(
         'overflow-hidden',
-        'rounded-lg',
+        'rounded-none',
         'border',
         'border-border-subtle',
         'bg-layer',

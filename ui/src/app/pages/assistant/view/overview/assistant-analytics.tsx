@@ -883,7 +883,7 @@ const DashboardWidget: FC<{
 }) => (
   <Tile
     className={cn(
-      '!rounded-lg !p-0 !bg-surface border border-border-subtle h-[310px]',
+      '!rounded-none !p-0 !bg-surface border border-border-subtle h-[310px]',
       size === 'large' && 'xl:col-span-2',
       className,
     )}
@@ -917,7 +917,7 @@ const KpiTile: FC<{
   action?: ReactNode;
   isLoading?: boolean;
 }> = ({ title, label, value, unit, caption, action, isLoading = false }) => (
-  <Tile className="!rounded-lg !p-0 !bg-surface border border-border-subtle h-[156px]">
+  <Tile className="!rounded-none !p-0 !bg-surface border border-border-subtle h-[156px]">
     <div className="flex h-10 items-center justify-between border-b border-border-subtle px-4 ">
       <h3
         className={`${typographyClassNames['heading-01']} truncate text-foreground`}

@@ -329,10 +329,10 @@ describe('AssistantAnalytics sessions toggletip', () => {
     const sessionDetailsCard =
       screen.getByText('Session details').parentElement?.parentElement
         ?.parentElement;
-    expect(sessionsCard).toHaveClass('!rounded-lg');
-    expect(sessionsCard).not.toHaveClass('!rounded-none');
-    expect(sessionDetailsCard).toHaveClass('!rounded-lg');
-    expect(sessionDetailsCard).not.toHaveClass('!rounded-none');
+    expect(sessionsCard).toHaveClass('!rounded-none');
+    expect(sessionsCard).not.toHaveClass('!rounded-lg');
+    expect(sessionDetailsCard).toHaveClass('!rounded-none');
+    expect(sessionDetailsCard).not.toHaveClass('!rounded-lg');
 
     expect(screen.getByText('Total sessions')).toBeInTheDocument();
     expect(screen.getByText('Total messages')).toBeInTheDocument();

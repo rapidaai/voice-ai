@@ -373,7 +373,7 @@ describe('Dashboard HomePage', () => {
         'border-border-subtle',
         'bg-layer',
         'overflow-hidden',
-        'rounded-lg',
+        'rounded-none',
       );
       expect(card.querySelector('[data-dashboard-kpi-header]')).toHaveClass(
         'h-10',
@@ -399,7 +399,7 @@ describe('Dashboard HomePage', () => {
         'border-border-subtle',
         'bg-layer',
         'overflow-hidden',
-        'rounded-lg',
+        'rounded-none',
       );
       expect(card.querySelector('header')).toHaveClass('px-6', 'py-4');
       expect(card.querySelector('header p')).toHaveClass(
@@ -577,7 +577,7 @@ describe('Dashboard HomePage', () => {
     );
     expect(loadingKpis).toHaveLength(4);
     loadingKpis.forEach(card => {
-      expect(card).toHaveClass('overflow-hidden', 'rounded-lg');
+      expect(card).toHaveClass('overflow-hidden', 'rounded-none');
       expect(card.querySelector('[data-dashboard-kpi-header]')).toHaveClass(
         'h-10',
         'border-b',
