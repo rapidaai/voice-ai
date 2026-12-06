@@ -87,6 +87,7 @@ async function main() {
   if (!projectID) {
     throw new Error("project creation returned no identifier");
   }
+  auth["x-project-id"] = projectID;
   assertProject(
     createResponse.getData(),
     projectID,
@@ -126,7 +127,7 @@ async function main() {
 
   const assignment = new ProjectRoleAssignment();
   assignment.setProjectid(projectID);
-  assignment.setProjectrole("writer");
+  assignment.setRoledefinitionidsList(["110"]);
   const addUserRequest = new AddUserToProjectsRequest();
   addUserRequest.setUserid(requireValue("FLOW_MEMBER_ID"));
   addUserRequest.addProjectroles(assignment);
@@ -156,8 +157,8 @@ async function main() {
   );
   if (
     members.length !== 2 ||
-    owner?.getRole() !== "admin" ||
-    addedMember?.getRole() !== "writer" ||
+    !owner ||
+    !addedMember ||
     addedMember.getEmail() !== requireValue("FLOW_MEMBER_EMAIL")
   ) {
     throw new Error("project membership lookup returned unexpected users");

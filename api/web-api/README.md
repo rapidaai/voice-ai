@@ -1,22 +1,16 @@
 # Web API permission map
 
-This document maps the public Web API surface to the permission that must protect each operation
-when endpoint enforcement is implemented. It covers the gRPC and REST services registered in
-`router/web.go`.
+This document maps the public Web API surface to its active authorization policy. It covers the
+gRPC and REST services registered in `router/web.go` and identifies downstream service constraints
+where Web proxies a request.
 
 ## Current status
 
-The permissions below are present in `permission_definitions`, but they are not yet evaluated by
-these endpoints. Most handlers currently validate only authentication type and organization or
-project scope. Access-management RPCs temporarily require an active legacy Owner or Admin
-membership, except that an authenticated user with Organization context may list roles only with
-the exact Project plus `PROJECT_TOKEN` selector filters and may read an active eligible role
-returned by that selector. This narrow exception supports project-credential creation and does not
-permit broader catalog reads or any mutation.
-
-This matrix is therefore an enforcement inventory, not evidence of active protection. Each endpoint
-cutover still requires the separately accepted authorization work described by RFC 0026. Until that
-cutover is complete, existing production authorization remains authoritative.
+The command-owned Web policy is evaluated after authentication for every registered route. Tables
+below describe its active permission requirements. A route explicitly marked disabled rejects the
+request before handler work. Handlers retain tenant ownership, target-role ceilings, validation,
+and transaction checks after policy admission. Proxied requests may also face a stricter downstream
+service policy, which is stated separately.
 
 Console and API access use the same operation permission:
 
@@ -73,7 +67,7 @@ No registered Web API currently maps to `organization.delete`,
 | `ProjectService/GetProject` | `project.read` |
 | `ProjectService/UpdateProject` | `project.update` |
 | `ProjectService/ArchiveProject` | `project.archive` |
-| `ProjectService/AddUserToProjects` | `project.access.manage` in every target Project + every permission in each target role |
+| `ProjectService/AddUserToProjects` | `organization.access.manage` + every permission in each target role |
 | `ProjectService/DeleteUserFromProject` | `project.access.manage` + the applicable protected-role and removal ceilings |
 | `ProjectService/CreateProjectCredential` | `organization.access.manage` or `project.access.manage` |
 | `ProjectService/GetAllProjectCredential` | `organization.access.manage` or `project.access.manage` |
@@ -89,16 +83,15 @@ permission shown above. Create responses retain the new plaintext key, and list 
 plaintext key for every matching active credential. List responses also include the assigned role ID
 and current role name, and new consumers use explicit pagination and name-or-role search.
 
-The current `ProjectService` has no rotate or reduce-access RPC. Revoke is temporarily restricted to
-active Organization owners and admins until permission enforcement is activated. Future token
-authority changes also require `project.access.manage` and the permission ceiling defined by
-RFC 0026.
+The current `ProjectService` has no rotate or reduce-access RPC. Revoke accepts either
+`organization.project_access_tokens.revoke` or `project.access_tokens.revoke`; handler checks bind
+the credential and selected Project to the admitted tenant.
 
 ## Role catalog APIs
 
 | API | Required permission |
 | --- | --- |
-| `AccessManagementService/ListPermissions`, `ListRoles`, `GetRole` | `organization.roles.read` for Organization scope; `project.roles.read` for Project scope. Before enforcement, non-admin credential creators have only the exact Project plus `PROJECT_TOKEN` selector read exception described above. |
+| `AccessManagementService/ListPermissions`, `ListRoles`, `GetRole` | `organization.roles.read` for Organization scope; `project.roles.read` for Project scope |
 | `AccessManagementService/CreateCustomRole` | `organization.roles.create` + the creation ceiling defined by RFC 0026 |
 | `AccessManagementService/UpdateCustomRole`, `ReduceCustomRolePermissions` | `organization.roles.update` in the definition's owning Organization |
 | `AccessManagementService/ArchiveCustomRole` | `organization.roles.archive` in the definition's owning Organization |
@@ -112,16 +105,17 @@ All currently registered vault operations resolve a Project context.
 
 | API | Required permission |
 | --- | --- |
-| `VaultService/CreateProviderCredential` | `project.provider_credentials.create` |
-| `VaultService/GetAllOrganizationCredential` | `project.provider_credentials.read_metadata` |
-| `VaultService/DeleteCredential` | `project.provider_credentials.revoke` |
-| `ConnectService/GeneralConnect` and OAuth connector callbacks under `/v1/connect-*` | `project.provider_credentials.create` |
+| `VaultService/CreateProviderCredential` | Disabled |
+| `VaultService/GetAllOrganizationCredential` | `organization.provider_credentials.read_metadata` or `project.provider_credentials.read_metadata` |
+| `VaultService/DeleteCredential` | Disabled |
+| `ConnectService/GeneralConnect` and OAuth connector callbacks under `/v1/connect-*` | Disabled |
 | `ConnectService/GetConnectorFiles` | `project.provider_credentials.use` |
 
-`VaultService/GetCredential` and `GetOauth2Credential` currently return credential values. They
-cannot be mapped safely: Version 1 intentionally defines metadata-read and use permissions but no
-secret-read permission. They must not be cut over under `read_metadata` or `use` while returning a
-secret to the caller.
+`VaultService/GetCredential` returns a credential value only through the shared internal-service
+trust boundary. Delegated User and runtime Project subjects require
+`project.provider_credentials.use`; any tenant-bound direct internal Service is admitted. Public
+credentials alone remain denied. `VaultService/GetOauth2Credential` remains disabled because its
+refresh and persistence contract is not covered by this exception.
 
 No registered Web API currently owns Organization-scoped provider credential lifecycle operations
 or Project credential update and rotate operations.
@@ -138,7 +132,7 @@ and provider-model selections as Project resources.
 | `project.resources.update` | `AssistantService/UpdateAssistantVersion`, `UpdateAssistantDetail`, `UpdateAssistantConfiguration`, `UpdateAssistantTool`, `UpdateAssistantKnowledge` |
 | `project.resources.delete` | `AssistantService/DeleteAssistant`, `DeleteAssistantConfiguration`, `DeleteAssistantTool`, `DeleteAssistantKnowledge` |
 | `project.resources.read` | `EndpointService/GetEndpoint`, `GetAllEndpoint`, `GetAllEndpointProviderModel` |
-| `project.resources.create` | `EndpointService/CreateEndpoint`, `ForkEndpoint` |
+| `project.resources.create` | `EndpointService/CreateEndpoint` |
 | `project.resources.update` | `EndpointService/UpdateEndpointVersion`, `CreateEndpointProviderModel`, `CreateEndpointCacheConfiguration`, `CreateEndpointRetryConfiguration`, `CreateEndpointTag`, `UpdateEndpointDetail` |
 | `project.resources.read` | `KnowledgeService/GetKnowledge`, `GetAllKnowledge`, `GetAllKnowledgeDocument`, `GetAllKnowledgeDocumentSegment` |
 | `project.resources.create` | `KnowledgeService/CreateKnowledge`, `CreateKnowledgeTag`, `CreateKnowledgeDocument` |
@@ -149,21 +143,24 @@ The generic resource permissions do not distinguish assistants, endpoints, knowl
 or their child objects. That breadth is part of the current catalog and must be treated as one
 authority boundary during enforcement.
 
+Web admits `EndpointService/ForkEndpoint` with `project.resources.create`, but Endpoint currently
+disables the route because its handler is not implemented. A caller therefore cannot complete a
+fork operation.
+
 ## Deployments and runtime
 
 | API | Required permission |
 | --- | --- |
 | Every `AssistantDeploymentService/Get*` and `GetAll*` RPC | `project.deployments.read` |
 | Every `AssistantDeploymentService/Create*` and `Disable*` RPC | `project.deployments.manage` |
-| `Deployment/Invoke` | `project.runtime.invoke` |
+| `Deployment/Invoke` at Web admission | `project.runtime.invoke` |
+| `Deployment/Invoke` at Endpoint execution | `project.runtime.invoke`, `project.provider_credentials.use` |
 
-`Deployment/Invoke` is the Web API runtime entry point used for deployed execution. It currently
-accepts user, project, or service authentication with a valid scope and does not evaluate
-`project.runtime.invoke`.
+Web admits the external `Deployment/Invoke` request with `project.runtime.invoke`. Endpoint then
+admits only a User or Project Principal delegated through the shared internal-service trust
+boundary with both runtime permissions. Direct Service and Organization Principals are denied.
 
-`Deployment/Probe` and `Deployment/Update` are unimplemented and have no active permission mapping.
-Runtime endpoints outside Web API require their own service-specific cutover inventory before token
-enforcement.
+`Deployment/Probe` and `Deployment/Update` are disabled because they are unimplemented.
 
 ## Conversations, observability, usage, and audit
 
@@ -184,24 +181,24 @@ enforcement.
 No registered Web API currently maps to conversation delete/export, observability export, Project
 audit export, or Organization audit read/export permissions.
 
-`ProductUsageService/CreateProductUsage` is an internal write and must be restricted through the
-future service-actor compatibility contract, not granted through a User or Project Token role.
-`AuditLoggingService/CreateMetadata` is unimplemented.
+`ProductUsageService/CreateProductUsage` is an internal write admitted only through the shared
+internal-service trust boundary.
+`AuditLoggingService/CreateMetadata` is disabled because it is unimplemented.
 
-## Enforcement prerequisites and gaps
+## Enforcement contract and gaps
 
-Before any row in this document becomes active authorization:
+Active rows in this inventory follow these enforcement invariants:
 
 1. The endpoint must declare and evaluate its required permission on the backend.
 2. User and Project Token assignments must exist for the concrete Organization or Project.
 3. Project-token endpoints must also enforce token audience and resource binding.
-4. Internal service delegation must preserve the originating actor, scope, permissions, and token
-   constraints under a separately accepted compatibility contract.
-5. Secret-returning credential RPCs require contract correction because the accepted catalog has no
-   secret-read permission.
+4. Internal service delegation preserves the originating actor, scope, permissions, and token
+   constraints under the accepted shared internal-service contract.
+5. Secret-returning credential RPCs other than the internal-only `GetCredential` exception require
+   contract correction because the accepted catalog has no secret-read permission.
 6. Denials must be tested for both user sessions and project tokens wherever both subjects are
    eligible.
 
 The permission catalog is seeded by `migrations/000014_create_role_catalog.up.sql`. RFC 0026 remains
-the authoritative Version 1 policy; this README is the Web API operation inventory used to plan
-later endpoint cutovers.
+the authoritative Version 1 policy; this README records current Web admission and downstream
+service constraints.

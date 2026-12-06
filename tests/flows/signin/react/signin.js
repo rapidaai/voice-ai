@@ -43,8 +43,8 @@ async function main() {
     throw new Error(`signin failed with code ${response?.getCode()}`);
   }
 
-  const user = response.getData()?.getUser();
-  const token = response.getData()?.getToken();
+  const user = response.getAuthentication()?.getUser();
+  const token = response.getToken();
   if (!user || user.getEmail() !== email) {
     throw new Error("signin returned an unexpected user");
   }

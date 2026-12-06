@@ -39,13 +39,65 @@ grpc:
     permissions:
       - project.audit.read
   /integration_api.UnifiedProviderService/Chat:
-    authorization: disabled
+    authorization: permission
+    actors:
+      - user
+      - project
+    caller_services:
+      - issuer: internal
+        actor_id: 1
+    context: project
+    project_token:
+      audience: runtime
+      binding: project
+    permissions:
+      - project.provider_credentials.use
+      - project.runtime.invoke
   /integration_api.UnifiedProviderService/Embedding:
-    authorization: disabled
+    authorization: permission
+    actors:
+      - user
+      - project
+    caller_services:
+      - issuer: internal
+        actor_id: 1
+    context: project
+    project_token:
+      audience: runtime
+      binding: project
+    permissions:
+      - project.provider_credentials.use
+      - project.runtime.invoke
   /integration_api.UnifiedProviderService/Reranking:
-    authorization: disabled
+    authorization: permission
+    actors:
+      - user
+      - project
+    caller_services:
+      - issuer: internal
+        actor_id: 1
+    context: project
+    project_token:
+      audience: runtime
+      binding: project
+    permissions:
+      - project.provider_credentials.use
+      - project.runtime.invoke
   /integration_api.UnifiedProviderService/StreamChat:
-    authorization: disabled
+    authorization: permission
+    actors:
+      - user
+      - project
+    caller_services:
+      - issuer: internal
+        actor_id: 1
+    context: project
+    project_token:
+      audience: runtime
+      binding: project
+    permissions:
+      - project.provider_credentials.use
+      - project.runtime.invoke
   /integration_api.UnifiedProviderService/VerifyCredential:
     authorization: disabled
 

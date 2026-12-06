@@ -11,6 +11,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,8 +20,13 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/health"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	grpc_metadata "google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/grpc/test/bufconn"
+	"google.golang.org/protobuf/types/known/emptypb"
 
 	principal_authentication "github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/authentication/authorizer"
@@ -695,6 +701,130 @@ func TestPolicyGRPCAuthentication(t *testing.T) {
 			})
 			if status.Code(err) != test.code || handlerRan != test.handlerRan {
 				t.Fatalf("code = %v, handler ran = %v", status.Code(err), handlerRan)
+			}
+		})
+	}
+}
+
+func TestGRPCPolicyMiddlewareLogsDisabledRoute(t *testing.T) {
+	logDirectory := t.TempDir()
+	logger, err := commons.NewApplicationLogger(
+		commons.Name("grpc-policy-disabled"),
+		commons.Path(logDirectory),
+		commons.EnableConsole(false),
+		commons.EnableFile(true),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer logger.Sync()
+	const route = "/test.Policy/Disabled"
+	policy := &grpcServicePolicy{policies: map[string]authorizer.RoutePolicy{
+		route: {Authorization: authorizer.AuthorizationDisabled},
+	}}
+	if _, err := NewPolicyUnaryMiddleware(policy, logger)(context.Background(), nil, &grpc.UnaryServerInfo{FullMethod: route}, func(context.Context, any) (any, error) {
+		t.Fatal("disabled unary route reached handler")
+		return nil, nil
+	}); status.Code(err) != codes.Unavailable {
+		t.Fatalf("unary code = %v", status.Code(err))
+	}
+	if err := NewPolicyStreamMiddleware(policy, logger)(nil, &grpcChainServerStream{ctx: context.Background()}, &grpc.StreamServerInfo{FullMethod: route}, func(any, grpc.ServerStream) error {
+		t.Fatal("disabled stream route reached handler")
+		return nil
+	}); status.Code(err) != codes.Unavailable {
+		t.Fatalf("stream code = %v", status.Code(err))
+	}
+	if err := logger.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	logOutput, err := os.ReadFile(filepath.Join(logDirectory, "grpc-policy-disabled.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const message = "principal authorization disabled for route " + route
+	if count := strings.Count(string(logOutput), message); count != 2 {
+		t.Fatalf("disabled log count = %d, want 2", count)
+	}
+}
+
+// TestPolicyGRPCStatusMatrix documents authentication and policy precedence in the interceptor owner.
+func TestPolicyGRPCStatusMatrix(t *testing.T) {
+	const registeredRoute = "/grpc.health.v1.Health/Check"
+	protectedPolicy := authorizer.RoutePolicy{
+		Authorization: authorizer.AuthorizationPermission,
+		Actors:        []principal_authentication.IdentityType{principal_authentication.IdentityUser},
+		Context:       authorizer.ContextOrganization,
+		Permissions:   []principal_authentication.PermissionKey{"organization.user.read"},
+	}
+	newServer := func(routePolicy *authorizer.RoutePolicy) *grpc.Server {
+		policies := map[string]authorizer.RoutePolicy{}
+		if routePolicy != nil {
+			policies[registeredRoute] = *routePolicy
+		}
+		projectResolver := resolver.NewProjectPrincipalResolver(&grpcProjectSource{})
+		server := grpc.NewServer(grpc.ChainUnaryInterceptor(
+			NewProjectUnaryMiddleware(projectResolver, authenticationMiddlewareTestLogger),
+			NewPolicyUnaryMiddleware(&grpcServicePolicy{policies: policies}, authenticationMiddlewareTestLogger),
+		))
+		healthpb.RegisterHealthServer(server, health.NewServer())
+		return server
+	}
+
+	tests := []struct {
+		name             string
+		route            string
+		policy           *authorizer.RoutePolicy
+		malformedProject bool
+		want             codes.Code
+	}{
+		// Case: a registered public route with no credential reaches its handler.
+		{name: "public", route: registeredRoute, policy: &authorizer.RoutePolicy{Authorization: authorizer.AuthorizationPublic}, want: codes.OK},
+		// Case: a registered protected route with no credential fails as unauthenticated.
+		{name: "protected", route: registeredRoute, policy: &protectedPolicy, want: codes.Unauthenticated},
+		// Case: a registered disabled route with no credential reports service unavailability.
+		{name: "disabled", route: registeredRoute, policy: &authorizer.RoutePolicy{Authorization: authorizer.AuthorizationDisabled}, want: codes.Unavailable},
+		// Case: a registered route missing from the catalog fails closed as permission denied.
+		{name: "missing policy", route: registeredRoute, want: codes.PermissionDenied},
+		// Case: malformed supplied credentials fail before a public route policy is evaluated.
+		{name: "invalid credential on public", route: registeredRoute, policy: &authorizer.RoutePolicy{Authorization: authorizer.AuthorizationPublic}, malformedProject: true, want: codes.Unauthenticated},
+		// Case: malformed supplied credentials fail before a disabled route policy is evaluated.
+		{name: "invalid credential on disabled", route: registeredRoute, policy: &authorizer.RoutePolicy{Authorization: authorizer.AuthorizationDisabled}, malformedProject: true, want: codes.Unauthenticated},
+		// Case: a transport-unknown method never enters authentication or policy middleware.
+		{name: "unknown method", route: "/missing.Service/Call", malformedProject: true, want: codes.Unimplemented},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			listener := bufconn.Listen(1024 * 1024)
+			server := newServer(test.policy)
+			go func() {
+				_ = server.Serve(listener)
+			}()
+			t.Cleanup(func() {
+				server.Stop()
+				_ = listener.Close()
+			})
+			connection, err := grpc.NewClient(
+				"passthrough:///policy-transport-test",
+				grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) { return listener.Dial() }),
+				grpc.WithTransportCredentials(insecure.NewCredentials()),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer connection.Close()
+			ctx := context.Background()
+			if test.malformedProject {
+				ctx = grpc_metadata.NewOutgoingContext(ctx, grpc_metadata.Pairs(types.PROJECT_SCOPE_KEY, types.PROJECT_KEY_PREFIX))
+			}
+			var errCall error
+			if test.route == registeredRoute {
+				_, errCall = healthpb.NewHealthClient(connection).Check(ctx, &healthpb.HealthCheckRequest{})
+			} else {
+				errCall = connection.Invoke(ctx, test.route, &emptypb.Empty{}, &emptypb.Empty{})
+			}
+			if status.Code(errCall) != test.want {
+				t.Fatalf("code = %v, want %v", status.Code(errCall), test.want)
 			}
 		})
 	}

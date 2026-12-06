@@ -17,6 +17,7 @@ const {
   UpdateAssistantToolRequest,
   WithAuthContext,
 } = require("@rapidaai/nodejs");
+const { projectCredentialAuth } = require("../../project-credential-auth");
 const { Struct } = require("google-protobuf/google/protobuf/struct_pb");
 
 const assistantEndpoint =
@@ -89,10 +90,7 @@ function authenticationModes() {
     },
     projectKey: {
       name: "project API key",
-      auth: ConnectionConfig.WithSDK({
-        ApiKey: requireValue("FLOW_API_KEY"),
-        UserId: "",
-      }),
+      auth: projectCredentialAuth(ConnectionConfig, requireValue("FLOW_API_KEY")),
     },
   };
 }

@@ -243,21 +243,35 @@ jest.mock('@/app/components/ui/primitives', () => {
       label,
       onChange,
       titleText,
-    }: any) => (
-      <>
-        <button
-          type="button"
-          disabled={disabled}
-          data-auto-align={autoAlign || undefined}
-          data-label={titleText}
-          data-items={items.map((item: any) => itemToString(item)).join(',')}
-          onClick={() => onChange({ selectedItems: items.slice(0, 1) })}
-        >
-          {label}
-        </button>
-        <span>{helperText}</span>
-      </>
-    ),
+    }: any) => {
+      const visibleItems = items.filter(
+        (item: any) =>
+          !(
+            typeof item === 'object' &&
+            item !== null &&
+            Object.keys(item).some(key => item[key] === undefined)
+          ),
+      );
+      return (
+        <>
+          <button
+            type="button"
+            disabled={disabled}
+            data-auto-align={autoAlign || undefined}
+            data-label={titleText}
+            data-items={visibleItems
+              .map((item: any) => itemToString(item))
+              .join(',')}
+            onClick={() =>
+              onChange({ selectedItems: visibleItems.slice(0, 1) })
+            }
+          >
+            {label}
+          </button>
+          <span>{helperText}</span>
+        </>
+      );
+    },
     PrimaryButton: ({ children, isLoading, ...props }: any) => (
       <button data-loading={String(Boolean(isLoading))} {...props}>
         {children}
@@ -424,6 +438,7 @@ const mockAuthorize = jest.fn<
 >((onSuccess: () => void) => onSuccess());
 
 const organizationRole = {
+  b: undefined,
   getDefinitiontype: () => 1,
   getId: () => 'role-org-admin',
   getKey: () => 'organization_admin',
@@ -432,6 +447,7 @@ const organizationRole = {
   getSubject: () => 1,
 };
 const organizationOwnerRole = {
+  b: undefined,
   getDefinitiontype: () => 1,
   getId: () => '101',
   getKey: () => 'organization_owner',
@@ -440,6 +456,7 @@ const organizationOwnerRole = {
   getSubject: () => 1,
 };
 const projectRole = {
+  b: undefined,
   getDefinitiontype: () => 1,
   getId: () => 'role-project-admin',
   getKey: () => 'project_admin',
@@ -448,6 +465,7 @@ const projectRole = {
   getSubject: () => 1,
 };
 const projectTokenRole = {
+  b: undefined,
   getDefinitiontype: () => 1,
   getId: () => 'role-automation-client',
   getKey: () => 'automation_client',

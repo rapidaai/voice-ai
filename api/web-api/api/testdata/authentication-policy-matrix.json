@@ -4153,6 +4153,25 @@
     },
     {
       "api": "web-api",
+      "file": "api/web-api/api/vault.go",
+      "handler": "GetCredential",
+      "route": "/vault_api.VaultService/GetCredential",
+      "transport": "grpc",
+      "existing_accessor": "GetSimplePrincipleGRPC",
+      "existing_checks": [
+        "project"
+      ],
+      "allowed_auth_types": [
+        "user",
+        "project",
+        "service"
+      ],
+      "required_contexts": [
+        "project"
+      ]
+    },
+    {
+      "api": "web-api",
       "file": "api/web-api/api/access_management.go",
       "handler": "ListPermissions",
       "route": "/web_api.AccessManagementService/ListPermissions",

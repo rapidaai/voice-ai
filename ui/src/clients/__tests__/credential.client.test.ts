@@ -132,10 +132,10 @@ const auth = {
   userId: 'user-1',
 };
 
-const headers = {
+const projectHeaders = {
   authorization: 'token-1',
   'x-auth-id': 'user-1',
-  'x-organization-id': 'org-1',
+  'x-project-id': 'project-1',
 };
 
 describe('credential client', () => {
@@ -218,16 +218,21 @@ describe('credential client', () => {
 
   it('creates and lists project API keys with auth headers', () => {
     const callback = jest.fn();
+    const requestedProjectHeaders = {
+      authorization: 'token-1',
+      'x-auth-id': 'user-1',
+      'x-project-id': 'project-2',
+    };
 
     createProjectPublishableCredential({
-      projectId: 'project-1',
+      projectId: 'project-2',
       name: 'publishable key',
       roleDefinitionId: '117',
       auth,
       callback,
     });
     listProjectCredentials({
-      projectId: 'project-1',
+      projectId: 'project-2',
       page: 2,
       pageSize: 25,
       criteria: [{ key: 'role', value: 'runtime', logic: 'contains' }],
@@ -237,16 +242,16 @@ describe('credential client', () => {
 
     expect(CreateProjectCredential).toHaveBeenCalledWith(
       { endpoint: 'test-endpoint' },
-      'project-1',
+      'project-2',
       'publishable key',
       '117',
       callback,
-      headers,
+      requestedProjectHeaders,
     );
     expect(ListProjectCredentialsApi).toHaveBeenCalledWith(
       { endpoint: 'test-endpoint' },
       expect.objectContaining({
-        projectId: 'project-1',
+        projectId: 'project-2',
         paginate: expect.objectContaining({ page: 2, pageSize: 25 }),
         criterias: [
           expect.objectContaining({
@@ -257,7 +262,7 @@ describe('credential client', () => {
         ],
       }),
       callback,
-      headers,
+      requestedProjectHeaders,
     );
   });
 
@@ -276,10 +281,7 @@ describe('credential client', () => {
       'project-1',
       'credential-1',
       callback,
-      {
-        ...headers,
-        'x-project-id': 'project-1',
-      },
+      projectHeaders,
     );
   });
 
@@ -299,7 +301,8 @@ describe('credential client', () => {
       'credential-1',
       callback,
       {
-        ...headers,
+        authorization: 'token-1',
+        'x-auth-id': 'user-1',
         'x-project-id': 'project-2',
       },
     );

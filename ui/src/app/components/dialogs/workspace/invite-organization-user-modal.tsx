@@ -221,6 +221,14 @@ export function InviteOrganizationUserDialog({
       })),
     [availableProjects],
   );
+  const organizationRoleOptions = useMemo(
+    () =>
+      organizationRoles.map(role => ({
+        name: role.getName(),
+        value: role.getId(),
+      })),
+    [organizationRoles],
+  );
 
   return (
     <Modal
@@ -254,19 +262,19 @@ export function InviteOrganizationUserDialog({
             autoAlign
             titleText="Organization Roles"
             label="Select roles"
-            items={organizationRoles}
+            items={organizationRoleOptions}
             clearSelectionDescription="Total items selected: "
             clearSelectionText="To clear selection, press Delete or Backspace."
             disabled={!isRoleCatalogReady}
-            selectedItems={organizationRoles.filter(role =>
-              organizationRoleDefinitionIds.includes(role.getId()),
+            selectedItems={organizationRoleOptions.filter(role =>
+              organizationRoleDefinitionIds.includes(role.value),
             )}
             selectionFeedback="top-after-reopen"
-            itemToString={(item: RoleDefinition) => item?.getName() || ''}
+            itemToString={item => item?.name || ''}
             onChange={({ selectedItems }) => {
               setError('');
               setOrganizationRoleDefinitionIds(
-                (selectedItems || []).map(role => role.getId()),
+                (selectedItems || []).map(role => role.value),
               );
             }}
             size="md"

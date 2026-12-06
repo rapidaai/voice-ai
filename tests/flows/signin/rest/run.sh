@@ -67,7 +67,7 @@ if [ "$status" != '200' ]; then
 fi
 
 jq -e --arg email "$flow_email" \
-  '.code == 200 and .success == true and (.data.user.Email // .data.user.email) == $email and ((.data.token.Token // .data.token.token) | length > 0)' \
+  '.code == 200 and .success == true and (.authentication.user.Email // .authentication.user.email) == $email and ((.token.Token // .token.token) | length > 0)' \
   "$response_file" >/dev/null
 
 echo 'REST signin flow passed'

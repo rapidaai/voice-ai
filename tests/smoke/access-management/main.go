@@ -61,7 +61,7 @@ func userContext(ctx context.Context) context.Context {
 	return metadata.NewOutgoingContext(ctx, metadata.Pairs(
 		types.AUTHORIZATION_KEY, requiredEnvironment("CI_STACK_AUTH_TOKEN"),
 		types.AUTH_KEY, "1",
-		types.PROJECT_KEY, "1",
+		types.ORGANIZATION_KEY, "1",
 	))
 }
 

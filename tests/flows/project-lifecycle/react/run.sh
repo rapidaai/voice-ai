@@ -106,10 +106,11 @@ INSERT INTO user_auth_tokens (
   'ACTIVE', 'unknown'
 );
 INSERT INTO user_organization_roles (
-  id, user_auth_id, organization_id, role, status, created_actor_type
+  id, user_auth_id, organization_id, role_definition_id,
+  role_scope_type, role_subject_type, status, created_actor_type
 ) VALUES
-  (:'owner_id', :'owner_id', :'owner_id', 'owner', 'ACTIVE', 'unknown'),
-  (:'member_id', :'member_id', :'owner_id', 'member', 'ACTIVE', 'unknown');
+  (:'owner_id', :'owner_id', :'owner_id', 101, 'ORGANIZATION', 'USER', 'ACTIVE', 'unknown'),
+  (:'member_id', :'member_id', :'owner_id', 108, 'ORGANIZATION', 'USER', 'ACTIVE', 'unknown');
 SQL
 }
 
@@ -127,12 +128,16 @@ SELECT
   (SELECT count(*) FROM user_project_roles
    WHERE user_auth_id = :'owner_id'
      AND project_id IN (SELECT id FROM projects WHERE organization_id = :'owner_id')
-     AND role = 'admin'
+     AND role_definition_id = 109
+     AND role_scope_type = 'PROJECT'
+     AND role_subject_type = 'USER'
      AND status = 'ACTIVE'),
   (SELECT count(*) FROM user_project_roles
    WHERE user_auth_id = :'member_id'
      AND project_id IN (SELECT id FROM projects WHERE organization_id = :'owner_id')
-     AND role = 'writer'
+     AND role_definition_id = 110
+     AND role_scope_type = 'PROJECT'
+     AND role_subject_type = 'USER'
      AND status = 'ACTIVE');
 SQL
 )

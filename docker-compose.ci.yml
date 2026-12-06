@@ -156,6 +156,7 @@ services:
       - /run/secrets:mode=0700,uid=1000,gid=1000
     volumes:
       - ${CI_STACK_REPORTS_DIR:-./ci-stack-reports}:/reports
+      - ./docker/web-api/web.yml:/workspace/config/web.yml:ro
       - ./api/web-api/migrations:/workspace/migrations/web-api:ro
       - ./api/integration-api/migrations:/workspace/migrations/integration-api:ro
       - ./api/endpoint-api/migrations:/workspace/migrations/endpoint-api:ro

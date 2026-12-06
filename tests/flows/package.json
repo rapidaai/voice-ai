@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "dependencies": {
     "@rapidaai/nodejs": "1.1.1-beta.1",
-    "@rapidaai/react": "1.1.88",
+    "@rapidaai/react": "1.1.95",
     "google-protobuf": "3.21.4",
     "react": "18.2.0",
     "react-dom": "18.2.0"

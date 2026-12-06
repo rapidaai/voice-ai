@@ -4,6 +4,7 @@ ENV GOTOOLCHAIN=auto
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY config ./config
 COPY pkg ./pkg
 COPY protos ./protos
 COPY tests/smoke/access-management ./tests/smoke/access-management
