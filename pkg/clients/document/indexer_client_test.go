@@ -3,6 +3,11 @@ package document_client
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/rapidaai/config"
@@ -11,6 +16,69 @@ import (
 	"github.com/rapidaai/pkg/types"
 	"github.com/rapidaai/protos"
 )
+
+func TestIndexerServiceClientDoesNotLogRequestBody(t *testing.T) {
+	const sensitiveIndexType = "customer-secret-index"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":200,"success":true}`))
+	}))
+	defer server.Close()
+
+	logDir := t.TempDir()
+	logger, err := commons.NewApplicationLogger(
+		commons.Name("document-client"),
+		commons.Path(logDir),
+		commons.Level("debug"),
+		commons.EnableConsole(false),
+		commons.EnableFile(true),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	projectContext := types.ProjectContext{OrganizationID: 7, ProjectID: 11}
+	auth := &types.Authentication{
+		AuthType:          types.AuthTypeProject,
+		ActorValue:        &types.ActorIdentity{Type: types.ActorTypeProject, ID: 11},
+		OrganizationValue: &types.OrganizationContext{OrganizationID: 7},
+		ProjectValue:      &projectContext,
+	}
+	cfg := &config.AppConfig{
+		Name:      "web-api",
+		ServiceID: 41,
+		Secret:    "secret",
+		Document:  config.ServiceHostConfig{Host: server.URL},
+	}
+	client := &indexerServiceClient{
+		InternalClient: clients.NewInternalClient(cfg, logger, nil),
+		cfg:            cfg,
+		logger:         logger,
+		client:         server.Client(),
+	}
+
+	_, err = client.IndexKnowledgeDocument(
+		context.Background(),
+		auth,
+		&protos.IndexKnowledgeDocumentRequest{IndexType: sensitiveIndexType},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := logger.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	contents, err := os.ReadFile(filepath.Join(logDir, "document-client.log"))
+	if errors.Is(err, os.ErrNotExist) {
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(contents), sensitiveIndexType) {
+		t.Fatal("document client logged the request body")
+	}
+}
 
 func TestIndexerServiceClientStopsBeforeHTTPOnAuthError(t *testing.T) {
 	logger, err := commons.NewApplicationLogger(commons.EnableConsole(true), commons.EnableFile(false))

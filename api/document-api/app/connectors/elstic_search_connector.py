@@ -14,12 +14,12 @@ import logging
 from typing import Callable, Dict, Optional
 from urllib.parse import quote, urlencode, urlparse
 
-import elasticsearch
-from elasticsearch import (
+import opensearchpy
+from opensearchpy import (
     AIOHttpConnection,
-    AsyncElasticsearch,
-    ElasticsearchException,
+    AsyncOpenSearch,
     ImproperlyConfigured,
+    OpenSearchException,
 )
 
 from app.configs.auth.aws_auth import AWSAuth
@@ -42,7 +42,7 @@ class ElasticSearchConnector(Connector):
 
     #
     # elastic search connection instance
-    connection: Optional[AsyncElasticsearch] = None
+    connection: Optional[AsyncOpenSearch] = None
 
     # version of elastic search server
     # not yet implemented
@@ -82,7 +82,7 @@ class ElasticSearchConnector(Connector):
         """
         return self._name
 
-    async def connect(self) -> AsyncElasticsearch:
+    async def connect(self) -> AsyncOpenSearch:
         """
         Connect to elastic search server
         creating a connection of elastic search.
@@ -111,7 +111,7 @@ class ElasticSearchConnector(Connector):
                     _log.info(
                         "Basic authentication enabled trying the connection with auth header."
                     )
-                    self.connection = AsyncElasticsearch(
+                    self.connection = AsyncOpenSearch(
                         hosts=[
                             (
                                 f"{self._config.scheme}://{self._config.host}"
@@ -135,7 +135,7 @@ class ElasticSearchConnector(Connector):
                     _connection_url += (
                         f":{self._config.port}" if self._config.port else ""
                     )
-                    self.connection = AsyncElasticsearch(
+                    self.connection = AsyncOpenSearch(
                         hosts=[_connection_url],
                         aws_host=self._config.host,
                         aws_region=self._aws_region,
@@ -149,7 +149,7 @@ class ElasticSearchConnector(Connector):
                     )
                 else:
                     # if np authentication is enabled for elastic search
-                    self.connection = AsyncElasticsearch(
+                    self.connection = AsyncOpenSearch(
                         hosts=[
                             f"{self._config.scheme}://{self._config.host}:{self._config.port}"
                         ]
@@ -195,7 +195,7 @@ class ElasticSearchConnector(Connector):
     async def ping(self) -> bool:
         try:
             return await self.operate("ping")
-        except ElasticsearchException as error:
+        except OpenSearchException as error:
             _log.error(f"Unable to ping to elastic search server. {error}")
             return False
 
@@ -203,7 +203,7 @@ class ElasticSearchConnector(Connector):
     async def disconnect(self):
         try:
             await self.connection.close()
-        except ElasticsearchException as error:
+        except OpenSearchException as error:
             _log.error(f"Unable to close connection. {error}")
         self.connection = None
 
@@ -225,7 +225,7 @@ class ElasticSearchConnector(Connector):
 
                 await self.connect()
                 return await getattr(self.connection, command)(**kwargs)
-            except ElasticsearchException as error:
+            except OpenSearchException as error:
                 span.set_status(SpanOutcome.FAILURE, description=str(error))
                 _log.error(
                     f"Unable to execute command {command} on elastic search server. {error}"
@@ -233,7 +233,7 @@ class ElasticSearchConnector(Connector):
                 raise ConnectorClientFailureException(
                     connector_name=self.name, message=str(error)
                 )
-            except elasticsearch.ConnectionTimeout as timeout_error:
+            except opensearchpy.ConnectionTimeout as timeout_error:
                 _log.error(
                     f"Unable to execute command {command} on elastic search server. {timeout_error}"
                 )
@@ -244,9 +244,9 @@ class ElasticSearchConnector(Connector):
 
 
 class AWSAuthAIOHttpConnection(AIOHttpConnection):
-    """Enable AWS Auth with AIOHttpConnection for AsyncElasticsearch
+    """Enable AWS Auth with AIOHttpConnection for AsyncOpenSearch
 
-    The AIOHttpConnection class built into elasticsearch-py is not currently
+    The AIOHttpConnection class built into opensearch-py is not currently
     compatible with passing AWSAuth as the `http_auth` parameter, as suggested
     in the docs when using AWSAuth for the non-async RequestsHttpConnection class:
     https://docs.aws.amazon.com/opensearch-service/latest/developerguide/request-signing.html#request-signing-python
@@ -449,7 +449,7 @@ class AWSAuthAIOHttpConnection(AIOHttpConnection):
         url encoded.  If they are not url encoded by the time they make
         it to this function, AWS may complain that the signature for your
         request is incorrect.
-        It appears elasticsearc-py url encodes query paramaters on its own:
+        It appears opensearch-py URL-encodes query parameters on its own:
             https://github.com/elastic/elasticsearch-py/blob/5dfd6985e5d32ea353d2b37d01c2521b2089ac2b/elasticsearch/connection/http_requests.py#L64
         If you are using a different client than elasticsearch-py, it
         will be your responsibility to urlencoded your query params before

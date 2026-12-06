@@ -180,7 +180,7 @@ fintech_words = [
 class NLPBasedClassifier(AbstractClassifier):
     def classify(self, docs: List[Document]) -> Domain:
         text = "\n".join(st.page_content for st in docs)
-        doc = nlp.en_core_web_sm(text)
+        doc = nlp.get_en_core_web_sm()(text)
 
         # Filter words based on specific criteria
         filtered_words = [
