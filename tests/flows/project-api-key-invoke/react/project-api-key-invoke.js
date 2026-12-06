@@ -1,6 +1,7 @@
 require("../../react-environment");
 
 const http = require("node:http");
+const { projectCredentialAuth } = require("../../project-credential-auth");
 const {
   ConnectionConfig,
   CreateEndpoint,
@@ -18,6 +19,7 @@ const {
   ListRolesRequest,
   Metadata,
   Paginate,
+  RevokeProjectCredential,
   TextChatCompletePrompt,
   TextPrompt,
   UpdateEndpointVersion,
@@ -44,22 +46,6 @@ function requireSuccess(response, action) {
     throw new Error(
       `${action} failed with code ${response?.getCode()}: ${message}`,
     );
-  }
-}
-
-async function expectUnavailable(action, invoke) {
-  try {
-    await invoke();
-    throw new Error(`${action} unexpectedly succeeded`);
-  } catch (error) {
-    if (error?.message === `${action} unexpectedly succeeded`) {
-      throw error;
-    }
-    if (error?.code === 14) {
-      console.log(`${action} is unavailable under the enforced secret policy`);
-      return;
-    }
-    throw new Error(`${action} returned an unexpected error`, { cause: error });
   }
 }
 
@@ -126,6 +112,21 @@ function listProjectCredentials(connection, auth) {
     GetAllProjectCredential(
       connection,
       requireValue("FLOW_PROJECT_ID"),
+      (error, response) => {
+        if (error) reject(error);
+        else resolve(response);
+      },
+      auth,
+    );
+  });
+}
+
+function revokeProjectCredential(connection, credentialID, auth) {
+  return new Promise((resolve, reject) => {
+    RevokeProjectCredential(
+      connection,
+      requireValue("FLOW_PROJECT_ID"),
+      credentialID,
       (error, response) => {
         if (error) reject(error);
         else resolve(response);
@@ -260,12 +261,34 @@ async function main() {
     });
 
     const automationRole = await findAutomationRole(connection, userAuth);
-    await expectUnavailable("project API key creation", () =>
-      createProjectCredential(connection, automationRole.getId(), userAuth),
+    const credentialResponse = await createProjectCredential(
+      connection,
+      automationRole.getId(),
+      userAuth,
     );
-    await expectUnavailable("project API key secret inventory", () =>
-      listProjectCredentials(connection, userAuth),
+    requireSuccess(credentialResponse, "project API key creation");
+    const credential = credentialResponse.getData();
+    if (
+      !credential?.getId() ||
+      !credential.getKey() ||
+      credential.getProjectid() !== requireValue("FLOW_PROJECT_ID") ||
+      credential.getName() !== requireValue("FLOW_API_KEY_NAME") ||
+      credential.getRoledefinitionid() !== automationRole.getId()
+    ) {
+      throw new Error("project API key creation returned unexpected data");
+    }
+
+    const credentialListResponse = await listProjectCredentials(
+      connection,
+      userAuth,
     );
+    requireSuccess(credentialListResponse, "project API key secret inventory");
+    const listedCredential = credentialListResponse
+      .getDataList()
+      .find((item) => item.getId() === credential.getId());
+    if (listedCredential?.getKey() !== credential.getKey()) {
+      throw new Error("project API key inventory did not preserve the new key");
+    }
 
     const prompt = new TextChatCompletePrompt();
     const promptVariable = new Variable();
@@ -320,9 +343,10 @@ async function main() {
     invokeRequest
       .getArgsMap()
       .set("message", stringAny("Invoke the deployed endpoint"));
-    const projectAuth = ConnectionConfig.WithSDK({
-      ApiKey: requireValue("FLOW_API_KEY"),
-    });
+    const projectAuth = projectCredentialAuth(
+      ConnectionConfig,
+      credential.getKey(),
+    );
     const invokeResponse = await Invoke(connection, invokeRequest, projectAuth);
     requireSuccess(invokeResponse, "deployment invocation");
     if (
@@ -334,8 +358,18 @@ async function main() {
       throw new Error("deployment invocation returned unexpected data");
     }
 
+    const revokeResponse = await revokeProjectCredential(
+      connection,
+      credential.getId(),
+      userAuth,
+    );
+    requireSuccess(revokeResponse, "project API key revocation");
+    if (revokeResponse.getId() !== credential.getId()) {
+      throw new Error("project API key revocation returned an unexpected ID");
+    }
+
     console.log(
-      "React SDK enforced project-key creation policy and invoked a deployment with an existing automation key",
+      "React SDK created, listed, invoked with, and revoked a project API key",
     );
   } finally {
     await closeServer(mock.server);

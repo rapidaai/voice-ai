@@ -554,6 +554,7 @@ func NewPolicyUnaryMiddleware(policy ServicePolicy, logger commons.Logger) grpc.
 			return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 		}
 		if routePolicy.Authorization == authorizer.AuthorizationDisabled {
+			logger.Warnf("principal authorization disabled for route %s", info.FullMethod)
 			return nil, status.Error(codes.Unavailable, (pkg_errors.AuthorizationFailureError{}).Error())
 		}
 		if routePolicy.Authorization == authorizer.AuthorizationPublic {
@@ -589,6 +590,7 @@ func NewPolicyStreamMiddleware(policy ServicePolicy, logger commons.Logger) grpc
 			return status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 		}
 		if routePolicy.Authorization == authorizer.AuthorizationDisabled {
+			logger.Warnf("principal authorization disabled for route %s", info.FullMethod)
 			return status.Error(codes.Unavailable, (pkg_errors.AuthorizationFailureError{}).Error())
 		}
 		if routePolicy.Authorization == authorizer.AuthorizationPublic {

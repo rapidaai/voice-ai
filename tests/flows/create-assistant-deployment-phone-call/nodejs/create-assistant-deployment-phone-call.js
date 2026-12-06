@@ -12,6 +12,7 @@ const {
   Metadata,
 } = require("@rapidaai/nodejs");
 const { startMockARIServer } = require("../mock-ari-server");
+const { projectCredentialAuth } = require("../../project-credential-auth");
 
 const assistantEndpoint =
   process.env.ASSISTANT_API_ENDPOINT || "assistant-api:9007";
@@ -43,10 +44,7 @@ function authenticationModes() {
     },
     {
       name: "project API key",
-      auth: ConnectionConfig.WithSDK({
-        ApiKey: requireValue("FLOW_API_KEY"),
-        UserId: "",
-      }),
+      auth: projectCredentialAuth(ConnectionConfig, requireValue("FLOW_API_KEY")),
     },
   ];
 }

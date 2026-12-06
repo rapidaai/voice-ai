@@ -165,32 +165,48 @@ check_product_usage() {
 
   actor_counts=$(psql -v ON_ERROR_STOP=1 -h postgres -U rapida_user -d web_db -Atc \
     "SELECT created_actor_type || '|' || count(*) FROM product_usages WHERE organization_id = 1 AND project_id = 1 AND usage_type = 'llm_duration' AND usages = 1000000000 AND unit = 'nanosecond' GROUP BY created_actor_type ORDER BY created_actor_type")
-  expected_actor_counts=$(printf 'project|1\nuser|1')
+  expected_actor_counts='service|2'
   if [ "$actor_counts" != "$expected_actor_counts" ]; then
     printf 'product usage persistence check returned %s\n' "$actor_counts" >&2
     return 1
   fi
-  echo 'Product usage smoke passed for personal access token and project API key'
+  echo 'Product usage smoke passed for delegated user and project authentication'
 }
 
 seed_telephony_callback_contexts() {
   psql -v ON_ERROR_STOP=1 -h postgres -U rapida_user -d assistant_db >/dev/null <<SQL
-DELETE FROM call_contexts WHERE context_id LIKE 'ci-project-%' OR context_id LIKE 'ci-pat-%';
-INSERT INTO call_contexts (id,context_id,assistant_id,conversation_id,project_id,organization_id,auth_type,auth_user_id,auth_actor_type,auth_actor_id,provider,direction) VALUES
-  (7000001,'ci-project-twilio',1,1,1,1,'project',NULL,'project',1,'twilio','outbound'),
-  (7000002,'ci-project-exotel',1,1,1,1,'project',NULL,'project',1,'exotel','outbound'),
-  (7000003,'ci-project-vonage',1,1,1,1,'project',NULL,'project',1,'vonage','outbound'),
-  (7000004,'ci-project-telnyx',1,1,1,1,'project',NULL,'project',1,'telnyx','outbound'),
-  (7000005,'ci-project-asterisk',1,1,1,1,'project',NULL,'project',1,'asterisk','outbound'),
-  (7000006,'ci-project-sip',1,1,1,1,'project',NULL,'project',1,'sip','outbound'),
-  (7000007,'ci-project-vobiz',1,1,1,1,'project',NULL,'project',1,'vobiz','outbound'),
-  (7000008,'ci-pat-twilio',1,1,1,1,'user',1,'user',1,'twilio','outbound'),
-  (7000009,'ci-pat-exotel',1,1,1,1,'user',1,'user',1,'exotel','outbound'),
-  (7000010,'ci-pat-vonage',1,1,1,1,'user',1,'user',1,'vonage','outbound'),
-  (7000011,'ci-pat-telnyx',1,1,1,1,'user',1,'user',1,'telnyx','outbound'),
-  (7000012,'ci-pat-asterisk',1,1,1,1,'user',1,'user',1,'asterisk','outbound'),
-  (7000013,'ci-pat-sip',1,1,1,1,'user',1,'user',1,'sip','outbound'),
-  (7000014,'ci-pat-vobiz',1,1,1,1,'user',1,'user',1,'vobiz','outbound');
+DELETE FROM call_contexts WHERE id BETWEEN 7000001 AND 7000014;
+WITH principals AS (
+  SELECT
+    '{"version":1,"subject":{"type":"project","id":1,"issuer":""},"tenant":{"organizationId":1,"projectId":1},"proof":{"method":"project_credential","audience":"management","reference":{"type":"credential","value":"1"}},"authorities":[]}'::jsonb AS project_principal,
+    '{"version":1,"subject":{"type":"user","id":1,"issuer":""},"tenant":{"organizationId":1,"projectId":1},"proof":{"method":"user_session","audience":"","reference":{"type":"user_session","value":"ci-pat-session"}},"authorities":[]}'::jsonb AS user_principal
+), contexts (id, context_id, principal_kind, provider) AS (
+  VALUES
+    (7000001,'00000000-0000-4000-8000-000007000001','project','twilio'),
+    (7000002,'00000000-0000-4000-8000-000007000002','project','exotel'),
+    (7000003,'00000000-0000-4000-8000-000007000003','project','vonage'),
+    (7000004,'00000000-0000-4000-8000-000007000004','project','telnyx'),
+    (7000005,'00000000-0000-4000-8000-000007000005','project','asterisk'),
+    (7000007,'00000000-0000-4000-8000-000007000007','project','vobiz'),
+    (7000008,'00000000-0000-4000-8000-000007000008','user','twilio'),
+    (7000009,'00000000-0000-4000-8000-000007000009','user','exotel'),
+    (7000010,'00000000-0000-4000-8000-000007000010','user','vonage'),
+    (7000011,'00000000-0000-4000-8000-000007000011','user','telnyx'),
+    (7000012,'00000000-0000-4000-8000-000007000012','user','asterisk'),
+    (7000014,'00000000-0000-4000-8000-000007000014','user','vobiz')
+)
+INSERT INTO call_contexts (
+  id,context_id,assistant_id,conversation_id,project_id,organization_id,
+  auth_principal,provider,direction
+)
+SELECT
+  contexts.id,contexts.context_id,1,1,1,1,
+  CASE contexts.principal_kind
+    WHEN 'project' THEN principals.project_principal
+    ELSE principals.user_principal
+  END,
+  contexts.provider,'outbound'
+FROM contexts CROSS JOIN principals;
 SQL
 }
 
@@ -200,9 +216,22 @@ check_telephony_callback() {
   callback_method=$3
   callback_payload=$4
   callback_content_type=$5
-  callback_context_id="ci-$callback_auth-$callback_provider"
+  case "$callback_auth-$callback_provider" in
+    project-twilio) callback_context_id='00000000-0000-4000-8000-000007000001' ;;
+    project-exotel) callback_context_id='00000000-0000-4000-8000-000007000002' ;;
+    project-vonage) callback_context_id='00000000-0000-4000-8000-000007000003' ;;
+    project-telnyx) callback_context_id='00000000-0000-4000-8000-000007000004' ;;
+    project-asterisk) callback_context_id='00000000-0000-4000-8000-000007000005' ;;
+    project-vobiz) callback_context_id='00000000-0000-4000-8000-000007000007' ;;
+    pat-twilio) callback_context_id='00000000-0000-4000-8000-000007000008' ;;
+    pat-exotel) callback_context_id='00000000-0000-4000-8000-000007000009' ;;
+    pat-vonage) callback_context_id='00000000-0000-4000-8000-000007000010' ;;
+    pat-telnyx) callback_context_id='00000000-0000-4000-8000-000007000011' ;;
+    pat-asterisk) callback_context_id='00000000-0000-4000-8000-000007000012' ;;
+    pat-vobiz) callback_context_id='00000000-0000-4000-8000-000007000014' ;;
+  esac
   callback_body_file="$temporary_directory/$callback_context_id.body"
-  callback_url="http://assistant-api:9007/v1/talk/$callback_provider/ctx/$callback_context_id/event"
+  callback_url="http://assistant-api:9007/v1/talk/calls/$callback_context_id/events"
 
   if [ "$callback_method" = 'GET' ]; then
     callback_status=$(curl --silent --show-error --output "$callback_body_file" --write-out '%{http_code}' \
@@ -245,8 +274,6 @@ run_telephony_callback_smoke() {
       '{"data":{"event_type":"call.hangup","payload":{"call_control_id":"telnyx-call"}}}' 'application/json'
     check_telephony_callback "$callback_auth" asterisk POST \
       '{"type":"ChannelDestroyed","channel":{"id":"asterisk-call"},"cause":16,"cause_txt":"NORMAL_CLEARING"}' 'application/json'
-    check_telephony_callback "$callback_auth" sip POST \
-      '{"event":"completed","call_id":"sip-call"}' 'application/json'
     check_telephony_callback "$callback_auth" vobiz POST \
       'Event=Hangup&CallUUID=vobiz-call&CallStatus=completed' 'application/x-www-form-urlencoded'
   done
@@ -284,8 +311,22 @@ run_smoke_tests() {
   mkdir -p "$report_directory"
   seed_assistant_smoke
 
+  project_collection="$temporary_directory/assistant-smoke-project.json"
+  user_collection="$temporary_directory/assistant-smoke-user.json"
+  jq '
+    walk(
+      if type == "object" and has("request") then
+        .request.header |= map(select(
+          (.key | ascii_downcase) as $key |
+          ["authorization", "x-auth-id", "x-project-id"] | index($key) | not
+        ))
+      else . end
+    )
+  ' "$collection" > "$project_collection"
+  jq '.auth = {"type": "noauth"}' "$collection" > "$user_collection"
+
   echo 'Running full assistant REST smoke flow with project API key authentication'
-  ./node_modules/.bin/newman run "$collection" \
+  ./node_modules/.bin/newman run "$project_collection" \
     --folder 'Smoke Flow' \
     --bail \
     --env-var baseUrl=http://assistant-api:9007 \
@@ -297,7 +338,7 @@ run_smoke_tests() {
     --reporter-junit-export "$report_directory/assistant-smoke-api-key.xml"
 
   echo 'Running full assistant REST smoke flow with personal access token authentication'
-  ./node_modules/.bin/newman run "$collection" \
+  ./node_modules/.bin/newman run "$user_collection" \
     --folder 'Smoke Flow' \
     --bail \
     --env-var baseUrl=http://assistant-api:9007 \

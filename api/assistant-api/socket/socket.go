@@ -30,12 +30,12 @@ import (
 	internal_services "github.com/rapidaai/api/assistant-api/internal/services"
 	internal_assistant_service "github.com/rapidaai/api/assistant-api/internal/services/assistant"
 	rapida_client "github.com/rapidaai/pkg/clients/rapida"
-	web_client "github.com/rapidaai/pkg/clients/web"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/pkg/connectors"
 	"github.com/rapidaai/pkg/storages"
 	storage_files "github.com/rapidaai/pkg/storages/file-storage"
 	"github.com/rapidaai/pkg/utils"
+	"github.com/rapidaai/pkg/validator"
 )
 
 type audioSocketEngine struct {
@@ -50,7 +50,6 @@ type audioSocketEngine struct {
 	inbound    *channel_telephony.InboundDispatcher
 	mu         sync.RWMutex
 
-	vaultClient                  web_client.VaultClient
 	callcontext                  internal_callcontext.Store
 	assistantConversationService internal_services.AssistantConversationService
 	configurationService         internal_services.AssistantConfigurationService
@@ -74,7 +73,6 @@ func NewAudioSocketEngine(cfg *config.AssistantConfig, logger commons.Logger,
 		opensearch:                   opensearch,
 		storage:                      fileStorage,
 		callcontext:                  internal_callcontext.NewStore(postgres, logger),
-		vaultClient:                  web_client.NewVaultClientGRPC(&cfg.AppConfig, logger, redis),
 		assistantConversationService: internal_assistant_service.NewAssistantConversationService(logger, postgres, fileStorage),
 		configurationService:         internal_assistant_service.NewAssistantConfigurationService(logger, postgres),
 		httpLogService:               internal_assistant_service.NewAssistantHTTPLogService(logger, postgres, fileStorage),
@@ -84,11 +82,14 @@ func NewAudioSocketEngine(cfg *config.AssistantConfig, logger commons.Logger,
 }
 
 func (m *audioSocketEngine) Connect(ctx context.Context) error {
+	if !validator.NonNil(m.rapidaClient) || !validator.NonNil(m.rapidaClient.Vault) {
+		return errors.New("audio socket vault client is required")
+	}
 	m.inbound = channel_telephony.NewInboundDispatcher(
 		channel_telephony.WithConfig(m.cfg),
 		channel_telephony.WithLogger(m.logger),
 		channel_telephony.WithStore(m.callcontext),
-		channel_telephony.WithVaultClient(m.vaultClient),
+		channel_telephony.WithVaultClient(m.rapidaClient.Vault),
 		channel_telephony.WithAssistantService(internal_assistant_service.NewAssistantService(m.cfg, m.logger, m.postgres, m.opensearch)),
 		channel_telephony.WithConversationService(m.assistantConversationService),
 		channel_telephony.WithTelephonyOption(channel_telephony.TelephonyOption{}),

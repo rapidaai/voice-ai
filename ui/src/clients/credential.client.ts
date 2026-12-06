@@ -33,7 +33,7 @@ type CredentialClientCallback<TResponse> = (
 ) => void;
 
 type ProjectCredentialAuth = Pick<ApiAuth, 'token' | 'userId'> &
-  Required<Pick<ApiAuth, 'organizationId'>>;
+  Partial<Pick<ApiAuth, 'organizationId'>>;
 
 export type ListOrganizationCredentialsParams = {
   page: number;
@@ -80,14 +80,13 @@ export type RevokeProjectCredentialParams = {
   callback: CredentialClientCallback<RevokeProjectCredentialResponse>;
 };
 
-const createCredentialHeaders = ({
-  organizationId,
-  token,
-  userId,
-}: ProjectCredentialAuth) => ({
+const createProjectCredentialHeaders = (
+  { token, userId }: ProjectCredentialAuth,
+  projectId: string,
+) => ({
   authorization: token,
   'x-auth-id': userId,
-  'x-organization-id': organizationId,
+  'x-project-id': projectId,
 });
 
 const createCredentialDebuggerMetadata = ({
@@ -169,7 +168,7 @@ export const createProjectPublishableCredential = ({
     name,
     roleDefinitionId,
     callback,
-    createCredentialHeaders(auth),
+    createProjectCredentialHeaders(auth, projectId),
   );
 
 export const listProjectCredentials = ({
@@ -196,7 +195,7 @@ export const listProjectCredentials = ({
   return getProjectCredentialsPage(
     request,
     callback,
-    createCredentialHeaders(auth),
+    createProjectCredentialHeaders(auth, projectId),
   );
 };
 
@@ -206,7 +205,9 @@ export const revokeProjectCredential = ({
   auth,
   callback,
 }: RevokeProjectCredentialParams) =>
-  revokeProjectCredentialApi(projectId, credentialId, callback, {
-    ...createCredentialHeaders(auth),
-    'x-project-id': projectId,
-  });
+  revokeProjectCredentialApi(
+    projectId,
+    credentialId,
+    callback,
+    createProjectCredentialHeaders(auth, projectId),
+  );

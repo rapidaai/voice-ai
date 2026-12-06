@@ -5,4 +5,4 @@ script_directory=$(cd "$(dirname "$0")" && pwd)
 # shellcheck disable=SC1091
 . "$script_directory/../report.sh"
 
-run_flow_clients "$script_directory" 'Enforce project key creation policy and invoke deployment' react
+run_flow_clients "$script_directory" 'Create a project key and invoke a deployment' react

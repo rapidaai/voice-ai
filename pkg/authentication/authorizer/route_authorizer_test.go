@@ -167,7 +167,10 @@ func TestRouteAuthorizerEvaluatesContextMatrix(t *testing.T) {
 				Context:       test.context,
 			}
 			if test.actor == authentication.IdentityProjectCredential {
-				policy.ProjectToken = &authorizer.ProjectTokenPolicy{Audience: authorizer.ProjectTokenAudienceManagement, Binding: authorizer.ProjectTokenBindingProject}
+				policy.ProjectToken = &authorizer.ProjectTokenPolicy{
+					Audience: authorizer.ProjectTokenAudienceRuntime,
+					Binding:  authorizer.ProjectTokenBindingProject,
+				}
 			}
 			err := routeAuthorizer.Authorize(&test.principal, policy)
 			if test.allow && err != nil {
@@ -317,6 +320,8 @@ func TestRouteAuthorizerEvaluatesRouteAlternatives(t *testing.T) {
 
 func TestRouteAuthorizerEvaluatesCompleteAlternativeRestrictions(t *testing.T) {
 	routeAuthorizer := authorizer.RouteAuthorizer{}
+	directUser := directUserPrincipal(t, authentication.Tenant{OrganizationID: 8})
+	delegatedUser := delegatedUserPrincipal(t, authentication.Tenant{OrganizationID: 8})
 	callerPolicy := authorizer.RoutePolicy{
 		Authorization: authorizer.AuthorizationAnyOf,
 		AnyOf: []authorizer.AlternativePolicy{
@@ -328,8 +333,6 @@ func TestRouteAuthorizerEvaluatesCompleteAlternativeRestrictions(t *testing.T) {
 			},
 		},
 	}
-	delegatedUser := delegatedUserPrincipal(t, authentication.Tenant{OrganizationID: 8})
-	directUser := directUserPrincipal(t, authentication.Tenant{OrganizationID: 8})
 	if err := routeAuthorizer.Authorize(&delegatedUser, callerPolicy); err != nil {
 		t.Fatalf("caller restriction denied matching caller: %v", err)
 	}
@@ -410,13 +413,13 @@ func TestRouteAuthorizerRejectsMalformedPolicyAndPrincipal(t *testing.T) {
 		{name: "invalid caller", policy: authorizer.RoutePolicy{Authorization: authorizer.AuthorizationAuthenticated, Actors: []authentication.IdentityType{authentication.IdentityUser}, Context: authorizer.ContextUser, CallerServices: []authorizer.CallerServicePolicy{{Issuer: " workflow-api", ActorID: 9007}}}},
 		{name: "service context without caller allowlist", policy: authorizer.RoutePolicy{Authorization: authorizer.AuthorizationAuthenticated, Actors: []authentication.IdentityType{authentication.IdentityService}, Context: authorizer.ContextService}},
 		{name: "service context wrong actor", policy: authorizer.RoutePolicy{Authorization: authorizer.AuthorizationAuthenticated, Actors: []authentication.IdentityType{authentication.IdentityUser}, Context: authorizer.ContextService, CallerServices: []authorizer.CallerServicePolicy{{Issuer: "workflow-api", ActorID: 9007}}}},
-		{name: "project actor without token policy", policy: authorizer.RoutePolicy{Authorization: authorizer.AuthorizationAuthenticated, Actors: []authentication.IdentityType{authentication.IdentityProjectCredential}, Context: authorizer.ContextProject}},
+		{name: "project token without project actor", policy: authorizer.RoutePolicy{Authorization: authorizer.AuthorizationAuthenticated, Actors: []authentication.IdentityType{authentication.IdentityUser}, Context: authorizer.ContextProject, ProjectToken: &authorizer.ProjectTokenPolicy{Audience: authorizer.ProjectTokenAudienceManagement, Binding: authorizer.ProjectTokenBindingProject}}},
 		{name: "any of without alternatives", policy: authorizer.RoutePolicy{Authorization: authorizer.AuthorizationAnyOf}},
 		{name: "any of with parent fields", policy: authorizer.RoutePolicy{Authorization: authorizer.AuthorizationAnyOf, Actors: []authentication.IdentityType{authentication.IdentityUser}, AnyOf: []authorizer.AlternativePolicy{{Actors: []authentication.IdentityType{authentication.IdentityUser}, Context: authorizer.ContextUser, Authenticated: true}}}},
 		{name: "duplicate alternatives", policy: authorizer.RoutePolicy{Authorization: authorizer.AuthorizationAnyOf, AnyOf: []authorizer.AlternativePolicy{{Actors: []authentication.IdentityType{authentication.IdentityUser}, Context: authorizer.ContextUser, Authenticated: true}, {Actors: []authentication.IdentityType{authentication.IdentityUser}, Context: authorizer.ContextUser, Authenticated: true}}}},
 		{name: "alternative mixes predicates", policy: authorizer.RoutePolicy{Authorization: authorizer.AuthorizationAnyOf, AnyOf: []authorizer.AlternativePolicy{{Actors: []authentication.IdentityType{authentication.IdentityUser}, Context: authorizer.ContextOrganization, Authenticated: true, Permissions: []authentication.PermissionKey{"organization.projects.read"}}}}},
 		{name: "alternative uses user permission", policy: authorizer.RoutePolicy{Authorization: authorizer.AuthorizationAnyOf, AnyOf: []authorizer.AlternativePolicy{{Actors: []authentication.IdentityType{authentication.IdentityUser}, Context: authorizer.ContextUser, Permissions: []authentication.PermissionKey{"organization.projects.read"}}}}},
-		{name: "alternative project actor without token", policy: authorizer.RoutePolicy{Authorization: authorizer.AuthorizationAnyOf, AnyOf: []authorizer.AlternativePolicy{{Actors: []authentication.IdentityType{authentication.IdentityProjectCredential}, Context: authorizer.ContextProject, Authenticated: true}}}},
+		{name: "alternative project token without project actor", policy: authorizer.RoutePolicy{Authorization: authorizer.AuthorizationAnyOf, AnyOf: []authorizer.AlternativePolicy{{Actors: []authentication.IdentityType{authentication.IdentityUser}, Context: authorizer.ContextProject, ProjectToken: &authorizer.ProjectTokenPolicy{Audience: authorizer.ProjectTokenAudienceRuntime, Binding: authorizer.ProjectTokenBindingProject}, Authenticated: true}}}},
 	}
 
 	for _, test := range tests {
