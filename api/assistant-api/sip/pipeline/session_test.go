@@ -113,9 +113,12 @@ func TestEnsureCallContextOutboundFallbackMapsPhoneValues(t *testing.T) {
 	assert.Equal(t, "+15557654321", call.FromNumber)
 	assert.Equal(t, uint64(7), call.OrganizationID)
 	assert.Equal(t, uint64(8), call.ProjectID)
-	assert.Equal(t, string(authentication.IdentityService), call.AuthSubjectType)
-	assert.Equal(t, uint64(9), call.AuthSubjectID)
-	assert.Nil(t, call.AuthServiceActorID)
+	principal, err := call.ToAuthentication()
+	require.NoError(t, err)
+	assert.Equal(t, authentication.IdentityService, principal.Subject().Type)
+	assert.Equal(t, uint64(9), principal.Subject().ID)
+	_, delegated := principal.Actor()
+	assert.False(t, delegated)
 }
 
 func TestEnsureCallContextOutboundFallbackKeepsAliasPhonesEmpty(t *testing.T) {

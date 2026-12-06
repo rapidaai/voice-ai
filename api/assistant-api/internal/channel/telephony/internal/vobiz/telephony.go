@@ -27,7 +27,6 @@ import (
 )
 
 const (
-	vobizCallReceiverPathFmt     = "v1/talk/%s/call/%d"
 	vobizCustomFieldParam        = "CustomField"
 	vobizStatusCallbackPathParam = "StatusCallback"
 )
@@ -113,18 +112,14 @@ func (v *vobizTelephony) OutboundCall(ctx context.Context, auth authentication.P
 		return info, err
 	}
 
-	answerQuery := url.Values{}
-	answerQuery.Set(vobizCustomFieldParam, internal_type.GetContextAnswerPath(internal_vobiz.VobizProvider, contextID))
-	answerQuery.Set(vobizStatusCallbackPathParam, internal_type.GetContextEventPath(internal_vobiz.VobizProvider, contextID))
-	answerPath := fmt.Sprintf(vobizCallReceiverPathFmt, internal_vobiz.VobizProvider, assistant.Id)
 	resp, err := internal_vobiz.New().MakeCall(ctx, authID, authToken, internal_vobiz.MakeCallRequest{
 		From:         fromPhone,
 		To:           toPhone,
-		AnswerURL:    fmt.Sprintf("https://%s/%s?%s", v.appCfg.Assistant.Public, answerPath, answerQuery.Encode()),
+		AnswerURL:    fmt.Sprintf("https://%s/%s", v.appCfg.Assistant.Public, internal_type.GetContextAnswerPath(contextID)),
 		AnswerMethod: "POST",
-		RingURL:      fmt.Sprintf("https://%s/%s", v.appCfg.Assistant.Public, internal_type.GetContextEventPath(internal_vobiz.VobizProvider, contextID)),
+		RingURL:      fmt.Sprintf("https://%s/%s", v.appCfg.Assistant.Public, internal_type.GetContextEventPath(contextID)),
 		RingMethod:   "POST",
-		HangupURL:    fmt.Sprintf("https://%s/%s", v.appCfg.Assistant.Public, internal_type.GetContextEventPath(internal_vobiz.VobizProvider, contextID)),
+		HangupURL:    fmt.Sprintf("https://%s/%s", v.appCfg.Assistant.Public, internal_type.GetContextEventPath(contextID)),
 		HangupMethod: "POST",
 	})
 	if err != nil {
@@ -159,8 +154,8 @@ func (v *vobizTelephony) InboundCall(c *gin.Context, auth authentication.Princip
 	contextID, _ := c.Get("contextId")
 	ctxID := fmt.Sprintf("%v", contextID)
 	xml, err := v.AnswerXML(
-		internal_type.GetContextAnswerPath(internal_vobiz.VobizProvider, ctxID),
-		internal_type.GetContextEventPath(internal_vobiz.VobizProvider, ctxID),
+		internal_type.GetContextMediaPath(ctxID),
+		internal_type.GetContextEventPath(ctxID),
 	)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to build answer"})

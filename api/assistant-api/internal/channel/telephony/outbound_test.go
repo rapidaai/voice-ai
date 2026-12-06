@@ -116,8 +116,12 @@ func TestInboundDispatcherSaveCallContextUsesDelegatedContext(t *testing.T) {
 	if store.callContext == nil || store.callContext.OrganizationID != organizationID || store.callContext.ProjectID != projectID {
 		t.Fatalf("saved call context = %+v", store.callContext)
 	}
-	if store.callContext.AuthSubjectType != string(authentication.IdentityService) || store.callContext.AuthSubjectID != serviceID {
-		t.Fatalf("saved subject = %s/%d", store.callContext.AuthSubjectType, store.callContext.AuthSubjectID)
+	principal, err := store.callContext.ToAuthentication()
+	if err != nil {
+		t.Fatalf("ToAuthentication() error = %v", err)
+	}
+	if principal.Subject().Type != authentication.IdentityService || principal.Subject().ID != serviceID {
+		t.Fatalf("saved subject = %+v", principal.Subject())
 	}
 }
 

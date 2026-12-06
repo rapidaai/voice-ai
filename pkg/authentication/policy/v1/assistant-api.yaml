@@ -1062,7 +1062,32 @@ grpc:
         permissions:
           - project.observability.read
   /assistant_api.AssistantService/GetAllConversationMessage:
-    authorization: disabled
+    authorization: any_of
+    any_of:
+      - actors:
+          - user
+        context: project
+        permissions:
+          - project.conversations.read
+      - actors:
+          - project
+        context: project
+        project_token:
+          audience: management
+          binding: project
+        permissions:
+          - project.conversations.read
+      - actors:
+          - project
+        caller_services:
+          - issuer: internal
+            actor_id: 1
+        context: project
+        project_token:
+          audience: runtime
+          binding: project
+        permissions:
+          - project.conversations.read
   /assistant_api.AssistantService/GetAllMessage:
     authorization: any_of
     any_of:
@@ -1931,9 +1956,59 @@ grpc:
         permissions:
           - project.runtime.invoke
   /talk_api.TalkService/CreateConversationMetric:
-    authorization: disabled
+    authorization: any_of
+    any_of:
+      - actors:
+          - user
+        context: project
+        permissions:
+          - project.runtime.invoke
+      - actors:
+          - project
+        context: project
+        project_token:
+          audience: management
+          binding: project
+        permissions:
+          - project.runtime.invoke
+      - actors:
+          - project
+        caller_services:
+          - issuer: internal
+            actor_id: 1
+        context: project
+        project_token:
+          audience: runtime
+          binding: project
+        permissions:
+          - project.runtime.invoke
   /talk_api.TalkService/CreateMessageMetric:
-    authorization: disabled
+    authorization: any_of
+    any_of:
+      - actors:
+          - user
+        context: project
+        permissions:
+          - project.runtime.invoke
+      - actors:
+          - project
+        context: project
+        project_token:
+          audience: management
+          binding: project
+        permissions:
+          - project.runtime.invoke
+      - actors:
+          - project
+        caller_services:
+          - issuer: internal
+            actor_id: 1
+        context: project
+        project_token:
+          audience: runtime
+          binding: project
+        permissions:
+          - project.runtime.invoke
   /talk_api.TalkService/CreatePhoneCall:
     authorization: any_of
     any_of:
@@ -1989,7 +2064,32 @@ grpc:
         permissions:
           - project.conversations.read
   /talk_api.TalkService/GetAllConversationMessage:
-    authorization: disabled
+    authorization: any_of
+    any_of:
+      - actors:
+          - user
+        context: project
+        permissions:
+          - project.conversations.read
+      - actors:
+          - project
+        context: project
+        project_token:
+          audience: management
+          binding: project
+        permissions:
+          - project.conversations.read
+      - actors:
+          - project
+        caller_services:
+          - issuer: internal
+            actor_id: 1
+        context: project
+        project_token:
+          audience: runtime
+          binding: project
+        permissions:
+          - project.conversations.read
   /talk_api.WebRTC/WebTalk:
     authorization: any_of
     any_of:
@@ -2375,13 +2475,63 @@ http:
         permissions:
           - project.resources.read
   GET /v1/talk/:telephony/call/:assistantId:
-    authorization: disabled
-  GET /v1/talk/:telephony/ctx/:contextId:
-    authorization: disabled
-  GET /v1/talk/:telephony/ctx/:contextId/event:
-    authorization: disabled
+    authorization: any_of
+    any_of:
+      - actors:
+          - user
+        context: project
+        permissions:
+          - project.runtime.invoke
+      - actors:
+          - project
+        context: project
+        project_token:
+          audience: management
+          binding: project
+        permissions:
+          - project.runtime.invoke
+      - actors:
+          - project
+        caller_services:
+          - issuer: internal
+            actor_id: 1
+        context: project
+        project_token:
+          audience: runtime
+          binding: project
+        permissions:
+          - project.runtime.invoke
   GET /v1/talk/:telephony/event/:assistantId:
-    authorization: disabled
+    authorization: any_of
+    any_of:
+      - actors:
+          - user
+        context: project
+        permissions:
+          - project.runtime.invoke
+      - actors:
+          - project
+        context: project
+        project_token:
+          audience: management
+          binding: project
+        permissions:
+          - project.runtime.invoke
+      - actors:
+          - project
+        caller_services:
+          - issuer: internal
+            actor_id: 1
+        context: project
+        project_token:
+          audience: runtime
+          binding: project
+        permissions:
+          - project.runtime.invoke
+  GET /v1/talk/calls/:contextId/events:
+    authorization: public
+  GET /v1/talk/calls/:contextId/media:
+    authorization: public
   PATCH /v1/assistant/configurations/:assistantId/:id:
     authorization: any_of
     any_of:
@@ -2599,11 +2749,63 @@ http:
         permissions:
           - project.resources.create
   POST /v1/talk/:telephony/call/:assistantId:
-    authorization: disabled
-  POST /v1/talk/:telephony/ctx/:contextId/event:
-    authorization: disabled
+    authorization: any_of
+    any_of:
+      - actors:
+          - user
+        context: project
+        permissions:
+          - project.runtime.invoke
+      - actors:
+          - project
+        context: project
+        project_token:
+          audience: management
+          binding: project
+        permissions:
+          - project.runtime.invoke
+      - actors:
+          - project
+        caller_services:
+          - issuer: internal
+            actor_id: 1
+        context: project
+        project_token:
+          audience: runtime
+          binding: project
+        permissions:
+          - project.runtime.invoke
   POST /v1/talk/:telephony/event/:assistantId:
-    authorization: disabled
+    authorization: any_of
+    any_of:
+      - actors:
+          - user
+        context: project
+        permissions:
+          - project.runtime.invoke
+      - actors:
+          - project
+        context: project
+        project_token:
+          audience: management
+          binding: project
+        permissions:
+          - project.runtime.invoke
+      - actors:
+          - project
+        caller_services:
+          - issuer: internal
+            actor_id: 1
+        context: project
+        project_token:
+          audience: runtime
+          binding: project
+        permissions:
+          - project.runtime.invoke
+  POST /v1/talk/calls/:contextId/answer:
+    authorization: public
+  POST /v1/talk/calls/:contextId/events:
+    authorization: public
   POST /v1/talk/create-bulk-phone-call:
     authorization: any_of
     any_of:

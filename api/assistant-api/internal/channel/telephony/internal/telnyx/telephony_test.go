@@ -347,7 +347,7 @@ func TestInboundCall(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
-	c.Set("contextId", "test-context-123")
+	c.Set("contextId", "00000000-0000-4000-8000-000000000010")
 	c.Request = httptest.NewRequest("POST", "/telnyx/incoming?call_control_id=call-123", nil)
 
 	err := telephony.InboundCall(c, authentication.Principal{}, 1, "+15551234567", 1)
@@ -368,6 +368,10 @@ func TestInboundCall(t *testing.T) {
 
 	if result, ok := response["result"].(string); !ok || result != internal_telnyx.InboundStreamingStart {
 		t.Errorf("expected result %s, got %v", internal_telnyx.InboundStreamingStart, response["result"])
+	}
+	params, ok := response["params"].(map[string]interface{})
+	if !ok || params["stream_url"] != "wss://test.example.com/v1/talk/calls/00000000-0000-4000-8000-000000000010/media" {
+		t.Errorf("params = %#v", response["params"])
 	}
 }
 

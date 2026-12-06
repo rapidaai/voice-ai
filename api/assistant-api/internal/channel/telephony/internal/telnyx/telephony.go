@@ -190,7 +190,7 @@ func (tpc *telnyxTelephony) OutboundCall(
 	// Build the WebSocket stream URL for bidirectional audio
 	streamURL := fmt.Sprintf("wss://%s/%s",
 		tpc.appCfg.Assistant.Public,
-		internal_type.GetContextAnswerPath(internal_telnyx.Provider, contextID))
+		internal_type.GetContextMediaPath(contextID))
 
 	// Build the request body for Telnyx Call Control API
 	callRequest := map[string]interface{}{
@@ -362,7 +362,7 @@ func (tpc *telnyxTelephony) InboundCall(c *gin.Context, auth authentication.Prin
 		"params": gin.H{
 			"stream_url": fmt.Sprintf("wss://%s/%s",
 				tpc.appCfg.Assistant.Public,
-				internal_type.GetContextAnswerPath(internal_telnyx.Provider, ctxID)),
+				internal_type.GetContextMediaPath(ctxID)),
 			"stream_track": internal_telnyx.StreamTrackBoth,
 		},
 	})

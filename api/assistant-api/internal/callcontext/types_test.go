@@ -59,21 +59,21 @@ func TestCallContextAuthenticationSnapshotRoundTrip(t *testing.T) {
 }
 
 func TestCallContextAuthenticationSnapshotFailsClosed(t *testing.T) {
-	actorID := uint64(66)
 	tests := []struct {
 		name        string
 		callContext *CallContext
 	}{
 		{name: "nil", callContext: nil},
 		{name: "legacy snapshot", callContext: &CallContext{AuthType: "user", OrganizationID: 33}},
-		{name: "unsupported version", callContext: &CallContext{AuthPrincipalVersion: 2}},
+		{name: "unsupported version", callContext: &CallContext{AuthPrincipal: &authPrincipalSnapshot{Version: 2}}},
 		{
-			name: "incomplete delegated actor",
+			name: "tenant projection mismatch",
 			callContext: &CallContext{
-				AuthPrincipalVersion: 1, AuthSubjectType: string(authentication.IdentityUser), AuthSubjectID: 11,
-				OrganizationID: 33, AuthServiceActorID: &actorID,
-				AuthProofMethod: string(authentication.AuthenticationServiceAssertion), AuthProofAudience: string(authentication.AudienceRapidaInternal),
-				AuthProofReferenceType: string(authentication.ProofReferenceSigningKey), AuthProofReferenceValue: "assistant-test-1",
+				OrganizationID: 33,
+				AuthPrincipal: &authPrincipalSnapshot{
+					Version: 1,
+					Tenant:  authPrincipalTenant{OrganizationID: 44},
+				},
 			},
 		},
 	}

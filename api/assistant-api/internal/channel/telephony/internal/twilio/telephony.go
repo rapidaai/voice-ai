@@ -223,7 +223,7 @@ func (tpc *twilioTelephony) OutboundCall(ctx context.Context,
 	callParams.SetTo(toPhone)
 	callParams.SetFrom(fromPhone)
 	callParams.SetStatusCallback(
-		fmt.Sprintf("https://%s/%s", tpc.appCfg.Assistant.Public, internal_type.GetContextEventPath(internal_twilio.TwilioProvider, contextID)),
+		fmt.Sprintf("https://%s/%s", tpc.appCfg.Assistant.Public, internal_type.GetContextEventPath(contextID)),
 	)
 	callParams.SetStatusCallbackEvent([]string{
 		"initiated", "ringing", "answered", "completed",
@@ -233,8 +233,8 @@ func (tpc *twilioTelephony) OutboundCall(ctx context.Context,
 		tpc.CreateTwinML(
 			tpc.appCfg.Assistant.Public,
 			fmt.Sprintf("%d__%d", assistant.Id, assistantConversationId),
-			internal_type.GetContextAnswerPath(internal_twilio.TwilioProvider, contextID),
-			fmt.Sprintf("https://%s/%s", tpc.appCfg.Assistant.Public, internal_type.GetContextEventPath(internal_twilio.TwilioProvider, contextID)),
+			internal_type.GetContextMediaPath(contextID),
+			fmt.Sprintf("https://%s/%s", tpc.appCfg.Assistant.Public, internal_type.GetContextEventPath(contextID)),
 			assistant.Id,
 			toPhone),
 	)
@@ -304,8 +304,8 @@ func (tpc *twilioTelephony) InboundCall(c *gin.Context, auth authentication.Prin
 		tpc.CreateTwinML(
 			tpc.appCfg.Assistant.Public,
 			fmt.Sprintf("%d__%d", assistantId, assistantConversationId),
-			internal_type.GetContextAnswerPath("twilio", ctxID),
-			fmt.Sprintf("https://%s/%s", tpc.appCfg.Assistant.Public, internal_type.GetContextEventPath("twilio", ctxID)),
+			internal_type.GetContextMediaPath(ctxID),
+			fmt.Sprintf("https://%s/%s", tpc.appCfg.Assistant.Public, internal_type.GetContextEventPath(ctxID)),
 			assistantId, clientNumber),
 	))
 	return nil
