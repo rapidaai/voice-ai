@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 
+	internal_transformer_sixtydb "github.com/rapidaai/api/assistant-api/internal/transformer/60db"
 	internal_transformer_aws "github.com/rapidaai/api/assistant-api/internal/transformer/aws"
 	internal_transformer_azure "github.com/rapidaai/api/assistant-api/internal/transformer/azure"
 	internal_transformer_cartesia "github.com/rapidaai/api/assistant-api/internal/transformer/cartesia"
@@ -55,6 +56,7 @@ const (
 	GROQ                  AudioTransformer = "groq"
 	AWS                   AudioTransformer = "aws"
 	SMALLEST              AudioTransformer = "smallest"
+	SIXTYDB               AudioTransformer = "60db"
 )
 
 func (at AudioTransformer) String() string {
@@ -102,6 +104,8 @@ func GetTextToSpeechTransformer(ctx context.Context,
 		return internal_transformer_aws.NewAWSTextToSpeech(ctx, logger, credential, onPacket, opts)
 	case SMALLEST:
 		return internal_transformer_smallest.NewSmallestTextToSpeech(ctx, logger, credential, onPacket, opts)
+	case SIXTYDB:
+		return internal_transformer_sixtydb.NewSixtyDBTextToSpeech(ctx, logger, credential, onPacket, opts)
 	default:
 		return nil, fmt.Errorf("illegal text to speech idenitfier")
 	}

@@ -749,6 +749,29 @@
         "website": "https://www.minimax.io"
     },
     {
+        "code": "60db",
+        "name": "60dB",
+        "description": "60dB provides low-latency streaming text-to-speech with configurable workspace voices.",
+        "featureList": [
+            "tts",
+            "external"
+        ],
+        "configurations": [
+            {
+                "name": "api_key",
+                "type": "string",
+                "label": "API Key"
+            },
+            {
+                "name": "endpoint",
+                "type": "string",
+                "label": "WebSocket URL (optional)",
+                "required": false
+            }
+        ],
+        "website": "https://60db.ai"
+    },
+    {
         "code": "groq",
         "name": "Groq",
         "image": "https://cdn-01.rapida.ai/providers/gorq.png",

@@ -26,6 +26,82 @@ function findMeta(arr: Metadata[], key: string): string | undefined {
 
 const cred = () => createMetadata('rapida.credential_id', 'test-cred');
 
+describe('60dB TTS config', () => {
+  const config = loadProviderConfig('60db')!;
+
+  it('uses standard optional number controls and accepts a configured voice', () => {
+    const parameters = config.tts!.parameters;
+    for (const [key, placeholder] of [
+      ['speak.speed', '1 (default)'],
+      ['speak.stability', '50 (default)'],
+      ['speak.similarity', '75 (default)'],
+    ]) {
+      const parameter = parameters.find(item => item.key === key);
+      expect(parameter?.type).toBe('number');
+      expect(parameter?.required).toBe(false);
+      expect(parameter?.advanced).toBeUndefined();
+      expect(parameter?.placeholder).toBe(placeholder);
+    }
+
+    const defaults = getDefaultsFromConfig(config, 'tts', [], '60db');
+    expect(findMeta(defaults, 'speak.speed')).toBeUndefined();
+    expect(findMeta(defaults, 'speak.wpm')).toBeUndefined();
+    expect(findMeta(defaults, 'speak.stability')).toBeUndefined();
+    expect(findMeta(defaults, 'speak.similarity')).toBeUndefined();
+    expect(findMeta(defaults, 'speak.enhance')).toBeUndefined();
+
+    const options = [
+      cred(),
+      ...defaults,
+      createMetadata('speak.voice.id', 'workspace-voice-id'),
+    ];
+    expect(validateFromConfig(config, 'tts', '60db', options)).toBeUndefined();
+  });
+
+  it('keeps the custom endpoint optional and vault-owned', () => {
+    const developmentProviders = require('../provider.development.json');
+    const productionProviders = require('../provider.production.json');
+
+    for (const providers of [developmentProviders, productionProviders]) {
+      const provider = providers.find((item: any) => item.code === '60db');
+      expect(provider.configurations).toEqual([
+        { name: 'api_key', type: 'string', label: 'API Key' },
+        {
+          name: 'endpoint',
+          type: 'string',
+          label: 'WebSocket URL (optional)',
+          required: false,
+        },
+      ]);
+    }
+
+    expect(config.tts!.parameters.some(item => item.key === 'endpoint')).toBe(
+      false,
+    );
+  });
+
+  it('validates configured numeric ranges', () => {
+    const options = [
+      cred(),
+      createMetadata('speak.voice.id', 'workspace-voice-id'),
+      createMetadata('speak.stability', '101'),
+    ];
+    expect(validateFromConfig(config, 'tts', '60db', options)).toBe(
+      'Stability must be between 0 and 100.',
+    );
+  });
+
+  it('rejects a missing voice ID', () => {
+    const options = [
+      cred(),
+      ...getDefaultsFromConfig(config, 'tts', [], '60db'),
+    ];
+    expect(validateFromConfig(config, 'tts', '60db', options)).toBe(
+      'Please provide a 60dB voice ID.',
+    );
+  });
+});
+
 describe('Groq TTS — config vs original', () => {
   const config = loadProviderConfig('groq')!;
 
