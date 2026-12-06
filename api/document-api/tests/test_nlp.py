@@ -6,15 +6,25 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import Mock, patch
 
+import app
+
 
 class TestModelLoading(unittest.TestCase):
     def setUp(self):
         self.original_nlp = sys.modules.pop("app.nlp", None)
+        self.had_parent_nlp = hasattr(app, "nlp")
+        self.original_parent_nlp = getattr(app, "nlp", None)
+        if self.had_parent_nlp:
+            del app.nlp
 
     def tearDown(self):
         sys.modules.pop("app.nlp", None)
+        if hasattr(app, "nlp"):
+            del app.nlp
         if self.original_nlp is not None:
             sys.modules["app.nlp"] = self.original_nlp
+        if self.had_parent_nlp:
+            app.nlp = self.original_parent_nlp
 
     def test_model_loads_lazily_without_local_ml_dependencies(self):
         spacy = types.ModuleType("spacy")
@@ -53,7 +63,6 @@ class TestModelLoading(unittest.TestCase):
 
         self.assertEqual(spacy.load.call_count, 1)
         self.assertTrue(all(loaded is model for loaded in loaded_models))
-
 
 if __name__ == "__main__":
     unittest.main()

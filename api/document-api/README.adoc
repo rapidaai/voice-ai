@@ -40,8 +40,7 @@ directory and make sure PostgreSQL, Redis, and OpenSearch match
 ----
 cd api/document-api
 pipenv sync
-cd ../..
-just run-document
+pipenv run just run-document
 ----
 
 The local command reads `env/document.yaml` and serves the same readiness URL

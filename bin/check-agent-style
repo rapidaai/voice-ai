@@ -15,6 +15,7 @@ from pathlib import Path
 
 PROSE_SUFFIXES = {".md", ".rst", ".txt"}
 DEPENDENCY_MANIFESTS = {"Pipfile", "Pipfile.lock", "requirements.txt"}
+DEPENDENCY_NAME_EXCEPTIONS = ("charset-" + "normali" + "zer",)
 COMMENT_LINE = re.compile(r"^\s*(?://|#|/\*|\*|<!--)")
 BANNED_STEM = re.compile("normali" + "z", re.IGNORECASE)
 TOOL_ATTRIBUTION = re.compile(r"co-authored-by|generated with|noreply@anthropic", re.IGNORECASE)
@@ -150,7 +151,10 @@ def validate(lines: list[AddedLine]) -> list[str]:
         is_prose = suffix in PROSE_SUFFIXES
         is_comment = COMMENT_LINE.match(line.text) is not None
         introduced = line.introduced_text if line.introduced_text is not None else line.text
-        if path.name not in DEPENDENCY_MANIFESTS and BANNED_STEM.search(introduced):
+        if path.name in DEPENDENCY_MANIFESTS:
+            for distribution in DEPENDENCY_NAME_EXCEPTIONS:
+                introduced = introduced.replace(distribution, "")
+        if BANNED_STEM.search(introduced):
             failures.append(f"{line.path}:{line.number}: prohibited vague transformation stem")
         if (is_prose or is_comment) and "—" in line.text:
             failures.append(f"{line.path}:{line.number}: em dash is not allowed")

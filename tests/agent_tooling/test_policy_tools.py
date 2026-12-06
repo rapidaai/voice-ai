@@ -154,6 +154,11 @@ class StyleCheckTest(unittest.TestCase):
                 line = style.AddedLine(path, 3, f'{distribution} = "==3.5.3"')
                 self.assertEqual(style.validate([line]), [])
 
+    def test_rejects_prohibited_term_in_dependency_manifest_comment(self) -> None:
+        term = "normali" + "ze"
+        line = style.AddedLine("api/example/requirements.txt", 3, f"# Do not {term} here.")
+        self.assertEqual(len(style.validate([line])), 1)
+
 
     def source_diff(self, before: str, after: str, path: str = "pkg/example.go") -> str:
         return f"diff --git a/{path} b/{path}\n" + "".join(unified_diff(
