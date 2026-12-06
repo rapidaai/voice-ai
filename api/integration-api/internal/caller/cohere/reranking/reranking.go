@@ -5,6 +5,7 @@ package internal_cohere_reranking
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -98,15 +99,14 @@ func (rr *caller) GetReranking(
 		return nil, metrics.Build(), err
 	}
 
-	metrics.OnSuccess()
-	output := make([]*protos.Reranking, len(resp.Results))
-	for _, rerankedData := range resp.Results {
-		output[rerankedData.Index] = &protos.Reranking{
-			Index:          int32(rerankedData.Index),
-			Content:        content[int32(rerankedData.Index)],
-			RelevanceScore: rerankedData.RelevanceScore,
+	output, err := buildRerankingResults(content, resp.Results)
+	if err != nil {
+		if options.PostHook != nil {
+			options.PostHook(nil, metrics.OnFailure().Build())
 		}
+		return nil, metrics.Build(), err
 	}
+	metrics.OnSuccess()
 
 	if options.PostHook != nil {
 		options.PostHook(map[string]interface{}{
@@ -114,4 +114,24 @@ func (rr *caller) GetReranking(
 		}, metrics.Build())
 	}
 	return output, metrics.Build(), nil
+}
+
+func buildRerankingResults(content map[int32]string, results []*cohere.RerankResponseResultsItem) ([]*protos.Reranking, error) {
+	output := make([]*protos.Reranking, 0, len(results))
+	for _, rerankedData := range results {
+		index, err := utils.IntToInt32(rerankedData.Index)
+		if err != nil {
+			return nil, fmt.Errorf("cohere reranking result index: %w", err)
+		}
+		document, ok := content[index]
+		if !ok {
+			return nil, fmt.Errorf("cohere reranking result index %d is not present in request content", index)
+		}
+		output = append(output, &protos.Reranking{
+			Index:          index,
+			Content:        document,
+			RelevanceScore: rerankedData.RelevanceScore,
+		})
+	}
+	return output, nil
 }
