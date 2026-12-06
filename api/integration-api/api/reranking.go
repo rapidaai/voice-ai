@@ -38,6 +38,9 @@ func (iApi *integrationApi) Reranking(
 		return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 	uuID := iApi.RequestId()
+	if irRequest.AdditionalData == nil {
+		irRequest.AdditionalData = map[string]string{}
+	}
 
 	irRequest.AdditionalData["provider_name"] = tag
 	model, ok := irRequest.ModelParameters["model.name"]
@@ -77,8 +80,15 @@ func (iApi *integrationApi) Reranking(
 			iApi.PostHook(c, projectContext, irRequest, uuID, tag),
 		),
 	)
-	if err == nil {
-		return utils.Error[integration_api.RerankingResponse](errors.New("illegal token while processing request"), "Illegal request, please try again")
+	if err != nil {
+		switch {
+		case errors.Is(err, context.Canceled):
+			return nil, status.Error(codes.Canceled, "reranking request canceled")
+		case errors.Is(err, context.DeadlineExceeded):
+			return nil, status.Error(codes.DeadlineExceeded, "reranking request deadline exceeded")
+		default:
+			return nil, status.Error(codes.Unavailable, "reranking provider request failed")
+		}
 	}
 
 	return &integration_api.RerankingResponse{
