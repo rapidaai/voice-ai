@@ -3,9 +3,11 @@ package internal_callcontext
 import (
 	"context"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/commons"
 	"gorm.io/driver/sqlite"
@@ -14,6 +16,21 @@ import (
 
 type testPostgresConnector struct {
 	db *gorm.DB
+}
+
+// Missing-context errors must not copy untrusted route values into logs.
+func TestStoreGetDoesNotReturnContextIDInError(t *testing.T) {
+	store, ctx := newTestStore(t)
+	contextID := "missing-context\nFORGED LOG ENTRY"
+
+	_, err := store.Get(ctx, contextID)
+
+	if err == nil {
+		t.Fatal("Get() error = nil, want missing context error")
+	}
+	if strings.Contains(err.Error(), contextID) || strings.Contains(err.Error(), "FORGED") {
+		t.Fatalf("Get() error contains context ID: %q", err)
+	}
 }
 
 func (t *testPostgresConnector) Connect(ctx context.Context) error    { return nil }
@@ -46,17 +63,7 @@ func newTestStore(t *testing.T) (Store, context.Context) {
 			auth_user_id BIGINT,
 			auth_actor_type TEXT,
 			auth_actor_id INTEGER,
-			auth_principal_version INTEGER NOT NULL DEFAULT 1,
-			auth_subject_type TEXT NOT NULL DEFAULT '',
-			auth_subject_id BIGINT NOT NULL DEFAULT 0,
-			auth_subject_issuer TEXT NOT NULL DEFAULT '',
-			auth_service_actor_id BIGINT,
-			auth_service_actor_issuer TEXT,
-			auth_proof_method TEXT NOT NULL DEFAULT '',
-			auth_proof_audience TEXT NOT NULL DEFAULT '',
-			auth_proof_reference_type TEXT NOT NULL DEFAULT '',
-			auth_proof_reference_value TEXT NOT NULL DEFAULT '',
-			auth_authorities JSON NOT NULL DEFAULT '[]',
+			auth_principal JSON,
 			provider TEXT NOT NULL DEFAULT '',
 			direction TEXT NOT NULL DEFAULT '',
 			caller_number TEXT NOT NULL DEFAULT '',
@@ -89,10 +96,32 @@ func newTestStore(t *testing.T) (Store, context.Context) {
 	return NewStore(&testPostgresConnector{db: db}, logger), context.Background()
 }
 
+func saveTestCallContext(t *testing.T, store Store, ctx context.Context, callContext *CallContext) (string, error) {
+	t.Helper()
+	if callContext.AuthPrincipal == nil {
+		principal, err := authentication.NewDirectPrincipal(
+			authentication.Identity{Type: authentication.IdentityUser, ID: 1},
+			authentication.Tenant{OrganizationID: 1, ProjectID: 1},
+			authentication.Proof{
+				Method:    authentication.AuthenticationUserSession,
+				Reference: authentication.ProofReference{Type: authentication.ProofReferenceUserSession, Value: "call-context-test"},
+			},
+			[]authentication.PermissionKey{"project.runtime.invoke"},
+		)
+		if err != nil {
+			t.Fatalf("create test principal: %v", err)
+		}
+		if err := callContext.SetAuthentication(principal); err != nil {
+			t.Fatalf("set test authentication: %v", err)
+		}
+	}
+	return store.Save(ctx, callContext)
+}
+
 func TestStoreUpdateCallStatus(t *testing.T) {
 	store, ctx := newTestStore(t)
 
-	contextID, err := store.Save(ctx, &CallContext{
+	contextID, err := saveTestCallContext(t, store, ctx, &CallContext{
 		ContextID:      "outbound-status-context",
 		AssistantID:    77,
 		ConversationID: 1001,
@@ -146,7 +175,7 @@ func TestStoreUpdateCallStatus(t *testing.T) {
 func TestStoreSaveInitializesPendingContext(t *testing.T) {
 	store, ctx := newTestStore(t)
 
-	contextID, err := store.Save(ctx, &CallContext{
+	contextID, err := saveTestCallContext(t, store, ctx, &CallContext{
 		Status:         StatusFailed,
 		AssistantID:    77,
 		ConversationID: 1001,
@@ -183,11 +212,45 @@ func TestStoreSaveInitializesPendingContext(t *testing.T) {
 	}
 }
 
+// Non-SIP CallContext identifiers are Store-owned even when a caller supplies one.
+func TestStoreReplacesSuppliedNonSIPContextID(t *testing.T) {
+	store, ctx := newTestStore(t)
+	contextID, err := saveTestCallContext(t, store, ctx, &CallContext{
+		ContextID: "predictable-context", AssistantID: 77, ConversationID: 1001, Provider: "twilio",
+	})
+	if err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	if contextID == "predictable-context" {
+		t.Fatal("Save() preserved caller-supplied non-SIP context ID")
+	}
+	if _, err := uuid.Parse(contextID); err != nil {
+		t.Fatalf("Save() context ID = %q, want UUID: %v", contextID, err)
+	}
+}
+
+// SIP Call-IDs remain protocol-owned when the caller supplies one.
+func TestStorePreservesSuppliedSIPContextID(t *testing.T) {
+	store, ctx := newTestStore(t)
+	const callID = "call-id@example.test"
+
+	contextID, err := saveTestCallContext(t, store, ctx, &CallContext{
+		ContextID: callID, AssistantID: 77, ConversationID: 1001, Provider: "sip",
+	})
+
+	if err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	if contextID != callID {
+		t.Fatalf("Save() context ID = %q, want %q", contextID, callID)
+	}
+}
+
 func TestStoreClaimTransitionsPendingContextOnce(t *testing.T) {
 	store, ctx := newTestStore(t)
 
-	contextID, err := store.Save(ctx, &CallContext{
-		ContextID:      "claim-once-context",
+	contextID, err := saveTestCallContext(t, store, ctx, &CallContext{
+		ContextID:      "00000000-0000-4000-8000-000000000001",
 		AssistantID:    77,
 		ConversationID: 1001,
 		Provider:       "asterisk",
@@ -227,8 +290,8 @@ func TestStoreClaimTransitionsPendingContextOnce(t *testing.T) {
 func TestStoreUpdateFieldAllowlist(t *testing.T) {
 	store, ctx := newTestStore(t)
 
-	contextID, err := store.Save(ctx, &CallContext{
-		ContextID:      "field-allowlist-context",
+	contextID, err := saveTestCallContext(t, store, ctx, &CallContext{
+		ContextID:      "00000000-0000-4000-8000-000000000002",
 		AssistantID:    77,
 		ConversationID: 1001,
 	})
@@ -264,7 +327,7 @@ func TestStoreUpdateFieldAllowlist(t *testing.T) {
 func TestStoreUpdateCallStatus_CancelledMarksContextFailed(t *testing.T) {
 	store, ctx := newTestStore(t)
 
-	contextID, err := store.Save(ctx, &CallContext{
+	contextID, err := saveTestCallContext(t, store, ctx, &CallContext{
 		ContextID:      "outbound-cancelled-context",
 		AssistantID:    77,
 		ConversationID: 1001,
@@ -299,7 +362,7 @@ func TestStoreUpdateCallStatus_CancelledMarksContextFailed(t *testing.T) {
 func TestStoreUpdateCallStatus_CompletedMarksContextCompleted(t *testing.T) {
 	store, ctx := newTestStore(t)
 
-	contextID, err := store.Save(ctx, &CallContext{
+	contextID, err := saveTestCallContext(t, store, ctx, &CallContext{
 		ContextID:      "completed-context",
 		AssistantID:    77,
 		ConversationID: 1001,
@@ -340,7 +403,7 @@ func TestStoreUpdateCallStatus_CompletedMarksContextCompleted(t *testing.T) {
 func TestStoreUpdateCallStatus_ExpectedCallStatus(t *testing.T) {
 	store, ctx := newTestStore(t)
 
-	contextID, err := store.Save(ctx, &CallContext{
+	contextID, err := saveTestCallContext(t, store, ctx, &CallContext{
 		ContextID:      "expected-call-status-context",
 		AssistantID:    77,
 		ConversationID: 1001,
@@ -404,7 +467,7 @@ func TestStoreUpdateField_DoesNotClaimTerminalContexts(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			store, ctx := newTestStore(t)
 
-			contextID, err := store.Save(ctx, &CallContext{
+			contextID, err := saveTestCallContext(t, store, ctx, &CallContext{
 				ContextID:      "terminal-" + tt.name + "-context",
 				AssistantID:    77,
 				ConversationID: 1001,
@@ -449,7 +512,7 @@ func TestStoreUpdateField_DoesNotClaimTerminalContexts(t *testing.T) {
 func TestStoreUpdateField_DoesNotClaimFailedContext(t *testing.T) {
 	store, ctx := newTestStore(t)
 
-	contextID, err := store.Save(ctx, &CallContext{
+	contextID, err := saveTestCallContext(t, store, ctx, &CallContext{
 		ContextID:      "outbound-failed-claim-context",
 		AssistantID:    77,
 		ConversationID: 1001,
@@ -486,7 +549,7 @@ func TestStoreGetByChannelUUID(t *testing.T) {
 	store, ctx := newTestStore(t)
 
 	older := &CallContext{
-		ContextID:      "older-context",
+		ContextID:      "00000000-0000-4000-8000-000000000003",
 		AssistantID:    77,
 		ConversationID: 1001,
 		Provider:       "vonage",
@@ -495,7 +558,7 @@ func TestStoreGetByChannelUUID(t *testing.T) {
 		CreatedDate:    time.Now().Add(-time.Minute),
 	}
 	newer := &CallContext{
-		ContextID:      "newer-context",
+		ContextID:      "00000000-0000-4000-8000-000000000004",
 		AssistantID:    77,
 		ConversationID: 1002,
 		Provider:       "vonage",
@@ -504,7 +567,7 @@ func TestStoreGetByChannelUUID(t *testing.T) {
 		CreatedDate:    time.Now(),
 	}
 	otherProvider := &CallContext{
-		ContextID:      "twilio-context",
+		ContextID:      "00000000-0000-4000-8000-000000000005",
 		AssistantID:    77,
 		ConversationID: 1003,
 		Provider:       "twilio",
@@ -512,7 +575,7 @@ func TestStoreGetByChannelUUID(t *testing.T) {
 		CreatedDate:    time.Now(),
 	}
 	otherAssistant := &CallContext{
-		ContextID:      "other-assistant-context",
+		ContextID:      "00000000-0000-4000-8000-000000000006",
 		AssistantID:    88,
 		ConversationID: 1004,
 		Provider:       "vonage",
@@ -521,7 +584,7 @@ func TestStoreGetByChannelUUID(t *testing.T) {
 	}
 
 	for _, cc := range []*CallContext{older, newer, otherProvider, otherAssistant} {
-		if _, err := store.Save(ctx, cc); err != nil {
+		if _, err := saveTestCallContext(t, store, ctx, cc); err != nil {
 			t.Fatalf("failed to save call context %s: %v", cc.ContextID, err)
 		}
 	}
@@ -530,8 +593,8 @@ func TestStoreGetByChannelUUID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetByChannelUUID returned error: %v", err)
 	}
-	if got.ContextID != "newer-context" {
-		t.Fatalf("expected newest vonage context, got %s", got.ContextID)
+	if got.ContextID != newer.ContextID {
+		t.Fatalf("expected newest vonage context %s, got %s", newer.ContextID, got.ContextID)
 	}
 
 	if _, err := store.GetByChannelUUID(ctx, "vonage", 99, "call-uuid-1"); err == nil {
@@ -568,7 +631,7 @@ func TestStoreAuthenticationSnapshotRoundTripDoesNotWriteLegacyToken(t *testing.
 	if err := callContext.SetAuthentication(auth); err != nil {
 		t.Fatalf("SetAuthentication() error = %v", err)
 	}
-	contextID, err := store.Save(ctx, callContext)
+	contextID, err := saveTestCallContext(t, store, ctx, callContext)
 	if err != nil {
 		t.Fatalf("Save() error = %v", err)
 	}

@@ -24,6 +24,7 @@ import (
 	internal_vonage "github.com/rapidaai/api/assistant-api/internal/channel/telephony/internal/vonage/internal"
 	"github.com/rapidaai/api/assistant-api/internal/observability"
 	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
+	configs "github.com/rapidaai/config"
 	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/pkg/utils"
@@ -35,6 +36,20 @@ import (
 
 type recordingObserver struct {
 	records []observability.Record
+}
+
+// Vonage receives context-only media and event URLs without a continuation credential.
+func TestInboundCallUsesContextOnlyPaths(t *testing.T) {
+	telephony := &vonageTelephony{appCfg: &config.AssistantConfig{AppConfig: configs.AppConfig{Assistant: configs.ServiceHostConfig{Public: "voice.example"}}}}
+	recorder := httptest.NewRecorder()
+	ginContext, _ := gin.CreateTestContext(recorder)
+	ginContext.Set("contextId", "00000000-0000-4000-8000-000000000010")
+
+	require.NoError(t, telephony.InboundCall(ginContext, authentication.Principal{}, 11, "+15550001111", 22))
+
+	assert.Contains(t, recorder.Body.String(), "wss://voice.example/v1/talk/calls/00000000-0000-4000-8000-000000000010/media")
+	assert.Contains(t, recorder.Body.String(), "https://voice.example/v1/talk/calls/00000000-0000-4000-8000-000000000010/events")
+	assert.NotContains(t, recorder.Body.String(), "token")
 }
 
 func (r *recordingObserver) Record(_ context.Context, _ observability.Scope, records ...observability.Record) error {

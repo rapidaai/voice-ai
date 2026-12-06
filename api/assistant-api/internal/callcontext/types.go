@@ -47,35 +47,24 @@ const (
 // Stored in Postgres (call_contexts table). The status field provides atomic
 // claiming: only one caller can transition pending→claimed.
 type CallContext struct {
-	Id             uint64  `json:"id" gorm:"type:bigint;primaryKey;<-:create"`
-	ContextID      string  `json:"contextId" gorm:"column:context_id;type:varchar(36);not null;uniqueIndex"`
-	Status         string  `json:"status" gorm:"column:status;type:varchar(20);not null;default:pending"`
-	AssistantID    uint64  `json:"assistantId" gorm:"column:assistant_id;type:bigint;not null"`
-	ConversationID uint64  `json:"conversationId" gorm:"column:conversation_id;type:bigint;not null"`
-	ProjectID      uint64  `json:"projectId" gorm:"column:project_id;type:bigint;not null;default:0"`
-	OrganizationID uint64  `json:"organizationId" gorm:"column:organization_id;type:bigint;not null;default:0"`
-	AuthType       string  `json:"authType" gorm:"column:auth_type;type:varchar(50);not null;default:''"`
-	AuthUserID     *uint64 `json:"authUserId,omitempty" gorm:"column:auth_user_id;type:bigint"`
-	AuthActorType  *string `json:"authActorType,omitempty" gorm:"column:auth_actor_type;type:varchar(50)"`
-	AuthActorID    *uint64 `json:"authActorId,omitempty" gorm:"column:auth_actor_id;type:bigint"`
-
-	AuthPrincipalVersion    int16     `json:"authPrincipalVersion" gorm:"column:auth_principal_version;type:smallint;not null;default:1"`
-	AuthSubjectType         string    `json:"authSubjectType" gorm:"column:auth_subject_type;type:varchar(32)"`
-	AuthSubjectID           uint64    `json:"authSubjectId" gorm:"column:auth_subject_id;type:bigint"`
-	AuthSubjectIssuer       string    `json:"authSubjectIssuer" gorm:"column:auth_subject_issuer;type:varchar(200)"`
-	AuthServiceActorID      *uint64   `json:"authServiceActorId,omitempty" gorm:"column:auth_service_actor_id;type:bigint"`
-	AuthServiceActorIssuer  *string   `json:"authServiceActorIssuer,omitempty" gorm:"column:auth_service_actor_issuer;type:varchar(200)"`
-	AuthProofMethod         string    `json:"authProofMethod" gorm:"column:auth_proof_method;type:varchar(50)"`
-	AuthProofAudience       string    `json:"authProofAudience" gorm:"column:auth_proof_audience;type:varchar(100)"`
-	AuthProofReferenceType  string    `json:"authProofReferenceType" gorm:"column:auth_proof_reference_type;type:varchar(50)"`
-	AuthProofReferenceValue string    `json:"authProofReferenceValue" gorm:"column:auth_proof_reference_value;type:varchar(200)"`
-	AuthAuthorities         []string  `json:"authAuthorities" gorm:"column:auth_authorities;type:jsonb;not null;default:'[]';serializer:json"`
-	Provider                string    `json:"provider" gorm:"column:provider;type:varchar(50);not null;default:''"`
-	Direction               string    `json:"direction" gorm:"column:direction;type:varchar(20);not null;default:''"`
-	CallerNumber            string    `json:"callerNumber" gorm:"column:caller_number;type:varchar(50);not null;default:''"`
-	FromNumber              string    `json:"fromNumber" gorm:"column:from_number;type:varchar(50);not null;default:''"`
-	CreatedDate             time.Time `json:"createdDate" gorm:"type:timestamp;not null;default:NOW();<-:create"`
-	UpdatedDate             time.Time `json:"updatedDate" gorm:"type:timestamp;default:null"`
+	Id             uint64                 `json:"id" gorm:"type:bigint;primaryKey;<-:create"`
+	ContextID      string                 `json:"contextId" gorm:"column:context_id;type:varchar(36);not null;uniqueIndex"`
+	Status         string                 `json:"status" gorm:"column:status;type:varchar(20);not null;default:pending"`
+	AssistantID    uint64                 `json:"assistantId" gorm:"column:assistant_id;type:bigint;not null"`
+	ConversationID uint64                 `json:"conversationId" gorm:"column:conversation_id;type:bigint;not null"`
+	ProjectID      uint64                 `json:"projectId" gorm:"column:project_id;type:bigint;not null;default:0"`
+	OrganizationID uint64                 `json:"organizationId" gorm:"column:organization_id;type:bigint;not null;default:0"`
+	AuthType       string                 `json:"authType" gorm:"column:auth_type;type:varchar(50);not null;default:''"`
+	AuthUserID     *uint64                `json:"authUserId,omitempty" gorm:"column:auth_user_id;type:bigint"`
+	AuthActorType  *string                `json:"authActorType,omitempty" gorm:"column:auth_actor_type;type:varchar(50)"`
+	AuthActorID    *uint64                `json:"authActorId,omitempty" gorm:"column:auth_actor_id;type:bigint"`
+	AuthPrincipal  *authPrincipalSnapshot `json:"-" gorm:"column:auth_principal;type:jsonb;serializer:json"`
+	Provider       string                 `json:"provider" gorm:"column:provider;type:varchar(50);not null;default:''"`
+	Direction      string                 `json:"direction" gorm:"column:direction;type:varchar(20);not null;default:''"`
+	CallerNumber   string                 `json:"callerNumber" gorm:"column:caller_number;type:varchar(50);not null;default:''"`
+	FromNumber     string                 `json:"fromNumber" gorm:"column:from_number;type:varchar(50);not null;default:''"`
+	CreatedDate    time.Time              `json:"createdDate" gorm:"type:timestamp;not null;default:NOW();<-:create"`
+	UpdatedDate    time.Time              `json:"updatedDate" gorm:"type:timestamp;default:null"`
 
 	// AssistantProviderId is the version identifier for the assistant provider.
 	AssistantProviderId uint64 `json:"assistantProviderId" gorm:"column:assistant_provider_id;type:bigint;not null;default:0"`
@@ -90,6 +79,42 @@ type CallContext struct {
 	DisconnectReason   string `json:"disconnectReason" gorm:"column:disconnect_reason;type:varchar(120);not null;default:''"`
 	Retryable          bool   `json:"retryable" gorm:"column:retryable;type:boolean;not null;default:false"`
 	ProviderStatusCode int    `json:"providerStatusCode" gorm:"column:provider_status_code;type:int;not null;default:0"`
+}
+
+type authPrincipalSnapshot struct {
+	Version     uint8                 `json:"version"`
+	Subject     authPrincipalIdentity `json:"subject"`
+	Actor       *authPrincipalActor   `json:"actor,omitempty"`
+	Tenant      authPrincipalTenant   `json:"tenant"`
+	Proof       authPrincipalProof    `json:"proof"`
+	Authorities []string              `json:"authorities"`
+}
+
+type authPrincipalIdentity struct {
+	Type   string `json:"type"`
+	ID     uint64 `json:"id"`
+	Issuer string `json:"issuer"`
+}
+
+type authPrincipalActor struct {
+	ID     uint64 `json:"id"`
+	Issuer string `json:"issuer"`
+}
+
+type authPrincipalTenant struct {
+	OrganizationID uint64 `json:"organizationId"`
+	ProjectID      uint64 `json:"projectId"`
+}
+
+type authPrincipalProof struct {
+	Method    string                      `json:"method"`
+	Audience  string                      `json:"audience"`
+	Reference authPrincipalProofReference `json:"reference"`
+}
+
+type authPrincipalProofReference struct {
+	Type  string `json:"type"`
+	Value string `json:"value"`
 }
 
 func (CallContext) TableName() string {
@@ -113,53 +138,60 @@ func (cc *CallContext) SetAuthentication(auth authentication.Principal) error {
 	subject := auth.Subject()
 	tenant := auth.Tenant()
 	proof := auth.Proof()
-	cc.AuthPrincipalVersion = 1
-	cc.AuthSubjectType = string(subject.Type)
-	cc.AuthSubjectID = subject.ID
-	cc.AuthSubjectIssuer = subject.Issuer
 	cc.OrganizationID = tenant.OrganizationID
 	cc.ProjectID = tenant.ProjectID
-	cc.AuthProofMethod = string(proof.Method)
-	cc.AuthProofAudience = string(proof.Audience)
-	cc.AuthProofReferenceType = string(proof.Reference.Type)
-	cc.AuthProofReferenceValue = proof.Reference.Value
-	cc.AuthAuthorities = make([]string, 0, len(auth.Authorities()))
+	authorities := make([]string, 0, len(auth.Authorities()))
 	for _, authority := range auth.Authorities() {
-		cc.AuthAuthorities = append(cc.AuthAuthorities, string(authority))
+		authorities = append(authorities, string(authority))
+	}
+	cc.AuthPrincipal = &authPrincipalSnapshot{
+		Version: 1,
+		Subject: authPrincipalIdentity{Type: string(subject.Type), ID: subject.ID, Issuer: subject.Issuer},
+		Tenant:  authPrincipalTenant{OrganizationID: tenant.OrganizationID, ProjectID: tenant.ProjectID},
+		Proof: authPrincipalProof{
+			Method:   string(proof.Method),
+			Audience: string(proof.Audience),
+			Reference: authPrincipalProofReference{
+				Type: string(proof.Reference.Type), Value: proof.Reference.Value,
+			},
+		},
+		Authorities: authorities,
 	}
 	if actor, delegated := auth.Actor(); delegated {
-		cc.AuthServiceActorID = &actor.ID
-		cc.AuthServiceActorIssuer = &actor.Issuer
-	} else {
-		cc.AuthServiceActorID = nil
-		cc.AuthServiceActorIssuer = nil
+		cc.AuthPrincipal.Actor = &authPrincipalActor{ID: actor.ID, Issuer: actor.Issuer}
 	}
+	cc.AuthType = ""
+	cc.AuthUserID = nil
+	cc.AuthActorType = nil
+	cc.AuthActorID = nil
 	return nil
 }
 
 func (cc *CallContext) ToAuthentication() (authentication.Principal, error) {
-	if cc == nil || cc.AuthPrincipalVersion != 1 {
+	if cc == nil || cc.AuthPrincipal == nil || cc.AuthPrincipal.Version != 1 ||
+		cc.AuthPrincipal.Tenant.OrganizationID != cc.OrganizationID || cc.AuthPrincipal.Tenant.ProjectID != cc.ProjectID {
 		return authentication.Principal{}, pkg_errors.AuthenticationPrincipalInvalidError{}
 	}
-	authorities := make([]authentication.PermissionKey, 0, len(cc.AuthAuthorities))
-	for _, authority := range cc.AuthAuthorities {
+	authorities := make([]authentication.PermissionKey, 0, len(cc.AuthPrincipal.Authorities))
+	for _, authority := range cc.AuthPrincipal.Authorities {
 		authorities = append(authorities, authentication.PermissionKey(authority))
 	}
-	subject := authentication.Identity{Type: authentication.IdentityType(cc.AuthSubjectType), ID: cc.AuthSubjectID, Issuer: cc.AuthSubjectIssuer}
+	subject := authentication.Identity{
+		Type: authentication.IdentityType(cc.AuthPrincipal.Subject.Type), ID: cc.AuthPrincipal.Subject.ID, Issuer: cc.AuthPrincipal.Subject.Issuer,
+	}
 	tenant := authentication.Tenant{OrganizationID: cc.OrganizationID, ProjectID: cc.ProjectID}
 	proof := authentication.Proof{
-		Method:   authentication.AuthenticationMethod(cc.AuthProofMethod),
-		Audience: authentication.Audience(cc.AuthProofAudience),
+		Method:   authentication.AuthenticationMethod(cc.AuthPrincipal.Proof.Method),
+		Audience: authentication.Audience(cc.AuthPrincipal.Proof.Audience),
 		Reference: authentication.ProofReference{
-			Type:  authentication.ProofReferenceType(cc.AuthProofReferenceType),
-			Value: cc.AuthProofReferenceValue,
+			Type:  authentication.ProofReferenceType(cc.AuthPrincipal.Proof.Reference.Type),
+			Value: cc.AuthPrincipal.Proof.Reference.Value,
 		},
 	}
-	if cc.AuthServiceActorID != nil && cc.AuthServiceActorIssuer != nil {
-		return authentication.NewDelegatedPrincipal(subject, authentication.ServiceActor{ID: *cc.AuthServiceActorID, Issuer: *cc.AuthServiceActorIssuer}, tenant, proof, authorities)
-	}
-	if cc.AuthServiceActorID != nil || cc.AuthServiceActorIssuer != nil {
-		return authentication.Principal{}, pkg_errors.AuthenticationPrincipalInvalidError{}
+	if cc.AuthPrincipal.Actor != nil {
+		return authentication.NewDelegatedPrincipal(subject, authentication.ServiceActor{
+			ID: cc.AuthPrincipal.Actor.ID, Issuer: cc.AuthPrincipal.Actor.Issuer,
+		}, tenant, proof, authorities)
 	}
 	return authentication.NewDirectPrincipal(subject, tenant, proof, authorities)
 }

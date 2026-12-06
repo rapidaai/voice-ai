@@ -39,6 +39,19 @@ func testVaultCredential(t *testing.T, values map[string]interface{}) *protos.Va
 	return &protos.VaultCredential{Value: v}
 }
 
+// Exotel receives a context-only media URL without a continuation credential.
+func TestInboundCallUsesContextOnlyPath(t *testing.T) {
+	telephony := &exotelTelephony{appCfg: &config.AssistantConfig{AppConfig: configs.AppConfig{Assistant: configs.ServiceHostConfig{Public: "voice.example"}}}}
+	recorder := httptest.NewRecorder()
+	ginContext, _ := gin.CreateTestContext(recorder)
+	ginContext.Set("contextId", "00000000-0000-4000-8000-000000000010")
+
+	require.NoError(t, telephony.InboundCall(ginContext, authentication.Principal{}, 11, "+15550001111", 22))
+
+	assert.Contains(t, recorder.Body.String(), "wss://voice.example/v1/talk/calls/00000000-0000-4000-8000-000000000010/media")
+	assert.NotContains(t, recorder.Body.String(), "token")
+}
+
 func TestClientUrl_ValidCredentials(t *testing.T) {
 	cred := testVaultCredential(t, map[string]interface{}{
 		"account_sid":   "exotel-sid",
@@ -199,7 +212,7 @@ func TestReceiveCall(t *testing.T) {
 		{
 			name: "Outbound call with CustomField triggers redirect",
 			queryParams: map[string]string{
-				"CustomField": "v1/talk/exotel/ctx/abc123",
+				"CustomField": "v1/talk/calls/abc123/media",
 				"CallFrom":    "+919876543210",
 			},
 			expectedError: false, // No error -- provider already wrote the response
@@ -515,7 +528,7 @@ func TestReceiveCall_OutboundRedirect(t *testing.T) {
 	c, _ := gin.CreateTestContext(w)
 
 	queryValues := url.Values{}
-	queryValues.Add("CustomField", "v1/talk/exotel/ctx/test-context-123")
+	queryValues.Add("CustomField", "v1/talk/calls/test-context-123/media")
 
 	req := httptest.NewRequest(http.MethodGet, "/?"+queryValues.Encode(), nil)
 	c.Request = req

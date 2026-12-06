@@ -171,11 +171,11 @@ func (vng *vonageTelephony) OutboundCall(
 	connectAction := ncco.Ncco{}
 	nccoConnect := ncco.ConnectAction{
 		EventType: internal_vonage.NCCOEventTypeSync,
-		EventUrl:  []string{fmt.Sprintf("https://%s/%s", vng.appCfg.Assistant.Public, internal_type.GetContextEventPath(internal_vonage.Provider, contextID))},
+		EventUrl:  []string{fmt.Sprintf("https://%s/%s", vng.appCfg.Assistant.Public, internal_type.GetContextEventPath(contextID))},
 		Endpoint: []ncco.Endpoint{ncco.WebSocketEndpoint{
 			Uri: fmt.Sprintf("wss://%s/%s",
 				vng.appCfg.Assistant.Public,
-				internal_type.GetContextAnswerPath(internal_vonage.Provider, contextID)),
+				internal_type.GetContextMediaPath(contextID)),
 			ContentType: internal_vonage.WebSocketContentType,
 		}},
 	}
@@ -185,7 +185,7 @@ func (vng *vonageTelephony) OutboundCall(
 			From:        vonage.CallFrom{Type: "phone", Number: fromPhone},
 			To:          vonage.CallTo{Type: "phone", Number: toPhone},
 			Ncco:        connectAction,
-			EventUrl:    []string{fmt.Sprintf("https://%s/%s", vng.appCfg.Assistant.Public, internal_type.GetContextEventPath(internal_vonage.Provider, contextID))},
+			EventUrl:    []string{fmt.Sprintf("https://%s/%s", vng.appCfg.Assistant.Public, internal_type.GetContextEventPath(contextID))},
 			EventMethod: "GET",
 		})
 
@@ -236,13 +236,13 @@ func (vng *vonageTelephony) InboundCall(c *gin.Context, auth authentication.Prin
 		{
 			"action":    "connect",
 			"eventType": internal_vonage.NCCOEventTypeSync,
-			"eventUrl":  []string{fmt.Sprintf("https://%s/%s", vng.appCfg.Assistant.Public, internal_type.GetContextEventPath(internal_vonage.Provider, ctxID))},
+			"eventUrl":  []string{fmt.Sprintf("https://%s/%s", vng.appCfg.Assistant.Public, internal_type.GetContextEventPath(ctxID))},
 			"endpoint": []gin.H{
 				{
 					"type": internal_vonage.WebSocketEndpointType,
 					"uri": fmt.Sprintf("wss://%s/%s",
 						vng.appCfg.Assistant.Public,
-						internal_type.GetContextAnswerPath(internal_vonage.Provider, ctxID)),
+						internal_type.GetContextMediaPath(ctxID)),
 					"content-type": internal_vonage.WebSocketContentType,
 				},
 			},

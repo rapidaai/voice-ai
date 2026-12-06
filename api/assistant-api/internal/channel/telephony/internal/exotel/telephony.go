@@ -257,8 +257,8 @@ func (exo *exotelTelephony) OutboundCall(
 	formData.Set("CallerId", fromPhone)
 	formData.Set("To", fromPhone)
 	formData.Set("Url", *appUrl)
-	formData.Set("StatusCallback", fmt.Sprintf("https://%s/%s", exo.appCfg.Assistant.Public, internal_type.GetContextEventPath(internal_exotel.Provider, contextID)))
-	formData.Set("CustomField", internal_type.GetContextAnswerPath(internal_exotel.Provider, contextID))
+	formData.Set("StatusCallback", fmt.Sprintf("https://%s/%s", exo.appCfg.Assistant.Public, internal_type.GetContextEventPath(contextID)))
+	formData.Set("CustomField", internal_type.GetContextMediaPath(contextID))
 
 	client := &http.Client{Timeout: 60 * time.Second}
 	req, err := http.NewRequestWithContext(ctx, "POST", *clientUrl, strings.NewReader(formData.Encode()))
@@ -352,7 +352,7 @@ func (exo *exotelTelephony) InboundCall(c *gin.Context, auth authentication.Prin
 	response := map[string]string{
 		"url": fmt.Sprintf("wss://%s/%s",
 			exo.appCfg.Assistant.Public,
-			internal_type.GetContextAnswerPath(internal_exotel.Provider, ctxID)),
+			internal_type.GetContextMediaPath(ctxID)),
 	}
 	c.JSON(http.StatusOK, response)
 	return nil

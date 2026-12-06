@@ -138,20 +138,24 @@ func (d *InboundDispatcher) ResolveVaultCredential(ctx context.Context, auth aut
 // Returns the CallContext (which contains all IDs and auth info) plus the vault
 // credential needed for the streamer.
 func (d *InboundDispatcher) ResolveCallSessionByContext(ctx context.Context, contextID string) (*callcontext.CallContext, *protos.VaultCredential, error) {
+	pending, err := d.store.Get(ctx, contextID)
+	if err != nil || pending == nil || pending.Provider == SIP.String() {
+		return nil, nil, fmt.Errorf("call context is not eligible for public media")
+	}
+	auth, err := pending.ToAuthentication()
+	if err != nil {
+		return nil, nil, fmt.Errorf("invalid call context authentication: %w", err)
+	}
 	cc, err := d.store.Claim(ctx, contextID)
 	if err != nil {
 		d.logger.Errorf("failed to resolve call context %s: %v", contextID, err)
 		return nil, nil, fmt.Errorf("call context not found or already claimed: %w", err)
 	}
-
-	auth, err := cc.ToAuthentication()
-	if err != nil {
-		return nil, nil, fmt.Errorf("invalid call context authentication: %w", err)
-	}
 	vaultCred, err := d.ResolveVaultCredential(ctx, auth, cc.AssistantID, cc.ConversationID)
 	if err != nil {
 		return nil, nil, err
 	}
+
 	return cc, vaultCred, nil
 }
 

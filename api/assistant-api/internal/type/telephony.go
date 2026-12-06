@@ -164,14 +164,17 @@ type Telephony interface {
 	InboundCall(c *gin.Context, auth authentication.Principal, assistantId uint64, clientNumber string, assistantConversationId uint64) error
 }
 
-// GetContextAnswerPath returns the contextId-based WebSocket path for media streaming.
-// Route: GET /:telephony/ctx/:contextId
-func GetContextAnswerPath(provider, contextID string) string {
-	return fmt.Sprintf("v1/talk/%s/ctx/%s", provider, contextID)
+// GetContextMediaPath returns the public WebSocket path for a CallContext.
+func GetContextMediaPath(contextID string) string {
+	return fmt.Sprintf("v1/talk/calls/%s/media", contextID)
 }
 
-// GetContextEventPath returns the contextId-based event callback path for status updates.
-// Route: GET/POST /:telephony/ctx/:contextId/event
-func GetContextEventPath(provider, contextID string) string {
-	return fmt.Sprintf("v1/talk/%s/ctx/%s/event", provider, contextID)
+// GetContextEventPath returns the public event callback path for a CallContext.
+func GetContextEventPath(contextID string) string {
+	return fmt.Sprintf("v1/talk/calls/%s/events", contextID)
+}
+
+// GetContextAnswerPath returns the public provider answer path for a CallContext.
+func GetContextAnswerPath(contextID string) string {
+	return fmt.Sprintf("v1/talk/calls/%s/answer", contextID)
 }

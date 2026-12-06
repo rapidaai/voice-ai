@@ -347,6 +347,219 @@ func TestNewWebAuthorizationPolicyUsesGenericInternalServiceCaller(t *testing.T)
 	}
 }
 
+func TestRuntimeExecutionPoliciesRequireDelegatedInternalCaller(t *testing.T) {
+	tenant := authentication.Tenant{OrganizationID: 8, ProjectID: 9}
+	allowedUser := webPolicyDelegatedUserPrincipal(
+		t, tenant, "project.provider_credentials.use", "project.runtime.invoke",
+	)
+	allowedProject := runtimePolicyDelegatedProjectPrincipal(
+		t, authentication.ServiceActor{ID: 1, Issuer: "internal"},
+		"project.provider_credentials.use", "project.runtime.invoke",
+	)
+	missingCredentialUse := webPolicyDelegatedUserPrincipal(t, tenant, "project.runtime.invoke")
+	missingRuntimeInvoke := webPolicyDelegatedUserPrincipal(t, tenant, "project.provider_credentials.use")
+	directUser := webPolicyUserPrincipal(
+		t, tenant, "project.provider_credentials.use", "project.runtime.invoke",
+	)
+	directService, err := authentication.NewDirectPrincipal(
+		authentication.Identity{Type: authentication.IdentityService, ID: 1, Issuer: "internal"}, tenant,
+		authentication.Proof{
+			Method: authentication.AuthenticationServiceAssertion, Audience: authentication.AudienceRapidaInternal,
+			Reference: authentication.ProofReference{Type: authentication.ProofReferenceSigningKey, Value: "internal-key"},
+		}, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directProject := runtimePolicyDirectProjectPrincipal(t, "project.provider_credentials.use", "project.runtime.invoke")
+	wrongCaller := runtimePolicyDelegatedUserPrincipal(
+		t, authentication.ServiceActor{ID: 2, Issuer: "other"},
+		"project.provider_credentials.use", "project.runtime.invoke",
+	)
+
+	tests := []struct {
+		name        string
+		constructor func() (*ServicePolicy, error)
+		route       string
+	}{
+		{name: "endpoint invoke", constructor: NewEndpointAuthorizationPolicy, route: "/endpoint_api.Deployment/Invoke"},
+		{name: "integration chat", constructor: NewIntegrationAuthorizationPolicy, route: "/integration_api.UnifiedProviderService/Chat"},
+		{name: "integration stream chat", constructor: NewIntegrationAuthorizationPolicy, route: "/integration_api.UnifiedProviderService/StreamChat"},
+		{name: "integration embedding", constructor: NewIntegrationAuthorizationPolicy, route: "/integration_api.UnifiedProviderService/Embedding"},
+		{name: "integration reranking", constructor: NewIntegrationAuthorizationPolicy, route: "/integration_api.UnifiedProviderService/Reranking"},
+	}
+	authorization := authorizer.RouteAuthorizer{}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			servicePolicy, err := test.constructor()
+			if err != nil {
+				t.Fatal(err)
+			}
+			routePolicy, exists := servicePolicy.GRPCPolicy(test.route)
+			if !exists || routePolicy.Authorization != authorizer.AuthorizationPermission {
+				t.Fatalf("route policy = %#v, exists = %v", routePolicy, exists)
+			}
+			allowed := []struct {
+				name        string
+				caseComment string
+				principal   authentication.Principal
+			}{
+				// Case: the internal service may delegate a User carrying both runtime permissions.
+				{name: "delegated user", caseComment: "delegated User satisfies the actor, caller, tenant, and permission predicates", principal: allowedUser},
+				// Case: the internal service may delegate a Project carrying both runtime permissions.
+				{name: "delegated project", caseComment: "delegated Project satisfies the actor, caller, token, tenant, and permission predicates", principal: allowedProject},
+			}
+			for _, candidate := range allowed {
+				t.Run(candidate.name, func(t *testing.T) {
+					t.Log(candidate.caseComment)
+					if err := authorization.Authorize(&candidate.principal, routePolicy); err != nil {
+						t.Fatalf("eligible delegated caller denied: %v", err)
+					}
+				})
+			}
+			denied := []struct {
+				name        string
+				caseComment string
+				principal   authentication.Principal
+			}{
+				// Case: every runtime route requires provider-credential use authority.
+				{name: "missing credential use", caseComment: "missing project.provider_credentials.use is denied", principal: missingCredentialUse},
+				// Case: every runtime route requires runtime invocation authority.
+				{name: "missing runtime invoke", caseComment: "missing project.runtime.invoke is denied", principal: missingRuntimeInvoke},
+				// Case: a direct User has no trusted immediate Service caller.
+				{name: "direct user", caseComment: "direct User is denied by caller_services", principal: directUser},
+				// Case: a direct Project has no trusted immediate Service caller.
+				{name: "direct project", caseComment: "direct Project is denied by caller_services", principal: directProject},
+				// Case: a direct Service is not an allowed effective runtime actor.
+				{name: "direct service", caseComment: "direct Service is denied by actors", principal: directService},
+				// Case: an Organization credential is not an allowed effective runtime actor.
+				{name: "organization", caseComment: "Organization credential is denied by actors", principal: webPolicyOrganizationPrincipal(t)},
+				// Case: delegation from a Service outside the internal allowlist is denied.
+				{name: "wrong caller", caseComment: "unlisted delegated caller is denied", principal: wrongCaller},
+			}
+			for _, candidate := range denied {
+				t.Run(candidate.name, func(t *testing.T) {
+					t.Log(candidate.caseComment)
+					if err := authorization.Authorize(&candidate.principal, routePolicy); err == nil {
+						t.Fatal("ineligible principal allowed")
+					}
+				})
+			}
+		})
+	}
+}
+
+func runtimePolicyDelegatedUserPrincipal(t *testing.T, actor authentication.ServiceActor, authorities ...authentication.PermissionKey) authentication.Principal {
+	t.Helper()
+	principal, err := authentication.NewDelegatedPrincipal(
+		authentication.Identity{Type: authentication.IdentityUser, ID: 7}, actor,
+		authentication.Tenant{OrganizationID: 8, ProjectID: 9},
+		authentication.Proof{
+			Method: authentication.AuthenticationServiceAssertion, Audience: authentication.AudienceRapidaInternal,
+			Reference: authentication.ProofReference{Type: authentication.ProofReferenceSigningKey, Value: "internal-key"},
+		}, authorities,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return principal
+}
+
+func runtimePolicyDelegatedProjectPrincipal(t *testing.T, actor authentication.ServiceActor, authorities ...authentication.PermissionKey) authentication.Principal {
+	t.Helper()
+	principal, err := authentication.NewDelegatedPrincipal(
+		authentication.Identity{Type: authentication.IdentityProjectCredential, ID: 9}, actor,
+		authentication.Tenant{OrganizationID: 8, ProjectID: 9},
+		authentication.Proof{
+			Method: authentication.AuthenticationServiceAssertion, Audience: authentication.AudienceRapidaInternal,
+			Reference: authentication.ProofReference{Type: authentication.ProofReferenceSigningKey, Value: "internal-key"},
+		}, authorities,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return principal
+}
+
+func runtimePolicyDirectProjectPrincipal(t *testing.T, authorities ...authentication.PermissionKey) authentication.Principal {
+	t.Helper()
+	principal, err := authentication.NewDirectPrincipal(
+		authentication.Identity{Type: authentication.IdentityProjectCredential, ID: 9},
+		authentication.Tenant{OrganizationID: 8, ProjectID: 9},
+		authentication.Proof{
+			Method: authentication.AuthenticationProjectCredential, Audience: authentication.AudienceManagement,
+			Reference: authentication.ProofReference{Type: authentication.ProofReferenceCredential, Value: "9"},
+		}, authorities,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return principal
+}
+
+func TestWebTalkPolicyAllowsSupportedUserAndProjectCredentials(t *testing.T) {
+	servicePolicy, err := NewAssistantAuthorizationPolicy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	routePolicy, exists := servicePolicy.GRPCPolicy("/talk_api.WebRTC/WebTalk")
+	if !exists || routePolicy.Authorization != authorizer.AuthorizationAnyOf {
+		t.Fatalf("WebTalk policy = %#v, exists = %v", routePolicy, exists)
+	}
+	tenant := authentication.Tenant{OrganizationID: 8, ProjectID: 9}
+	user := webPolicyUserPrincipal(t, tenant, "project.runtime.invoke")
+	project, err := authentication.NewDirectPrincipal(
+		authentication.Identity{Type: authentication.IdentityProjectCredential, ID: 9}, tenant,
+		authentication.Proof{
+			Method: authentication.AuthenticationProjectCredential, Audience: authentication.AudienceManagement,
+			Reference: authentication.ProofReference{Type: authentication.ProofReferenceCredential, Value: "9"},
+		}, []authentication.PermissionKey{"project.runtime.invoke"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtimeProject, err := authentication.NewDelegatedPrincipal(
+		authentication.Identity{Type: authentication.IdentityProjectCredential, ID: 9},
+		authentication.ServiceActor{ID: 1, Issuer: "internal"}, tenant,
+		authentication.Proof{
+			Method: authentication.AuthenticationServiceAssertion, Audience: authentication.AudienceRapidaInternal,
+			Reference: authentication.ProofReference{Type: authentication.ProofReferenceSigningKey, Value: "internal-key"},
+		}, []authentication.PermissionKey{"project.runtime.invoke"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delegatedUser, err := authentication.NewDelegatedPrincipal(
+		authentication.Identity{Type: authentication.IdentityUser, ID: 7},
+		authentication.ServiceActor{ID: 1, Issuer: "internal"}, tenant,
+		authentication.Proof{
+			Method: authentication.AuthenticationServiceAssertion, Audience: authentication.AudienceRapidaInternal,
+			Reference: authentication.ProofReference{Type: authentication.ProofReferenceSigningKey, Value: "internal-key"},
+		}, []authentication.PermissionKey{"project.runtime.invoke"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	missingPermission := webPolicyUserPrincipal(t, tenant)
+	authorization := authorizer.RouteAuthorizer{}
+	for name, principal := range map[string]authentication.Principal{
+		"user": user, "delegated user": delegatedUser, "management project": project, "runtime project": runtimeProject,
+	} {
+		if err := authorization.Authorize(&principal, routePolicy); err != nil {
+			t.Fatalf("%s credential denied: %v", name, err)
+		}
+	}
+	for name, principal := range map[string]authentication.Principal{
+		"missing permission": missingPermission,
+		"organization":       webPolicyOrganizationPrincipal(t),
+		"service":            webPolicyServicePrincipal(t),
+	} {
+		if err := authorization.Authorize(&principal, routePolicy); err == nil {
+			t.Fatalf("%s credential allowed", name)
+		}
+	}
+}
+
 func TestNewAuthorizationPoliciesOwnTheirDeployable(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -356,7 +569,7 @@ func TestNewAuthorizationPoliciesOwnTheirDeployable(t *testing.T) {
 		httpRoutes  int
 	}{
 		{name: "web", constructor: NewWebAuthorizationPolicy, deployable: "web-api", grpcRoutes: 138, httpRoutes: 18},
-		{name: "assistant", constructor: NewAssistantAuthorizationPolicy, deployable: "assistant-api", grpcRoutes: 78, httpRoutes: 32},
+		{name: "assistant", constructor: NewAssistantAuthorizationPolicy, deployable: "assistant-api", grpcRoutes: 78, httpRoutes: 33},
 		{name: "endpoint", constructor: NewEndpointAuthorizationPolicy, deployable: "endpoint-api", grpcRoutes: 16, httpRoutes: 2},
 		{name: "integration", constructor: NewIntegrationAuthorizationPolicy, deployable: "integration-api", grpcRoutes: 8, httpRoutes: 2},
 	}
@@ -421,39 +634,133 @@ func TestDownstreamAuthorizationPoliciesPreserveDelegatedProjectCallers(t *testi
 	}
 }
 
-func TestAssistantAuthorizationPolicyDisablesUnboundTalkRoutes(t *testing.T) {
+func TestAssistantAuthorizationPolicyEnablesLiveTalkRoutes(t *testing.T) {
 	servicePolicy, err := NewAssistantAuthorizationPolicy()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, route := range []string{
-		"/assistant_api.AssistantService/GetAllConversationMessage",
-		"/talk_api.TalkService/CreateConversationMetric",
-		"/talk_api.TalkService/CreateMessageMetric",
-		"/talk_api.TalkService/GetAllConversationMessage",
+	for route, permission := range map[string]authentication.PermissionKey{
+		"/assistant_api.AssistantService/GetAllConversationMessage": "project.conversations.read",
+		"/talk_api.TalkService/CreateConversationMetric":            "project.runtime.invoke",
+		"/talk_api.TalkService/CreateMessageMetric":                 "project.runtime.invoke",
+		"/talk_api.TalkService/GetAllConversationMessage":           "project.conversations.read",
 	} {
 		routePolicy, exists := servicePolicy.GRPCPolicy(route)
-		if !exists || routePolicy.Authorization != authorizer.AuthorizationDisabled {
-			t.Errorf("%s policy = %#v, exists = %v", route, routePolicy, exists)
+		if !exists || routePolicy.Authorization != authorizer.AuthorizationAnyOf || len(routePolicy.AnyOf) != 3 {
+			t.Fatalf("%s policy = %#v, exists = %v", route, routePolicy, exists)
 		}
+		for _, alternative := range routePolicy.AnyOf {
+			if len(alternative.Permissions) != 1 || alternative.Permissions[0] != permission {
+				t.Errorf("%s alternative = %#v", route, alternative)
+			}
+		}
+	}
+}
+
+func TestAssistantAuthorizationPolicyActivatesTelephonyIngress(t *testing.T) {
+	servicePolicy, err := NewAssistantAuthorizationPolicy()
+	if err != nil {
+		t.Fatal(err)
 	}
 	for _, route := range []string{
 		"GET /v1/talk/:telephony/event/:assistantId",
 		"POST /v1/talk/:telephony/event/:assistantId",
 		"GET /v1/talk/:telephony/call/:assistantId",
 		"POST /v1/talk/:telephony/call/:assistantId",
-		"GET /v1/talk/:telephony/ctx/:contextId",
-		"GET /v1/talk/:telephony/ctx/:contextId/event",
-		"POST /v1/talk/:telephony/ctx/:contextId/event",
 	} {
 		routePolicy, exists := servicePolicy.HTTPPolicy(route)
-		if !exists || routePolicy.Authorization != authorizer.AuthorizationDisabled {
-			t.Errorf("%s policy = %#v, exists = %v", route, routePolicy, exists)
+		if !exists || routePolicy.Authorization != authorizer.AuthorizationAnyOf || len(routePolicy.AnyOf) != 3 {
+			t.Fatalf("%s policy = %#v, exists = %v", route, routePolicy, exists)
+		}
+		// Contract: initial and catch-all routes retain direct User, direct Project, and delegated Project alternatives.
+		if routePolicy.AnyOf[0].Actors[0] != authentication.IdentityUser || routePolicy.AnyOf[0].Context != authorizer.ContextProject ||
+			routePolicy.AnyOf[1].Actors[0] != authentication.IdentityProjectCredential || routePolicy.AnyOf[1].ProjectToken == nil ||
+			routePolicy.AnyOf[2].Actors[0] != authentication.IdentityProjectCredential || len(routePolicy.AnyOf[2].CallerServices) != 1 ||
+			routePolicy.AnyOf[2].ProjectToken == nil {
+			t.Errorf("%s alternatives = %#v", route, routePolicy.AnyOf)
+		}
+		for _, alternative := range routePolicy.AnyOf {
+			if len(alternative.Permissions) != 1 || alternative.Permissions[0] != "project.runtime.invoke" {
+				t.Errorf("%s alternative = %#v", route, alternative)
+			}
 		}
 	}
 }
 
-func TestIntegrationAuthorizationPolicyDisablesProviderExecution(t *testing.T) {
+func TestAssistantContinuationPoliciesArePublic(t *testing.T) {
+	servicePolicy, err := NewAssistantAuthorizationPolicy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	routes := []string{
+		"GET /v1/talk/calls/:contextId/media",
+		"GET /v1/talk/calls/:contextId/events",
+		"POST /v1/talk/calls/:contextId/events",
+		"POST /v1/talk/calls/:contextId/answer",
+	}
+	for _, route := range routes {
+		routePolicy, exists := servicePolicy.HTTPPolicy(route)
+		// Provider continuations authenticate downstream work from CallContext, not the HTTP request.
+		if !exists || routePolicy.Authorization != authorizer.AuthorizationPublic || len(routePolicy.AnyOf) != 0 {
+			t.Fatalf("%s policy = %#v, exists = %v", route, routePolicy, exists)
+		}
+	}
+	for _, route := range []string{
+		"GET /v1/talk/:telephony/ctx/:contextId",
+		"GET /v1/talk/:telephony/ctx/:contextId/event",
+		"POST /v1/talk/:telephony/ctx/:contextId/event",
+	} {
+		// Contract: legacy continuation policies are removed with their routes.
+		if routePolicy, exists := servicePolicy.HTTPPolicy(route); exists {
+			t.Errorf("legacy route policy %s = %#v", route, routePolicy)
+		}
+	}
+}
+
+func TestAssistantTelephonyPoliciesAuthorizeDirectAndDelegatedPrincipals(t *testing.T) {
+	servicePolicy, err := NewAssistantAuthorizationPolicy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tenant := authentication.Tenant{OrganizationID: 8, ProjectID: 9}
+	directUser := webPolicyUserPrincipal(t, tenant, "project.runtime.invoke")
+	directProject := runtimePolicyDirectProjectPrincipal(t, "project.runtime.invoke")
+	delegatedProject := runtimePolicyDelegatedProjectPrincipal(t, authentication.ServiceActor{ID: 1, Issuer: "internal"}, "project.runtime.invoke")
+	delegatedUser := runtimePolicyDelegatedUserPrincipal(t, authentication.ServiceActor{ID: 1, Issuer: "internal"}, "project.runtime.invoke")
+	missingPermission := webPolicyUserPrincipal(t, tenant)
+	authorization := authorizer.RouteAuthorizer{}
+
+	tests := []struct {
+		name        string
+		caseComment string
+		route       string
+		principals  []authentication.Principal
+	}{
+		// Contract: initial callbacks admit direct platform and delegated internal callers.
+		{name: "initial", caseComment: "initial call uses runtime alternatives", route: "POST /v1/talk/:telephony/call/:assistantId", principals: []authentication.Principal{directUser, directProject, delegatedUser, delegatedProject}},
+		// Contract: catch-all callbacks admit direct platform and delegated internal callers.
+		{name: "catch all", caseComment: "catch-all event uses runtime alternatives", route: "POST /v1/talk/:telephony/event/:assistantId", principals: []authentication.Principal{directUser, directProject, delegatedUser, delegatedProject}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Log(test.caseComment)
+			routePolicy, exists := servicePolicy.HTTPPolicy(test.route)
+			if !exists {
+				t.Fatalf("missing route policy %s", test.route)
+			}
+			for _, principal := range test.principals {
+				if err := authorization.Authorize(&principal, routePolicy); err != nil {
+					t.Errorf("principal %+v denied: %v", principal.Subject(), err)
+				}
+			}
+			if err := authorization.Authorize(&missingPermission, routePolicy); err == nil {
+				t.Error("principal without project.runtime.invoke was allowed")
+			}
+		})
+	}
+}
+
+func TestIntegrationAuthorizationPolicyEnablesLiveProviderExecution(t *testing.T) {
 	servicePolicy, err := NewIntegrationAuthorizationPolicy()
 	if err != nil {
 		t.Fatal(err)
@@ -463,17 +770,38 @@ func TestIntegrationAuthorizationPolicyDisablesProviderExecution(t *testing.T) {
 		"/integration_api.UnifiedProviderService/Embedding",
 		"/integration_api.UnifiedProviderService/Reranking",
 		"/integration_api.UnifiedProviderService/StreamChat",
-		"/integration_api.UnifiedProviderService/VerifyCredential",
 	} {
 		routePolicy, exists := servicePolicy.GRPCPolicy(route)
-		if !exists || routePolicy.Authorization != authorizer.AuthorizationDisabled {
+		if !exists || routePolicy.Authorization != authorizer.AuthorizationPermission ||
+			len(routePolicy.CallerServices) != 1 || len(routePolicy.Permissions) != 2 {
 			t.Errorf("%s policy = %#v, exists = %v", route, routePolicy, exists)
 		}
+	}
+	verifyCredential, exists := servicePolicy.GRPCPolicy("/integration_api.UnifiedProviderService/VerifyCredential")
+	if !exists || verifyCredential.Authorization != authorizer.AuthorizationDisabled {
+		t.Errorf("VerifyCredential policy = %#v, exists = %v", verifyCredential, exists)
 	}
 	audit, exists := servicePolicy.GRPCPolicy("/integration_api.AuditLoggingService/GetAuditLog")
 	if !exists || audit.Authorization != authorizer.AuthorizationPermission || len(audit.CallerServices) != 1 ||
 		audit.CallerServices[0] != (authorizer.CallerServicePolicy{Issuer: "internal", ActorID: 1}) {
 		t.Fatalf("audit policy = %#v, exists = %v", audit, exists)
+	}
+}
+
+func TestEndpointAuthorizationPolicyDisablesUnimplementedDeploymentMethods(t *testing.T) {
+	servicePolicy, err := NewEndpointAuthorizationPolicy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, route := range []string{
+		"/endpoint_api.Deployment/Probe",
+		"/endpoint_api.Deployment/Update",
+		"/endpoint_api.EndpointService/ForkEndpoint",
+	} {
+		routePolicy, exists := servicePolicy.GRPCPolicy(route)
+		if !exists || routePolicy.Authorization != authorizer.AuthorizationDisabled {
+			t.Errorf("%s policy = %#v, exists = %v", route, routePolicy, exists)
+		}
 	}
 }
 
