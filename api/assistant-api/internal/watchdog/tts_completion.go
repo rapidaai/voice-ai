@@ -184,7 +184,11 @@ func (w *TTSCompletionWatchdog) Extend(contextID string, duration time.Duration)
 	if w.firstAudioAt.IsZero() {
 		w.firstAudioAt = time.Now()
 	}
-	w.deadline = w.firstAudioAt.Add(w.observedAudioDuration).Add(w.options.GracePeriod)
+	audioDeadline := w.firstAudioAt.Add(w.observedAudioDuration).Add(w.options.GracePeriod)
+	if !audioDeadline.After(w.deadline) {
+		return true
+	}
+	w.deadline = audioDeadline
 	if remaining := time.Until(w.deadline); remaining > 0 {
 		if w.timer != nil {
 			w.timer.Stop()

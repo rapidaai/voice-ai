@@ -23,6 +23,76 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+type recordingTextToSpeechTransformer struct {
+	packets []internal_type.Packet
+}
+
+func (*recordingTextToSpeechTransformer) Name() string {
+	return "recording-tts"
+}
+
+func (*recordingTextToSpeechTransformer) Initialize() error {
+	return nil
+}
+
+func (transformer *recordingTextToSpeechTransformer) Transform(_ context.Context, packet internal_type.Packet) error {
+	transformer.packets = append(transformer.packets, packet)
+	return nil
+}
+
+func (*recordingTextToSpeechTransformer) Close(context.Context) error {
+	return nil
+}
+
+func TestEarlyTTSAudioDoesNotRejectLaterGeneration(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		requestor := newInterruptionTestRequestor("")
+		transformer := &recordingTextToSpeechTransformer{}
+		requestor.textToSpeechTransformer = transformer
+		requestor.ttsCompletionWatchdog = watchdog.NewTTSCompletionWatchdog(
+			watchdog.WithOnPacket(requestor.OnPacket),
+			watchdog.WithMinimumTimeout(2*time.Second),
+			watchdog.WithGracePeriod(300*time.Millisecond),
+		)
+		t.Cleanup(func() {
+			requestor.ttsCompletionWatchdog.Cancel()
+			requestor.messageLifecycle.OnMessageFailed(requestor.GetID())
+		})
+		handler := requestorDispatchHandler{r: requestor}
+		contextID := requestor.GetID()
+
+		handler.HandleLLMResponseDelta(context.Background(), internal_type.LLMResponseDeltaPacket{
+			ContextID: contextID,
+			Text:      "First.",
+		})
+		for _, packet := range drainEgressPackets(requestor) {
+			requestor.dispatch(context.Background(), packet)
+		}
+		require.Len(t, transformer.packets, 1)
+
+		handler.HandleTextToSpeechAudio(context.Background(), internal_type.TextToSpeechAudioPacket{
+			ContextID:  contextID,
+			AudioChunk: make([]byte, 16000),
+		})
+		time.Sleep(1200 * time.Millisecond)
+		synctest.Wait()
+		for _, packet := range drainEgressPackets(requestor) {
+			requestor.dispatch(context.Background(), packet)
+		}
+
+		handler.HandleLLMResponseDelta(context.Background(), internal_type.LLMResponseDeltaPacket{
+			ContextID: contextID,
+			Text:      "Second.",
+		})
+		for _, packet := range drainEgressPackets(requestor) {
+			requestor.dispatch(context.Background(), packet)
+		}
+
+		require.Len(t, transformer.packets, 2)
+		require.Equal(t, "Second.", transformer.packets[1].(internal_type.TextToSpeechTextPacket).Text)
+	})
+}
+
 func TestTextToSpeechEndRetainsPlaybackInterruption(t *testing.T) {
 	for _, scenario := range []struct {
 		name          string
