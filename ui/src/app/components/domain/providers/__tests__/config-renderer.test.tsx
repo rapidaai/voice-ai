@@ -804,11 +804,12 @@ describe('ConfigRenderer', () => {
         />,
       );
 
-      expect(screen.getByRole('textbox', { name: 'Voice' })).toBeInTheDocument();
-      expect(screen.getAllByRole('spinbutton')).toHaveLength(3);
-      expect(screen.getByPlaceholderText('1 (default)')).toBeInTheDocument();
-      expect(screen.getByPlaceholderText('50 (default)')).toBeInTheDocument();
-      expect(screen.getByPlaceholderText('75 (default)')).toBeInTheDocument();
+      expect(
+        screen.getByRole('textbox', { name: 'Voice' }),
+      ).toBeInTheDocument();
+      expect(screen.getAllByRole('spinbutton')).toHaveLength(2);
+      expect(screen.getAllByPlaceholderText('1 (default)')).toHaveLength(2);
+      expect(screen.queryByText('Similarity')).not.toBeInTheDocument();
       expect(screen.queryByRole('slider')).not.toBeInTheDocument();
     });
   });
