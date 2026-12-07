@@ -1,9 +1,8 @@
 import { FC, ReactNode } from 'react';
-import { TextArea, Stack } from '@/app/components/ui/primitives';
+import { FormLabel, TextArea, Stack } from '@/app/components/ui/primitives';
 import {
   Button,
   ComboBox,
-  FormLabel,
   Slider,
   Toggletip,
   ToggletipActions,
@@ -88,7 +87,7 @@ export const ConfigureExperience: FC<{
     content: ReactNode,
     labelId?: string,
   ) => (
-    <div className="form-wrapper">
+    <div className="inline-flex w-fit items-center gap-1">
       <FormLabel id={labelId}>{label}</FormLabel>
       <Toggletip align="bottom-start">
         <ToggletipButton

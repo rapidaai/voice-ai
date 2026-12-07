@@ -84,7 +84,7 @@ export function ConfigureAssistantDebuggerDeploymentPage() {
   const { assistantId } = useParams();
   return (
     <>
-      <Helmet title="Configure debugger deployment" />
+      <Helmet title="Configure Debugger Deployment" />
       {assistantId && (
         <ConfigureAssistantDebuggerDeployment assistantId={assistantId} />
       )}
@@ -548,7 +548,7 @@ const ConfigureAssistantDebuggerDeployment: FC<{ assistantId: string }> = ({
         {isSectionMode && editSection ? (
           <div className="flex flex-col flex-1 min-h-0">
             <CreateFullPageHeader
-              title={`Edit ${sectionTitleMap[editSection]} settings`}
+              title={`Edit ${sectionTitleMap[editSection]} Settings`}
             />
             <div className="flex-1 overflow-auto">
               {sectionBodyMap[editSection]}
@@ -584,7 +584,7 @@ const ConfigureAssistantDebuggerDeployment: FC<{ assistantId: string }> = ({
         ) : (
           <CreateFullPageWithHeader
             alignHeaderWithStepRail
-            title="Deploy debugger"
+            title="Deploy Debugger"
             eyebrow="Deployment"
             description="Complete all steps to configure your debugger deployment."
             activeStep={activeTab}

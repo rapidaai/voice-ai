@@ -30,6 +30,9 @@ describe('Carbon component styles', () => {
       "@use '@carbon/react/scss/components/fluid-number-input';",
     );
     expect(carbonStyles).toContain(
+      "@use '@carbon/ibm-products/scss/components/OptionsTile';",
+    );
+    expect(carbonStyles).toContain(
       "@use '@carbon/react/scss/components/data-table/expandable';",
     );
     expect(carbonStyles).toContain(

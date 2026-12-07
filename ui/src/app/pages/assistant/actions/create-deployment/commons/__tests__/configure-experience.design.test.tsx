@@ -91,6 +91,14 @@ describe('ConfigureExperience', () => {
       value: 10,
     });
     expect(screen.getAllByTestId('experience-toggletip')).not.toHaveLength(0);
+    const greetingLabel = screen.getByText('Greeting').closest('label');
+    expect(greetingLabel).toHaveClass('text-xs', 'font-medium');
+    expect(greetingLabel?.parentElement).toHaveClass(
+      'inline-flex',
+      'w-fit',
+      'items-center',
+      'gap-1',
+    );
     screen
       .getAllByTestId('experience-toggletip')
       .forEach(toggletip =>

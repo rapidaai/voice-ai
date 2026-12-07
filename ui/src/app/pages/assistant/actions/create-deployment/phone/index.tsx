@@ -79,7 +79,7 @@ export function ConfigureAssistantCallDeploymentPage() {
   const { assistantId } = useParams();
   return (
     <>
-      <Helmet title="Configure phone deployment" />
+      <Helmet title="Configure Phone Deployment" />
       {assistantId && (
         <ConfigureAssistantCallDeployment assistantId={assistantId} />
       )}
@@ -414,7 +414,7 @@ const ConfigureAssistantCallDeployment: FC<{ assistantId: string }> = ({
       <ConfirmDialogComponent />
       <CreateFullPageWithHeader
         alignHeaderWithStepRail
-        title="Deploy phone"
+        title="Deploy Phone"
         eyebrow="Deployment"
         description="Complete all steps to configure your phone call deployment."
         activeStep={activeTab}

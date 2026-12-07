@@ -774,7 +774,7 @@ function AddDeploymentDialog({
       <ModalHeader
         label="Deployment"
         labelClassName={typographyClassNames['label-01']}
-        title="Choose a deployment channel"
+        title="Choose a Deployment Channel"
         titleClassName={typographyClassNames['heading-03']}
         onClose={onClose}
       />
