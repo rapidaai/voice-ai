@@ -244,6 +244,8 @@ func TestTextToSpeechWebSocketLifecycle(t *testing.T) {
 func TestTextToSpeechDoneDrainsTextQueuedBehindFlush(t *testing.T) {
 	firstFlushReceived := make(chan struct{})
 	completeFirstFlush := make(chan struct{})
+	releaseFirstFlush := sync.OnceFunc(func() { close(completeFirstFlush) })
+	t.Cleanup(releaseFirstFlush)
 	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
 		if err := authenticateSixtyDBConnection(connection); err != nil {
 			return err
@@ -323,7 +325,7 @@ func TestTextToSpeechDoneDrainsTextQueuedBehindFlush(t *testing.T) {
 	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: sixtyDBTestContextID, Text: "second"}))
 	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: sixtyDBTestContextID}))
 	require.Empty(t, collector.EndPackets())
-	close(completeFirstFlush)
+	releaseFirstFlush()
 	collector.WaitForTTSEnd(t, 3*time.Second)
 	server.wait(t)
 
@@ -334,27 +336,150 @@ func TestTextToSpeechDoneDrainsTextQueuedBehindFlush(t *testing.T) {
 }
 
 func TestTextToSpeechFlushCompletionRequiresDone(t *testing.T) {
-	collector := testutil.NewPacketCollector()
-	tts := &sixtyDBTTS{
-		ctx:           context.Background(),
-		retired:       make(map[string]struct{}),
-		contextID:     sixtyDBTestContextID,
-		flushInFlight: true,
-		logger:        testutil.NewTestLogger(),
-		onPacket:      collector.OnPacket,
-	}
+	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
+		if err := authenticateSixtyDBConnection(connection); err != nil {
+			return err
+		}
+		create, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		contextID := create.CreateContext.ContextID
+		if err := connection.WriteJSON(map[string]any{
+			sixtyDBContextCreatedKey: map[string]any{sixtyDBContextIDKey: contextID},
+		}); err != nil {
+			return err
+		}
+		text, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		flush, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		if text.SendText == nil || text.SendText.Text != "hello" || flush.FlushContext == nil {
+			return fmt.Errorf("unexpected synthesis: %+v %+v", text, flush)
+		}
+		if err := connection.WriteJSON(map[string]any{
+			"flush_completed": map[string]any{sixtyDBContextIDKey: contextID},
+		}); err != nil {
+			return err
+		}
+		if err := connection.WriteJSON(map[string]any{
+			sixtyDBAudioChunkKey: map[string]any{
+				sixtyDBContextIDKey:    contextID,
+				sixtyDBAudioContentKey: base64.StdEncoding.EncodeToString([]byte{1, 2}),
+			},
+		}); err != nil {
+			return err
+		}
+		closeContext, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		if closeContext.CloseContext == nil || closeContext.CloseContext.ContextID != contextID {
+			return fmt.Errorf("unexpected close context: %+v", closeContext)
+		}
+		return connection.WriteJSON(map[string]any{
+			"context_closed": map[string]any{sixtyDBContextIDKey: contextID},
+		})
+	})
+	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
 
-	tts.handleFlushCompleted(nil, sixtyDBTestContextID)
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{
+		ContextID: sixtyDBTestContextID,
+		Text:      "hello",
+	}))
+	collector.WaitFor(t, 3*time.Second, "audio after completed flush", func() bool {
+		return len(collector.AudioPackets()) == 1
+	})
 	require.Empty(t, collector.EndPackets())
-	require.Equal(t, sixtyDBTestContextID, tts.contextID)
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: sixtyDBTestContextID}))
+	collector.WaitForTTSEnd(t, 3*time.Second)
+	server.wait(t)
 
-	tts.stateMu.Lock()
-	tts.textClosed = true
-	tts.closeInFlight = true
-	tts.stateMu.Unlock()
-	tts.handleContextClosed(nil, sixtyDBTestContextID)
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{
+		ContextID: sixtyDBTestContextID,
+		Text:      "late",
+	}))
 	require.Len(t, collector.EndPackets(), 1)
-	require.Empty(t, tts.contextID)
+	require.Empty(t, sixtyDBErrorPackets(collector.GetPackets()))
+	require.Equal(t, 1, len(server.queries))
+}
+
+func TestTextToSpeechCanceledQueuedTextIsNotSynthesized(t *testing.T) {
+	firstFlushReceived := make(chan struct{})
+	completeFirstFlush := make(chan struct{})
+	releaseFirstFlush := sync.OnceFunc(func() { close(completeFirstFlush) })
+	t.Cleanup(releaseFirstFlush)
+	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
+		if err := authenticateSixtyDBConnection(connection); err != nil {
+			return err
+		}
+		create, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		contextID := create.CreateContext.ContextID
+		if err := connection.WriteJSON(map[string]any{
+			sixtyDBContextCreatedKey: map[string]any{sixtyDBContextIDKey: contextID},
+		}); err != nil {
+			return err
+		}
+		firstText, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		firstFlush, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		if firstText.SendText == nil || firstText.SendText.Text != "first" || firstFlush.FlushContext == nil {
+			return fmt.Errorf("unexpected first synthesis: %+v %+v", firstText, firstFlush)
+		}
+		close(firstFlushReceived)
+		<-completeFirstFlush
+		if err := connection.WriteJSON(map[string]any{
+			"flush_completed": map[string]any{sixtyDBContextIDKey: contextID},
+		}); err != nil {
+			return err
+		}
+		next, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		if next.CloseContext == nil || next.CloseContext.ContextID != contextID {
+			return fmt.Errorf("canceled text reached provider: %+v", next)
+		}
+		return connection.WriteJSON(map[string]any{
+			"context_closed": map[string]any{sixtyDBContextIDKey: contextID},
+		})
+	})
+	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
+
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{
+		ContextID: sixtyDBTestContextID,
+		Text:      "first",
+	}))
+	select {
+	case <-firstFlushReceived:
+	case <-time.After(time.Second):
+		t.Fatal("first flush was not sent")
+	}
+	queuedContext, cancelQueued := context.WithCancel(context.Background())
+	require.NoError(t, tts.Transform(queuedContext, internal_type.TextToSpeechTextPacket{
+		ContextID: sixtyDBTestContextID,
+		Text:      "canceled",
+	}))
+	cancelQueued()
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: sixtyDBTestContextID}))
+	releaseFirstFlush()
+	collector.WaitForTTSEnd(t, 3*time.Second)
+	server.wait(t)
+
+	require.Empty(t, sixtyDBErrorPackets(collector.GetPackets()))
+	require.Len(t, collector.EndPackets(), 1)
 }
 
 func TestTextToSpeechBlockedAudioDoesNotBlockControl(t *testing.T) {
@@ -418,6 +543,41 @@ func TestTextToSpeechBlockedAudioDoesNotBlockControl(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTextToSpeechInterruptDropsAudioPendingPublication(t *testing.T) {
+	collector := testutil.NewPacketCollector()
+	tts := &sixtyDBTTS{
+		ctx:       context.Background(),
+		retired:   make(map[string]struct{}),
+		contextID: sixtyDBTestContextID,
+		logger:    testutil.NewTestLogger(),
+		onPacket:  collector.OnPacket,
+	}
+	publish := make(chan struct{})
+	releasePublish := sync.OnceFunc(func() { close(publish) })
+	t.Cleanup(releasePublish)
+	published := make(chan struct{})
+	go func() {
+		<-publish
+		tts.publishAudioPackets(nil, sixtyDBTestContextID, internal_type.TextToSpeechAudioPacket{
+			ContextID:  sixtyDBTestContextID,
+			AudioChunk: []byte{1, 2},
+		})
+		close(published)
+	}()
+
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechInterruptPacket{
+		ContextID: sixtyDBTestContextID,
+	}))
+	releasePublish()
+	select {
+	case <-published:
+	case <-time.After(time.Second):
+		t.Fatal("pending audio publication did not finish")
+	}
+
+	require.Empty(t, collector.AudioPackets())
 }
 
 func TestTextToSpeechProviderError(t *testing.T) {
@@ -515,7 +675,6 @@ func TestTextToSpeechBlockedProviderErrorDoesNotBlockFreshContext(t *testing.T) 
 	entered := make(chan struct{})
 	unblock := make(chan struct{})
 	release := sync.OnceFunc(func() { close(unblock) })
-	t.Cleanup(release)
 	tts, _ := newSixtyDBTestTTS(t, server.endpoint, func(packets ...internal_type.Packet) error {
 		if err := collector.OnPacket(packets...); err != nil {
 			return err
@@ -528,6 +687,7 @@ func TestTextToSpeechBlockedProviderErrorDoesNotBlockFreshContext(t *testing.T) 
 		}
 		return nil
 	})
+	t.Cleanup(release)
 
 	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: "old", Text: "old text"}))
 	select {

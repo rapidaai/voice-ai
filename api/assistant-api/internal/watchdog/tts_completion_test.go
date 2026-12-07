@@ -182,7 +182,7 @@ func TestTTSCompletionWatchdog_ExtendDelaysExpirationAndTracksAudioDuration(t *t
 	}
 }
 
-func TestTTSCompletionWatchdog_ExtendUsesObservedAudioInsteadOfTextEstimate(t *testing.T) {
+func TestTTSCompletionWatchdog_ExtendDoesNotShortenActiveDeadline(t *testing.T) {
 	pushedPackets := make(chan internal_type.Packet, 4)
 	ttsCompletionWatchdog := NewTTSCompletionWatchdog(
 		WithOnPacket(func(_ context.Context, packets ...internal_type.Packet) error {
@@ -204,12 +204,18 @@ func TestTTSCompletionWatchdog_ExtendUsesObservedAudioInsteadOfTextEstimate(t *t
 
 	select {
 	case packet := <-pushedPackets:
+		t.Fatalf("tts completion watchdog shortened active deadline: %+v", packet)
+	case <-time.After(time.Until(startedAt.Add(200 * time.Millisecond))):
+	}
+
+	select {
+	case packet := <-pushedPackets:
 		observabilityLogPacket, ok := packet.(internal_type.ObservabilityLogRecordPacket)
 		require.True(t, ok)
 		assert.Equal(t, "ctx-estimate", observabilityLogPacket.ContextID)
 		assert.Equal(t, "120", observabilityLogPacket.Record.Attributes["observed_audio_duration_ms"])
-	case <-time.After(time.Until(startedAt.Add(300 * time.Millisecond))):
-		t.Fatal("tts completion watchdog kept text-estimated deadline after observed audio")
+	case <-time.After(time.Until(startedAt.Add(350 * time.Millisecond))):
+		t.Fatal("tts completion watchdog did not expire at active deadline")
 	}
 }
 

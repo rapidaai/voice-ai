@@ -29,23 +29,26 @@ const cred = () => createMetadata('rapida.credential_id', 'test-cred');
 describe('60dB TTS config', () => {
   const config = loadProviderConfig('60db')!;
 
-  it('uses standard optional number controls and accepts a configured voice', () => {
+  it('uses optional sliders and accepts a configured voice', () => {
     const parameters = config.tts!.parameters;
-    for (const [key, placeholder] of [
-      ['speak.speed', '1 (default)'],
-      ['speak.stability', '1 (default)'],
+    for (const [key, min, max, step] of [
+      ['speak.speed', 0.5, 1.5, 0.05],
+      ['speak.stability', 0.6, 1.5, 0.1],
     ]) {
       const parameter = parameters.find(item => item.key === key);
-      expect(parameter?.type).toBe('number');
+      expect(parameter?.type).toBe('slider');
       expect(parameter?.required).toBe(false);
       expect(parameter?.advanced).toBeUndefined();
-      expect(parameter?.placeholder).toBe(placeholder);
+      expect(parameter?.default).toBe('1');
+      expect(parameter?.min).toBe(min);
+      expect(parameter?.max).toBe(max);
+      expect(parameter?.step).toBe(step);
     }
 
     const defaults = getDefaultsFromConfig(config, 'tts', [], '60db');
-    expect(findMeta(defaults, 'speak.speed')).toBeUndefined();
+    expect(findMeta(defaults, 'speak.speed')).toBe('1');
     expect(findMeta(defaults, 'speak.wpm')).toBeUndefined();
-    expect(findMeta(defaults, 'speak.stability')).toBeUndefined();
+    expect(findMeta(defaults, 'speak.stability')).toBe('1');
     expect(findMeta(defaults, 'speak.enhance')).toBeUndefined();
 
     const options = [
