@@ -8,7 +8,6 @@ package internal_transformer_sixtydb
 
 import (
 	"fmt"
-	"math"
 	"net/url"
 	"strings"
 
@@ -18,25 +17,22 @@ import (
 )
 
 const (
-	defaultEndpoint   = "wss://api.60db.ai/ws/tts"
-	defaultSpeed      = 1.0
-	defaultStability  = 50
-	defaultSimilarity = 75
+	defaultEndpoint     = "wss://api.60db.ai/ws/tts"
+	defaultSpeakingRate = 1.0
+	defaultStability    = 1.0
 )
 
 const (
-	optionStability  = "speak.stability"
-	optionSimilarity = "speak.similarity"
+	optionStability = "speak.stability"
 )
 
 // SixtyDBOption contains validated 60dB synthesis configuration.
 type SixtyDBOption struct {
-	key        string
-	endpoint   string
-	voiceID    string
-	speed      float64
-	stability  int
-	similarity int
+	key          string
+	endpoint     string
+	voiceID      string
+	speakingRate float64
+	stability    float64
 }
 
 // NewSixtyDBOption validates credentials and synthesis options.
@@ -58,12 +54,11 @@ func NewSixtyDBOption(credential *protos.VaultCredential, options utils.Option) 
 	}
 
 	result := &SixtyDBOption{
-		key:        apiKey,
-		endpoint:   defaultEndpoint,
-		voiceID:    strings.TrimSpace(voiceID),
-		speed:      defaultSpeed,
-		stability:  defaultStability,
-		similarity: defaultSimilarity,
+		key:          apiKey,
+		endpoint:     defaultEndpoint,
+		voiceID:      strings.TrimSpace(voiceID),
+		speakingRate: defaultSpeakingRate,
+		stability:    defaultStability,
 	}
 	if endpointValue, exists := credentialValues["endpoint"]; exists {
 		endpoint, valid := endpointValue.(string)
@@ -91,38 +86,30 @@ func NewSixtyDBOption(credential *protos.VaultCredential, options utils.Option) 
 		if err != nil {
 			return nil, fmt.Errorf("60db-tts: %s must be a number: %w", internal_options.SpeakOptionSpeed, err)
 		}
-		result.speed = speed
+		result.speakingRate = speed
 	}
-	if !(result.speed >= 0.5 && result.speed <= 2) {
+	if !(result.speakingRate >= 0.5 && result.speakingRate <= 2) {
 		return nil, fmt.Errorf("60db-tts: %s must be between 0.5 and 2", internal_options.SpeakOptionSpeed)
 	}
-
-	result.stability, err = sixtyDBPercentageOption(options, optionStability, defaultStability)
-	if err != nil {
-		return nil, err
+	if result.speakingRate > 1.5 {
+		result.speakingRate = 1.5
 	}
-	result.similarity, err = sixtyDBPercentageOption(options, optionSimilarity, defaultSimilarity)
-	if err != nil {
-		return nil, err
+
+	if _, exists := options[optionStability]; exists {
+		stability, err := options.GetFloat64(optionStability)
+		if err != nil {
+			return nil, fmt.Errorf("60db-tts: %s must be a number: %w", optionStability, err)
+		}
+		result.stability = stability
+	}
+	if !(result.stability >= 0 && result.stability <= 100) {
+		return nil, fmt.Errorf("60db-tts: %s must be between 0 and 100", optionStability)
+	}
+	if result.stability < 0.6 {
+		result.stability = 0.6
+	} else if result.stability > 1.5 {
+		result.stability = 1.5
 	}
 
 	return result, nil
-}
-
-func sixtyDBPercentageOption(options utils.Option, key string, defaultValue int) (int, error) {
-	value := defaultValue
-	if _, exists := options[key]; exists {
-		parsed, err := options.GetFloat64(key)
-		if err != nil {
-			return 0, fmt.Errorf("60db-tts: %s must be a number: %w", key, err)
-		}
-		if math.Trunc(parsed) != parsed {
-			return 0, fmt.Errorf("60db-tts: %s must be a whole number", key)
-		}
-		value = int(parsed)
-	}
-	if value < 0 || value > 100 {
-		return 0, fmt.Errorf("60db-tts: %s must be between 0 and 100", key)
-	}
-	return value, nil
 }
