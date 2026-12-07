@@ -91,8 +91,8 @@ func main() {
 			middlewares.NewRecoveryStreamServerMiddleware(appRunner.Logger),
 			authentication.NewProjectStreamMiddleware(web_authenticators.NewProjectResolver(appRunner.Logger, appRunner.Postgres), appRunner.Logger),
 			authentication.NewOrganizationStreamMiddleware(web_authenticators.NewOrganizationResolver(appRunner.Cfg.OrganizationCredentialFingerprintKey(), appRunner.Logger, appRunner.Postgres), appRunner.Logger),
-			authentication.NewUserStreamMiddleware(web_authenticators.NewUserResolver(appRunner.Logger, appRunner.Postgres), appRunner.Logger),
 			authentication.NewServiceStreamMiddleware(resolver.NewServicePrincipalResolver(appRunner.Cfg.Name, appRunner.Cfg.ServiceAuthenticationKey()), appRunner.Logger),
+			authentication.NewUserStreamMiddleware(web_authenticators.NewUserResolver(appRunner.Logger, appRunner.Postgres), appRunner.Logger),
 			authentication.NewPolicyStreamMiddleware(authorizationPolicy, appRunner.Logger),
 		),
 		grpc.ChainUnaryInterceptor(
@@ -100,8 +100,8 @@ func main() {
 			middlewares.NewRecoveryUnaryServerMiddleware(appRunner.Logger),
 			authentication.NewProjectUnaryMiddleware(web_authenticators.NewProjectResolver(appRunner.Logger, appRunner.Postgres), appRunner.Logger),
 			authentication.NewOrganizationUnaryMiddleware(web_authenticators.NewOrganizationResolver(appRunner.Cfg.OrganizationCredentialFingerprintKey(), appRunner.Logger, appRunner.Postgres), appRunner.Logger),
-			authentication.NewUserUnaryMiddleware(web_authenticators.NewUserResolver(appRunner.Logger, appRunner.Postgres), appRunner.Logger),
 			authentication.NewServiceUnaryMiddleware(resolver.NewServicePrincipalResolver(appRunner.Cfg.Name, appRunner.Cfg.ServiceAuthenticationKey()), appRunner.Logger),
+			authentication.NewUserUnaryMiddleware(web_authenticators.NewUserResolver(appRunner.Logger, appRunner.Postgres), appRunner.Logger),
 			authentication.NewPolicyUnaryMiddleware(authorizationPolicy, appRunner.Logger),
 		),
 		grpc.MaxRecvMsgSize(commons.MaxRecvMsgSize), // 10 MB
@@ -110,8 +110,8 @@ func main() {
 	appRunner.AllMiddlewares(
 		authentication.NewProjectHTTPMiddleware(web_authenticators.NewProjectResolver(appRunner.Logger, appRunner.Postgres), appRunner.Logger),
 		authentication.NewOrganizationHTTPMiddleware(web_authenticators.NewOrganizationResolver(appRunner.Cfg.OrganizationCredentialFingerprintKey(), appRunner.Logger, appRunner.Postgres), appRunner.Logger),
-		authentication.NewUserHTTPMiddleware(web_authenticators.NewUserResolver(appRunner.Logger, appRunner.Postgres), appRunner.Logger),
 		authentication.NewServiceHTTPMiddleware(resolver.NewServicePrincipalResolver(appRunner.Cfg.Name, appRunner.Cfg.ServiceAuthenticationKey()), appRunner.Logger),
+		authentication.NewUserHTTPMiddleware(web_authenticators.NewUserResolver(appRunner.Logger, appRunner.Postgres), appRunner.Logger),
 		authentication.NewPolicyHTTPMiddleware(authorizationPolicy, appRunner.Logger),
 	)
 

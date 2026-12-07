@@ -25,63 +25,33 @@ import (
 // NewProjectHTTPMiddleware authenticates one HTTP Project credential.
 func NewProjectHTTPMiddleware(projectResolver *resolver.ProjectPrincipalResolver, logger commons.Logger) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
+		if ctx.Request.Context().Err() != nil {
+			ctx.Abort()
+			return
+		}
+		if _, exists := Principal(ctx.Request.Context()); exists {
+			ctx.Next()
+			return
+		}
+
+		credential := strings.TrimSpace(ctx.GetHeader(types.PROJECT_SCOPE_KEY))
+		if !validator.NotBlank(credential) {
+			credential = strings.TrimSpace(ctx.Query(types.PROJECT_SCOPE_KEY))
+		}
+		if !validator.NotBlank(credential) {
+			credential = strings.TrimSpace(ctx.Param(types.PROJECT_SCOPE_KEY))
+		}
+		if !validator.NotBlank(credential) {
+			ctx.Next()
+			return
+		}
 		if !validator.NonNil(projectResolver) {
 			logger.Errorf("project authentication middleware is not configured")
 			ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
 			return
 		}
-		if ctx.Request.Context().Err() != nil {
-			ctx.Abort()
-			return
-		}
 
-		headerValues, hasHeader := ctx.Request.Header[http.CanonicalHeaderKey(types.PROJECT_SCOPE_KEY)]
-		queryValues, hasQuery := ctx.Request.URL.Query()[types.PROJECT_SCOPE_KEY]
-		pathValue, hasPath := ctx.Params.Get(types.PROJECT_SCOPE_KEY)
-		if !hasHeader && !hasQuery && !hasPath {
-			ctx.Next()
-			return
-		}
-		if _, exists := Principal(ctx.Request.Context()); exists {
-			logger.Errorf("project authentication conflicts with an attached principal")
-			ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-			return
-		}
-
-		credential := ""
-		headerSelected := false
-		for _, value := range headerValues {
-			if strings.TrimSpace(value) != "" {
-				headerSelected = true
-				break
-			}
-		}
-		if headerSelected {
-			if len(headerValues) != 1 {
-				ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-				return
-			}
-			credential = headerValues[0]
-		} else {
-			querySelected := false
-			for _, value := range queryValues {
-				if strings.TrimSpace(value) != "" {
-					querySelected = true
-					break
-				}
-			}
-			if querySelected {
-				if len(queryValues) != 1 {
-					ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-					return
-				}
-				credential = queryValues[0]
-			} else if strings.TrimSpace(pathValue) != "" {
-				credential = pathValue
-			}
-		}
-
-		token := strings.TrimPrefix(strings.TrimSpace(credential), types.PROJECT_KEY_PREFIX)
+		token := strings.TrimPrefix(credential, types.PROJECT_KEY_PREFIX)
 		if !validator.NotBlank(token) {
 			ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
 			return
@@ -113,63 +83,28 @@ func NewProjectHTTPMiddleware(projectResolver *resolver.ProjectPrincipalResolver
 // NewOrganizationHTTPMiddleware authenticates one HTTP Organization credential.
 func NewOrganizationHTTPMiddleware(organizationResolver *resolver.OrganizationPrincipalResolver, logger commons.Logger) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		if !validator.NonNil(organizationResolver) {
-			logger.Errorf("organization authentication middleware is not configured")
-			ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-			return
-		}
 		if ctx.Request.Context().Err() != nil {
 			ctx.Abort()
 			return
 		}
-
-		headerValues, hasHeader := ctx.Request.Header[http.CanonicalHeaderKey(types.ORG_SCOPE_KEY)]
-		queryValues, hasQuery := ctx.Request.URL.Query()[types.ORG_SCOPE_KEY]
-		pathValue, hasPath := ctx.Params.Get(types.ORG_SCOPE_KEY)
-		if !hasHeader && !hasQuery && !hasPath {
+		if _, exists := Principal(ctx.Request.Context()); exists {
 			ctx.Next()
 			return
 		}
-		if _, exists := Principal(ctx.Request.Context()); exists {
-			logger.Errorf("organization authentication conflicts with an attached principal")
-			ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
+
+		credential := strings.TrimSpace(ctx.GetHeader(types.ORG_SCOPE_KEY))
+		if !validator.NotBlank(credential) {
+			credential = strings.TrimSpace(ctx.Query(types.ORG_SCOPE_KEY))
+		}
+		if !validator.NotBlank(credential) {
+			credential = strings.TrimSpace(ctx.Param(types.ORG_SCOPE_KEY))
+		}
+		if !validator.NotBlank(credential) {
+			ctx.Next()
 			return
 		}
-
-		credential := ""
-		headerSelected := false
-		for _, value := range headerValues {
-			if strings.TrimSpace(value) != "" {
-				headerSelected = true
-				break
-			}
-		}
-		if headerSelected {
-			if len(headerValues) != 1 {
-				ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-				return
-			}
-			credential = headerValues[0]
-		} else {
-			querySelected := false
-			for _, value := range queryValues {
-				if strings.TrimSpace(value) != "" {
-					querySelected = true
-					break
-				}
-			}
-			if querySelected {
-				if len(queryValues) != 1 {
-					ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-					return
-				}
-				credential = queryValues[0]
-			} else if strings.TrimSpace(pathValue) != "" {
-				credential = pathValue
-			}
-		}
-		credential = strings.TrimSpace(credential)
-		if !validator.NotBlank(credential) {
+		if !validator.NonNil(organizationResolver) {
+			logger.Errorf("organization authentication middleware is not configured")
 			ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
 			return
 		}
@@ -200,63 +135,28 @@ func NewOrganizationHTTPMiddleware(organizationResolver *resolver.OrganizationPr
 // NewServiceHTTPMiddleware authenticates one HTTP Service assertion.
 func NewServiceHTTPMiddleware(serviceResolver *resolver.ServicePrincipalResolver, logger commons.Logger) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		if !validator.NonNil(serviceResolver) {
-			logger.Errorf("service authentication middleware is not configured")
-			ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-			return
-		}
 		if ctx.Request.Context().Err() != nil {
 			ctx.Abort()
 			return
 		}
-
-		headerValues, hasHeader := ctx.Request.Header[http.CanonicalHeaderKey(types.SERVICE_SCOPE_KEY)]
-		queryValues, hasQuery := ctx.Request.URL.Query()[types.SERVICE_SCOPE_KEY]
-		pathValue, hasPath := ctx.Params.Get(types.SERVICE_SCOPE_KEY)
-		if !hasHeader && !hasQuery && !hasPath {
+		if _, exists := Principal(ctx.Request.Context()); exists {
 			ctx.Next()
 			return
 		}
-		if _, exists := Principal(ctx.Request.Context()); exists {
-			logger.Errorf("service authentication conflicts with an attached principal")
-			ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
+
+		assertion := strings.TrimSpace(ctx.GetHeader(types.SERVICE_SCOPE_KEY))
+		if !validator.NotBlank(assertion) {
+			assertion = strings.TrimSpace(ctx.Query(types.SERVICE_SCOPE_KEY))
+		}
+		if !validator.NotBlank(assertion) {
+			assertion = strings.TrimSpace(ctx.Param(types.SERVICE_SCOPE_KEY))
+		}
+		if !validator.NotBlank(assertion) {
+			ctx.Next()
 			return
 		}
-
-		assertion := ""
-		headerSelected := false
-		for _, value := range headerValues {
-			if strings.TrimSpace(value) != "" {
-				headerSelected = true
-				break
-			}
-		}
-		if headerSelected {
-			if len(headerValues) != 1 {
-				ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-				return
-			}
-			assertion = headerValues[0]
-		} else {
-			querySelected := false
-			for _, value := range queryValues {
-				if strings.TrimSpace(value) != "" {
-					querySelected = true
-					break
-				}
-			}
-			if querySelected {
-				if len(queryValues) != 1 {
-					ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-					return
-				}
-				assertion = queryValues[0]
-			} else if strings.TrimSpace(pathValue) != "" {
-				assertion = pathValue
-			}
-		}
-		assertion = strings.TrimSpace(assertion)
-		if !validator.NotBlank(assertion) {
+		if !validator.NonNil(serviceResolver) {
+			logger.Errorf("service authentication middleware is not configured")
 			ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
 			return
 		}
@@ -287,162 +187,46 @@ func NewServiceHTTPMiddleware(serviceResolver *resolver.ServicePrincipalResolver
 // NewUserHTTPMiddleware authenticates one HTTP User session and tenant selection.
 func NewUserHTTPMiddleware(userResolver *resolver.UserPrincipalResolver, logger commons.Logger) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
+		if ctx.Request.Context().Err() != nil {
+			ctx.Abort()
+			return
+		}
+		if _, exists := Principal(ctx.Request.Context()); exists {
+			ctx.Next()
+			return
+		}
+
+		token := strings.TrimSpace(ctx.Param(types.AUTHORIZATION_KEY))
+		if !validator.NotBlank(token) {
+			token = strings.TrimSpace(ctx.GetHeader(types.AUTHORIZATION_KEY))
+		}
+		if !validator.NotBlank(token) {
+			token = strings.TrimSpace(ctx.Query(types.AUTHORIZATION_KEY))
+		}
+		userIDValue := strings.TrimSpace(ctx.GetHeader(types.AUTH_KEY))
+		if !validator.NotBlank(userIDValue) {
+			userIDValue = strings.TrimSpace(ctx.Param(types.AUTH_KEY))
+		}
+		if !validator.NotBlank(userIDValue) {
+			userIDValue = strings.TrimSpace(ctx.Query(types.AUTH_KEY))
+		}
+		if !validator.NotBlank(token) || !validator.NotBlank(userIDValue) {
+			ctx.Next()
+			return
+		}
 		if !validator.NonNil(userResolver) {
 			logger.Errorf("user authentication middleware is not configured")
 			ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
 			return
 		}
-		if ctx.Request.Context().Err() != nil {
-			ctx.Abort()
-			return
-		}
 
-		authorizationHeaders, hasAuthorizationHeader := ctx.Request.Header[http.CanonicalHeaderKey(types.AUTHORIZATION_KEY)]
-		authorizationQuery, hasAuthorizationQuery := ctx.Request.URL.Query()[types.AUTHORIZATION_KEY]
-		authorizationPath, hasAuthorizationPath := ctx.Params.Get(types.AUTHORIZATION_KEY)
-		userHeaders, hasUserHeader := ctx.Request.Header[http.CanonicalHeaderKey(types.AUTH_KEY)]
-		userQuery, hasUserQuery := ctx.Request.URL.Query()[types.AUTH_KEY]
-		userPath, hasUserPath := ctx.Params.Get(types.AUTH_KEY)
-		organizationHeaders, hasOrganizationHeader := ctx.Request.Header[http.CanonicalHeaderKey(types.ORGANIZATION_KEY)]
-		projectHeaders, hasProjectHeader := ctx.Request.Header[http.CanonicalHeaderKey(types.PROJECT_KEY)]
-		projectQuery, hasProjectQuery := ctx.Request.URL.Query()[types.PROJECT_KEY]
-		projectPath, hasProjectPath := ctx.Params.Get(types.PROJECT_KEY)
-		if !hasAuthorizationHeader && !hasAuthorizationQuery && !hasAuthorizationPath &&
-			!hasUserHeader && !hasUserQuery && !hasUserPath && !hasOrganizationHeader &&
-			!hasProjectHeader && !hasProjectQuery && !hasProjectPath {
-			ctx.Next()
-			return
+		organizationIDValue := strings.TrimSpace(ctx.GetHeader(types.ORGANIZATION_KEY))
+		projectIDValue := strings.TrimSpace(ctx.GetHeader(types.PROJECT_KEY))
+		if !validator.NotBlank(projectIDValue) {
+			projectIDValue = strings.TrimSpace(ctx.Param(types.PROJECT_KEY))
 		}
-		if _, exists := Principal(ctx.Request.Context()); exists {
-			logger.Errorf("user authentication conflicts with an attached principal")
-			ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-			return
-		}
-
-		token := ""
-		if strings.TrimSpace(authorizationPath) != "" {
-			token = authorizationPath
-		} else {
-			headerSelected := false
-			for _, value := range authorizationHeaders {
-				if strings.TrimSpace(value) != "" {
-					headerSelected = true
-					break
-				}
-			}
-			if headerSelected {
-				if len(authorizationHeaders) != 1 {
-					ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-					return
-				}
-				token = authorizationHeaders[0]
-			} else {
-				querySelected := false
-				for _, value := range authorizationQuery {
-					if strings.TrimSpace(value) != "" {
-						querySelected = true
-						break
-					}
-				}
-				if querySelected {
-					if len(authorizationQuery) != 1 {
-						ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-						return
-					}
-					token = authorizationQuery[0]
-				}
-			}
-		}
-
-		userIDValue := ""
-		userHeaderSelected := false
-		for _, value := range userHeaders {
-			if strings.TrimSpace(value) != "" {
-				userHeaderSelected = true
-				break
-			}
-		}
-		if userHeaderSelected {
-			if len(userHeaders) != 1 {
-				ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-				return
-			}
-			userIDValue = userHeaders[0]
-		} else if strings.TrimSpace(userPath) != "" {
-			userIDValue = userPath
-		} else {
-			querySelected := false
-			for _, value := range userQuery {
-				if strings.TrimSpace(value) != "" {
-					querySelected = true
-					break
-				}
-			}
-			if querySelected {
-				if len(userQuery) != 1 {
-					ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-					return
-				}
-				userIDValue = userQuery[0]
-			}
-		}
-
-		organizationIDValue := ""
-		if hasOrganizationHeader {
-			if len(organizationHeaders) != 1 {
-				ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-				return
-			}
-			organizationIDValue = strings.TrimSpace(organizationHeaders[0])
-			if !validator.NotBlank(organizationIDValue) {
-				ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-				return
-			}
-		}
-
-		projectIDValue := ""
-		projectHeaderSelected := false
-		for _, value := range projectHeaders {
-			if strings.TrimSpace(value) != "" {
-				projectHeaderSelected = true
-				break
-			}
-		}
-		if projectHeaderSelected {
-			if len(projectHeaders) != 1 {
-				ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-				return
-			}
-			projectIDValue = projectHeaders[0]
-		} else if strings.TrimSpace(projectPath) != "" {
-			projectIDValue = projectPath
-		} else {
-			querySelected := false
-			for _, value := range projectQuery {
-				if strings.TrimSpace(value) != "" {
-					querySelected = true
-					break
-				}
-			}
-			if querySelected {
-				if len(projectQuery) != 1 {
-					ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-					return
-				}
-				projectIDValue = projectQuery[0]
-			}
-		}
-
-		token = strings.TrimSpace(token)
-		userIDValue = strings.TrimSpace(userIDValue)
-		projectIDValue = strings.TrimSpace(projectIDValue)
-		if !validator.NotBlank(token) || !validator.NotBlank(userIDValue) {
-			ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-			return
-		}
-		if (hasProjectHeader || hasProjectQuery || hasProjectPath) && !validator.NotBlank(projectIDValue) {
-			ctx.AbortWithStatusJSON(http.StatusUnauthorized, pkg_errors.ErrorResponse{Error: (pkg_errors.AuthenticationFailureError{}).Error()})
-			return
+		if !validator.NotBlank(projectIDValue) {
+			projectIDValue = strings.TrimSpace(ctx.Query(types.PROJECT_KEY))
 		}
 		userID, err := utils.StringToUint64(userIDValue)
 		if err != nil || !validator.Between(userID, uint64(1), uint64(math.MaxInt64)) {
