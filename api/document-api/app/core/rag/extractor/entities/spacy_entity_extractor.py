@@ -1,6 +1,6 @@
 from app.core.rag.extractor.extractor_base import EntityExtractor
 from app.core.rag.models.document import Document
-from app.nlp import en_core_web_trf
+from app.nlp import get_en_core_web_sm
 
 
 class SpacyEntityExtractor(EntityExtractor):
@@ -49,7 +49,7 @@ class SpacyEntityExtractor(EntityExtractor):
         return self.label_mapping
 
     def extract(self, document: Document) -> Document:
-        doc = en_core_web_trf(document.page_content)
+        doc = get_en_core_web_sm()(document.page_content)
         metadata = {label: set() for label in self.label_mapping.values()}
         # Populate the metadata with entities found in the text
         for ent in doc.ents:

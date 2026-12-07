@@ -10,7 +10,7 @@ from typing import List
 import regex
 import nltk
 from app.core.splitter.base_splitter import BaseSplitter
-from app.nlp import en_core_web_sm
+from app.nlp import get_en_core_web_sm
 
 
 class SentenceRegexSplitter(BaseSplitter):
@@ -67,13 +67,8 @@ class SentenceRegexSplitter(BaseSplitter):
 
 class SpacySentenceSplitter(BaseSplitter):
     def __call__(self, doc: str) -> List[str]:
-        # Pass the document to the base class's method for potential preprocessing
-        # Note: This may not be necessary if the base class does not alter the input
-        doc = en_core_web_sm(doc)
-        # Extract and return the text of each identified sentence from the processed document
+        doc = get_en_core_web_sm()(doc)
         return [sent.text for sent in doc.sents]
-        # In the current implementation, this method does not leverage spaCy's capabilities,
-        # but could be modified to integrate spaCy's NLP features if needed.
 
 
 class NLTKSetneceSplitter(BaseSplitter):

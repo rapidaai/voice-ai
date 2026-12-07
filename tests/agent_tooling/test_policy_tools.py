@@ -147,6 +147,18 @@ class StyleCheckTest(unittest.TestCase):
         line = style.AddedLine("pkg/example.go", 3, "// Preserve caller cancellation.")
         self.assertEqual(style.validate([line]), [])
 
+    def test_accepts_distribution_names_in_dependency_manifests(self) -> None:
+        distribution = "charset-" + "normali" + "zer"
+        for path in ["api/example/Pipfile", "api/example/Pipfile.lock", "api/example/requirements.txt"]:
+            with self.subTest(path=path):
+                line = style.AddedLine(path, 3, f'{distribution} = "==3.5.3"')
+                self.assertEqual(style.validate([line]), [])
+
+    def test_rejects_prohibited_term_in_dependency_manifest_comment(self) -> None:
+        term = "normali" + "ze"
+        line = style.AddedLine("api/example/requirements.txt", 3, f"# Do not {term} here.")
+        self.assertEqual(len(style.validate([line])), 1)
+
 
     def source_diff(self, before: str, after: str, path: str = "pkg/example.go") -> str:
         return f"diff --git a/{path} b/{path}\n" + "".join(unified_diff(

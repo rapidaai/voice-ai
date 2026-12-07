@@ -52,7 +52,6 @@ func (client *indexerServiceClient) IndexKnowledgeDocument(ctx context.Context, 
 		return nil, err
 	}
 
-	client.logger.Debugf("sending request to index knowledge document with payload %+v", string(reqBody))
 	req, err := http.NewRequestWithContext(ctx, "POST", fmt.Sprintf("%s/v1/knowledge/index/document/", client.cfg.Document.Host), bytes.NewBuffer(reqBody))
 	if err != nil {
 		client.logger.Errorf("unable to create HTTP request: %v", err)

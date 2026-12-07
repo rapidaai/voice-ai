@@ -322,13 +322,12 @@ func (tts *sixtyDBTTS) handleFlushCompleted(connection *websocket.Conn, contextI
 	defer tts.emissionMu.Unlock()
 	tts.stateMu.Lock()
 	_, retired := tts.retired[contextID]
-	if tts.connection != connection || contextID == "" || contextID != tts.contextID || retired {
+	if tts.connection != connection || contextID == "" || contextID != tts.contextID || retired || !tts.textClosed {
 		tts.stateMu.Unlock()
 		return
 	}
 	tts.retired[contextID] = struct{}{}
 	tts.contextID = ""
-	tts.textClosed = true
 	tts.stateMu.Unlock()
 	if err := tts.onPacket(
 		internal_type.TextToSpeechEndPacket{ContextID: contextID},
@@ -521,6 +520,12 @@ func (tts *sixtyDBTTS) transformText(ctx context.Context, input internal_type.Te
 			return createErr
 		}
 	}
+	tts.stateMu.Lock()
+	if tts.connection != connection || tts.contextID != input.ContextID || tts.textClosed {
+		tts.stateMu.Unlock()
+		return nil
+	}
+	tts.stateMu.Unlock()
 	active, writeErr := tts.writeMessage(ctx, connection, input.ContextID, sixtydb_internal.TextToSpeechInput{
 		SendText: &sixtydb_internal.SendText{ContextID: input.ContextID, Text: input.Text},
 	})
@@ -753,23 +758,20 @@ func (tts *sixtyDBTTS) transformDone(ctx context.Context, contextID string) erro
 		return nil
 	}
 	connection := tts.connection
-	tts.stateMu.Unlock()
-	tts.emissionMu.Unlock()
 	if connection == nil {
+		tts.stateMu.Unlock()
+		tts.emissionMu.Unlock()
 		return nil
 	}
-	active, writeErr := tts.writeMessage(ctx, connection, contextID, sixtydb_internal.TextToSpeechInput{
+	tts.textClosed = true
+	tts.stateMu.Unlock()
+	tts.emissionMu.Unlock()
+
+	_, writeErr := tts.writeMessage(ctx, connection, contextID, sixtydb_internal.TextToSpeechInput{
 		FlushContext: &sixtydb_internal.Context{ContextID: contextID},
 	})
 	if writeErr != nil {
 		return tts.handleWriteError(ctx, connection, contextID, writeErr)
-	}
-	if active {
-		tts.stateMu.Lock()
-		if tts.connection == connection && tts.contextID == contextID {
-			tts.textClosed = true
-		}
-		tts.stateMu.Unlock()
 	}
 	return nil
 }

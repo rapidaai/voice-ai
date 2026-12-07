@@ -1,5 +1,6 @@
 """Paragraph index processor."""
 
+import asyncio
 import logging
 from typing import Optional, List
 
@@ -90,7 +91,9 @@ class ParagraphIndexProcessor(BaseIndexProcessor):
 
         if self.cfg.chunking_technique is not None:
             chunker: BaseChunker = ChunkerFactory(self.cfg.chunking_technique).get()
-            chunked_document = chunker(docs=[cntnt.page_content for cntnt in documents])
+            chunked_document = await asyncio.to_thread(
+                chunker, docs=[cntnt.page_content for cntnt in documents]
+            )
             # This block of code is iterating over each document in the `chunked_document` list. For each
             # document, it further iterates over the chunks within that document.
             for document in chunked_document:
