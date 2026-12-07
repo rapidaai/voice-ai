@@ -347,7 +347,71 @@ func TestNewWebAuthorizationPolicyUsesGenericInternalServiceCaller(t *testing.T)
 	}
 }
 
-func TestRuntimeExecutionPoliciesRequireDelegatedInternalCaller(t *testing.T) {
+func TestEndpointInvokePolicyAllowsDirectAndDelegatedCredentials(t *testing.T) {
+	servicePolicy, err := NewEndpointAuthorizationPolicy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	routePolicy, exists := servicePolicy.GRPCPolicy("/endpoint_api.Deployment/Invoke")
+	if !exists || routePolicy.Authorization != authorizer.AuthorizationPermission {
+		t.Fatalf("Invoke policy = %#v, exists = %v", routePolicy, exists)
+	}
+	if len(routePolicy.CallerServices) != 0 {
+		t.Fatalf("Invoke caller services = %#v, want none", routePolicy.CallerServices)
+	}
+	tenant := authentication.Tenant{OrganizationID: 8, ProjectID: 9}
+	authorities := []authentication.PermissionKey{"project.provider_credentials.use", "project.runtime.invoke"}
+	if routePolicy.Context != authorizer.ContextProject || !reflect.DeepEqual(routePolicy.Permissions, authorities) {
+		t.Fatalf("Invoke context and permissions = %q, %#v", routePolicy.Context, routePolicy.Permissions)
+	}
+	authorization := authorizer.RouteAuthorizer{}
+	for _, candidate := range []struct {
+		name        string
+		caseComment string
+		principal   authentication.Principal
+	}{
+		// Case: a direct User credential is governed by tenant and permissions without a caller predicate.
+		{name: "direct user", caseComment: "direct User satisfies actor, tenant, and permission predicates", principal: webPolicyUserPrincipal(t, tenant, authorities...)},
+		// Case: an internally delegated User remains compatible with the same policy.
+		{name: "delegated user", caseComment: "delegated User satisfies the same actor, tenant, and permission predicates", principal: webPolicyDelegatedUserPrincipal(t, tenant, authorities...)},
+		// Case: a direct management Project credential satisfies the runtime-minimum Project proof.
+		{name: "direct project", caseComment: "management Project satisfies actor, token, tenant, and permission predicates", principal: runtimePolicyDirectProjectPrincipal(t, authorities...)},
+		// Case: an internally delegated runtime Project remains compatible.
+		{name: "delegated project", caseComment: "runtime Project satisfies actor, token, tenant, and permission predicates", principal: runtimePolicyDelegatedProjectPrincipal(t, authentication.ServiceActor{ID: 1, Issuer: "internal"}, authorities...)},
+	} {
+		t.Run(candidate.name, func(t *testing.T) {
+			t.Log(candidate.caseComment)
+			if err := authorization.Authorize(&candidate.principal, routePolicy); err != nil {
+				t.Fatalf("eligible credential denied: %v", err)
+			}
+		})
+	}
+	for _, candidate := range []struct {
+		name        string
+		caseComment string
+		principal   authentication.Principal
+	}{
+		// Case: provider-credential use authority remains mandatory.
+		{name: "missing credential use", caseComment: "missing project.provider_credentials.use is denied", principal: webPolicyUserPrincipal(t, tenant, "project.runtime.invoke")},
+		// Case: runtime invocation authority remains mandatory.
+		{name: "missing runtime invoke", caseComment: "missing project.runtime.invoke is denied", principal: webPolicyUserPrincipal(t, tenant, "project.provider_credentials.use")},
+		// Case: Project context remains mandatory.
+		{name: "missing project", caseComment: "organization-only User is denied", principal: webPolicyUserPrincipal(t, authentication.Tenant{OrganizationID: 8})},
+		// Case: Organization credentials are not runtime subjects.
+		{name: "organization", caseComment: "Organization credential is denied by actors", principal: webPolicyOrganizationPrincipal(t)},
+		// Case: Service credentials are not runtime subjects.
+		{name: "service", caseComment: "Service credential is denied by actors", principal: webPolicyServicePrincipal(t)},
+	} {
+		t.Run(candidate.name, func(t *testing.T) {
+			t.Log(candidate.caseComment)
+			if err := authorization.Authorize(&candidate.principal, routePolicy); err == nil {
+				t.Fatal("ineligible credential allowed")
+			}
+		})
+	}
+}
+
+func TestIntegrationRuntimePoliciesRequireDelegatedInternalCaller(t *testing.T) {
 	tenant := authentication.Tenant{OrganizationID: 8, ProjectID: 9}
 	allowedUser := webPolicyDelegatedUserPrincipal(
 		t, tenant, "project.provider_credentials.use", "project.runtime.invoke",
@@ -382,7 +446,6 @@ func TestRuntimeExecutionPoliciesRequireDelegatedInternalCaller(t *testing.T) {
 		constructor func() (*ServicePolicy, error)
 		route       string
 	}{
-		{name: "endpoint invoke", constructor: NewEndpointAuthorizationPolicy, route: "/endpoint_api.Deployment/Invoke"},
 		{name: "integration chat", constructor: NewIntegrationAuthorizationPolicy, route: "/integration_api.UnifiedProviderService/Chat"},
 		{name: "integration stream chat", constructor: NewIntegrationAuthorizationPolicy, route: "/integration_api.UnifiedProviderService/StreamChat"},
 		{name: "integration embedding", constructor: NewIntegrationAuthorizationPolicy, route: "/integration_api.UnifiedProviderService/Embedding"},

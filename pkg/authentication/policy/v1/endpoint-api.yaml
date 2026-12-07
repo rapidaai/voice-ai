@@ -13,9 +13,6 @@ grpc:
     actors:
       - user
       - project
-    caller_services:
-      - issuer: internal
-        actor_id: 1
     context: project
     project_token:
       audience: runtime
