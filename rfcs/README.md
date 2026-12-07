@@ -95,3 +95,4 @@ not rewrite the decision. Create and approve a new RFC for a material change, se
 | [0115](0115-endpoint-log-audit-schema-only.md) | Endpoint Log Audit Schema Only | Accepted |
 | [0116](0116-enable-provider-credential-creation.md) | Enable Provider Credential Creation | Accepted |
 | [0117](0117-remove-unreachable-provider-request-nil-check.md) | Remove Unreachable Provider Request Nil Check | Accepted |
+| [0120](0120-assistant-deployment-tenant-ownership.md) | Assistant Deployment Tenant Ownership | Accepted |
