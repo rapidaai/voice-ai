@@ -773,8 +773,8 @@ grpc:
           audience: runtime
           binding: project
         permissions: [project.provider_credentials.use]
-      - authenticated: true
-        actors: [service]
+      - actors: [service]
+        authenticated: true
         context: project
         caller_services:
           - issuer: internal

@@ -87,3 +87,6 @@ not rewrite the decision. Create and approve a new RFC for a material change, se
 | [0054](0054-unified-authentication-principal.md) | Unified Authentication Principal | Accepted |
 | [0074](0074-unified-authentication-aggregate.md) | Unified Authentication Aggregate | Accepted |
 | [0075](0075-billing-backed-authentication.md) | Billing-Backed Authentication | Accepted |
+| [0110](0110-runtime-authentication-continuity.md) | Project SDK Authentication Context | Superseded |
+| [0111](0111-first-complete-credential-authentication.md) | First Complete Credential Authentication | Superseded |
+| [0112](0112-direct-credential-extraction.md) | Direct Credential Extraction | Accepted |
