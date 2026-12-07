@@ -75,7 +75,7 @@ knowledge_extractor_config:
     - extension: ".docx"
       extractor: app.core.rag.extractor.documents.word_extractor.WordExtractor
     - extension: ".pdf"
-      extractor: app.core.rag.extractor.documents.unstructured.unstructured_pdf_extractor.UnstructuredPDFExtractor
+      extractor: app.core.rag.extractor.documents.pdf_extractor.PdfExtractor
     #    extractor: app.core.rag.extractor.documents.openparse.openparse_pdf_extractor.OpenparsePDFExtractor
     #    extractor: app.core.rag.extractor.documents.unstructured.unstructured_pdf_extractor.UnstructuredPDFExtractor
     #    extractor: app.core.rag.extractor.documents.pdf_extractor.PdfExtractor
