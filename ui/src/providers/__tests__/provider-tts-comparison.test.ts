@@ -29,25 +29,26 @@ const cred = () => createMetadata('rapida.credential_id', 'test-cred');
 describe('60dB TTS config', () => {
   const config = loadProviderConfig('60db')!;
 
-  it('uses standard optional number controls and accepts a configured voice', () => {
+  it('uses optional sliders and accepts a configured voice', () => {
     const parameters = config.tts!.parameters;
-    for (const [key, placeholder] of [
-      ['speak.speed', '1 (default)'],
-      ['speak.stability', '50 (default)'],
-      ['speak.similarity', '75 (default)'],
+    for (const [key, min, max, step] of [
+      ['speak.speed', 0.5, 1.5, 0.05],
+      ['speak.stability', 0.6, 1.5, 0.1],
     ]) {
       const parameter = parameters.find(item => item.key === key);
-      expect(parameter?.type).toBe('number');
+      expect(parameter?.type).toBe('slider');
       expect(parameter?.required).toBe(false);
       expect(parameter?.advanced).toBeUndefined();
-      expect(parameter?.placeholder).toBe(placeholder);
+      expect(parameter?.default).toBe('1');
+      expect(parameter?.min).toBe(min);
+      expect(parameter?.max).toBe(max);
+      expect(parameter?.step).toBe(step);
     }
 
     const defaults = getDefaultsFromConfig(config, 'tts', [], '60db');
-    expect(findMeta(defaults, 'speak.speed')).toBeUndefined();
+    expect(findMeta(defaults, 'speak.speed')).toBe('1');
     expect(findMeta(defaults, 'speak.wpm')).toBeUndefined();
-    expect(findMeta(defaults, 'speak.stability')).toBeUndefined();
-    expect(findMeta(defaults, 'speak.similarity')).toBeUndefined();
+    expect(findMeta(defaults, 'speak.stability')).toBe('1');
     expect(findMeta(defaults, 'speak.enhance')).toBeUndefined();
 
     const options = [
@@ -84,10 +85,10 @@ describe('60dB TTS config', () => {
     const options = [
       cred(),
       createMetadata('speak.voice.id', 'workspace-voice-id'),
-      createMetadata('speak.stability', '101'),
+      createMetadata('speak.stability', '2'),
     ];
     expect(validateFromConfig(config, 'tts', '60db', options)).toBe(
-      'Stability must be between 0 and 100.',
+      'Stability must be between 0.6 and 1.5.',
     );
   });
 

@@ -78,11 +78,26 @@ func (wVault *webVaultGRPCApi) CreateProviderCredential(ctx context.Context, irR
 	if tenant.ProjectID == 0 {
 		return nil, status.Error(codes.PermissionDenied, "project context is required")
 	}
+	provider := irRequest.GetProvider()
+	if !utf8.ValidString(provider) || !validator.NotBlank(provider) || strings.TrimSpace(provider) != provider ||
+		strings.ContainsRune(provider, '\x00') || !validator.Between(utf8.RuneCountInString(provider), 1, 200) {
+		return nil, status.Error(codes.InvalidArgument, "provider is invalid")
+	}
+	name := irRequest.GetName()
+	if !utf8.ValidString(name) || !validator.NotBlank(name) || strings.TrimSpace(name) != name ||
+		strings.ContainsRune(name, '\x00') || !validator.Between(utf8.RuneCountInString(name), 1, 200) {
+		return nil, status.Error(codes.InvalidArgument, "name is invalid")
+	}
+	credential := irRequest.GetCredential()
+	if credential == nil || len(credential.GetFields()) == 0 {
+		return nil, status.Error(codes.InvalidArgument, "credential is required")
+	}
 	vlt, err := wVault.vaultService.Create(
 		ctx,
 		principal,
-		irRequest.GetProvider(),
-		irRequest.GetName(), irRequest.GetCredential().AsMap())
+		provider,
+		name,
+		credential.AsMap())
 	if err != nil {
 		wVault.logger.Errorf("vaultService.Create from grpc with err %v", err)
 		return utils.Error[protos.GetCredentialResponse](

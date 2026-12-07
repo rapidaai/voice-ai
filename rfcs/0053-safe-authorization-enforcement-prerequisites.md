@@ -5,6 +5,8 @@
 - Approved by: Repository owner
 - Date: 2026-11-11
 - Supersedes: RFC 0052 draft; RFC 0050 backend-handler authorization ownership only; RFC 0039 project-credential creation availability after authorization enforcement only
+- Partially superseded by: [RFC 0116](0116-enable-provider-credential-creation.md) only for
+  `CreateProviderCredential` availability and its recent-MFA prerequisite
 
 ## Context
 
