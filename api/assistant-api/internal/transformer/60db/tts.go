@@ -50,6 +50,8 @@ type sixtyDBTTS struct {
 	contextID      string
 	contextReady   chan error
 	textClosed     bool
+	flushInFlight  bool
+	pendingText    strings.Builder
 	ttsConnectedAt time.Time
 	ttsStartedAt   time.Time
 
@@ -240,6 +242,8 @@ func (tts *sixtyDBTTS) readLoop(connection *websocket.Conn) {
 				tts.retired[contextID] = struct{}{}
 				tts.contextID = ""
 			}
+			tts.flushInFlight = false
+			tts.pendingText.Reset()
 			tts.stateMu.Unlock()
 			if ready != nil {
 				ready <- err
@@ -318,18 +322,39 @@ func (tts *sixtyDBTTS) handleAudioChunk(connection *websocket.Conn, chunk sixtyd
 }
 
 func (tts *sixtyDBTTS) handleFlushCompleted(connection *websocket.Conn, contextID string) {
+	tts.writeMu.Lock()
+	defer tts.writeMu.Unlock()
 	tts.emissionMu.Lock()
-	defer tts.emissionMu.Unlock()
 	tts.stateMu.Lock()
 	_, retired := tts.retired[contextID]
-	if tts.connection != connection || contextID == "" || contextID != tts.contextID || retired {
+	if tts.connection != connection || contextID == "" || contextID != tts.contextID || retired || !tts.flushInFlight {
 		tts.stateMu.Unlock()
+		tts.emissionMu.Unlock()
+		return
+	}
+	if tts.pendingText.Len() > 0 {
+		text := tts.pendingText.String()
+		tts.pendingText.Reset()
+		tts.stateMu.Unlock()
+		tts.emissionMu.Unlock()
+		_ = tts.flushText(tts.ctx, connection, contextID, text)
+		return
+	}
+	if !tts.textClosed {
+		tts.flushInFlight = false
+		tts.stateMu.Unlock()
+		tts.emissionMu.Unlock()
 		return
 	}
 	tts.retired[contextID] = struct{}{}
 	tts.contextID = ""
-	tts.textClosed = true
+	tts.flushInFlight = false
 	tts.stateMu.Unlock()
+	tts.publishCompletion(contextID)
+	tts.emissionMu.Unlock()
+}
+
+func (tts *sixtyDBTTS) publishCompletion(contextID string) {
 	if err := tts.onPacket(
 		internal_type.TextToSpeechEndPacket{ContextID: contextID},
 		internal_type.ObservabilityEventRecordPacket{
@@ -357,6 +382,8 @@ func (tts *sixtyDBTTS) handleProviderInterruption(connection *websocket.Conn, co
 	}
 	tts.retired[contextID] = struct{}{}
 	tts.contextID = ""
+	tts.flushInFlight = false
+	tts.pendingText.Reset()
 	tts.stateMu.Unlock()
 	if err := tts.onPacket(internal_type.ObservabilityEventRecordPacket{
 		ContextID: contextID,
@@ -397,6 +424,8 @@ func (tts *sixtyDBTTS) failContext(connection *websocket.Conn, contextID string,
 	}
 	tts.retired[contextID] = struct{}{}
 	tts.contextID = ""
+	tts.flushInFlight = false
+	tts.pendingText.Reset()
 	ready := tts.contextReady
 	tts.contextReady = nil
 	tts.stateMu.Unlock()
@@ -488,6 +517,8 @@ func (tts *sixtyDBTTS) interrupt(contextID string) error {
 	tts.retired[contextID] = struct{}{}
 	tts.contextID = ""
 	tts.textClosed = true
+	tts.flushInFlight = false
+	tts.pendingText.Reset()
 	ready := tts.contextReady
 	tts.contextReady = nil
 	tts.stateMu.Unlock()
@@ -521,16 +552,41 @@ func (tts *sixtyDBTTS) transformText(ctx context.Context, input internal_type.Te
 			return createErr
 		}
 	}
-	active, writeErr := tts.writeMessage(ctx, connection, input.ContextID, sixtydb_internal.TextToSpeechInput{
-		SendText: &sixtydb_internal.SendText{ContextID: input.ContextID, Text: input.Text},
+	tts.stateMu.Lock()
+	if tts.connection != connection || tts.contextID != input.ContextID || tts.textClosed {
+		tts.stateMu.Unlock()
+		return nil
+	}
+	if tts.flushInFlight {
+		tts.pendingText.WriteString(input.Text)
+		tts.stateMu.Unlock()
+		return tts.publishSpeaking(connection, input)
+	}
+	tts.flushInFlight = true
+	tts.stateMu.Unlock()
+	if err := tts.flushText(ctx, connection, input.ContextID, input.Text); err != nil {
+		return err
+	}
+	return tts.publishSpeaking(connection, input)
+}
+
+func (tts *sixtyDBTTS) flushText(ctx context.Context, connection *websocket.Conn, contextID, text string) error {
+	active, writeErr := tts.writeMessage(ctx, connection, contextID, sixtydb_internal.TextToSpeechInput{
+		SendText: &sixtydb_internal.SendText{ContextID: contextID, Text: text},
 	})
 	if writeErr != nil {
-		return tts.handleWriteError(ctx, connection, input.ContextID, writeErr)
+		return tts.handleWriteError(ctx, connection, contextID, writeErr)
 	}
 	if !active {
 		return nil
 	}
-	return tts.publishSpeaking(connection, input)
+	_, writeErr = tts.writeMessage(ctx, connection, contextID, sixtydb_internal.TextToSpeechInput{
+		FlushContext: &sixtydb_internal.Context{ContextID: contextID},
+	})
+	if writeErr != nil {
+		return tts.handleWriteError(ctx, connection, contextID, writeErr)
+	}
+	return nil
 }
 
 func (tts *sixtyDBTTS) prepareTextContext(ctx context.Context, contextID string) (*websocket.Conn, chan error, bool, error) {
@@ -557,6 +613,8 @@ func (tts *sixtyDBTTS) prepareTextContext(ctx context.Context, contextID string)
 		tts.contextID = contextID
 		tts.contextReady = make(chan error, 1)
 		tts.textClosed = false
+		tts.flushInFlight = false
+		tts.pendingText.Reset()
 		tts.ttsStartedAt = time.Now()
 	}
 	ready := tts.contextReady
@@ -744,7 +802,7 @@ func (tts *sixtyDBTTS) publishSpeaking(connection *websocket.Conn, input interna
 	})
 }
 
-func (tts *sixtyDBTTS) transformDone(ctx context.Context, contextID string) error {
+func (tts *sixtyDBTTS) transformDone(_ context.Context, contextID string) error {
 	tts.emissionMu.Lock()
 	tts.stateMu.Lock()
 	if contextID == "" || contextID != tts.contextID || tts.textClosed {
@@ -752,25 +810,17 @@ func (tts *sixtyDBTTS) transformDone(ctx context.Context, contextID string) erro
 		tts.emissionMu.Unlock()
 		return nil
 	}
-	connection := tts.connection
-	tts.stateMu.Unlock()
-	tts.emissionMu.Unlock()
-	if connection == nil {
+	tts.textClosed = true
+	if tts.flushInFlight {
+		tts.stateMu.Unlock()
+		tts.emissionMu.Unlock()
 		return nil
 	}
-	active, writeErr := tts.writeMessage(ctx, connection, contextID, sixtydb_internal.TextToSpeechInput{
-		FlushContext: &sixtydb_internal.Context{ContextID: contextID},
-	})
-	if writeErr != nil {
-		return tts.handleWriteError(ctx, connection, contextID, writeErr)
-	}
-	if active {
-		tts.stateMu.Lock()
-		if tts.connection == connection && tts.contextID == contextID {
-			tts.textClosed = true
-		}
-		tts.stateMu.Unlock()
-	}
+	tts.retired[contextID] = struct{}{}
+	tts.contextID = ""
+	tts.stateMu.Unlock()
+	tts.publishCompletion(contextID)
+	tts.emissionMu.Unlock()
 	return nil
 }
 
@@ -793,6 +843,8 @@ func (tts *sixtyDBTTS) Close(context.Context) error {
 		tts.retired[tts.contextID] = struct{}{}
 	}
 	tts.contextID = ""
+	tts.flushInFlight = false
+	tts.pendingText.Reset()
 	ready := tts.contextReady
 	tts.contextReady = nil
 	connectedAt := tts.ttsConnectedAt
