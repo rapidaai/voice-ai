@@ -1,83 +1,58 @@
-= Knowledge Api
+= Document API
 
-Apis enables running few apis provide search capabilities to the lomotif client(Android, IOS).
-Created to deprecate the main_api (top_search) monolith code.
+Document API extracts, transforms, chunks, and indexes knowledge documents. It
+runs as an optional FastAPI service on port `9010` and uses PostgreSQL, Redis,
+and OpenSearch.
 
-1. Started with top_search apis that serve the search on discover page.
+== Run with Docker
 
-2. Added another capabilities to deprecated Music api music search (Get used while creating new lomotif from mobile clients.)
+From the repository root, start Document API and its knowledge-stack
+dependencies:
 
-
-sh bin/setup-development.sh
-
+[source,bash]
+----
+just up-document
 ----
 
-== Configure the service
+Check readiness after the containers start:
 
-[source,bash,indent=0]
+[source,bash]
+----
+curl http://localhost:9010/readiness/
 ----
 
-SERVICE_NAME="Knowledge Api"
-PORT=3001
+The response lists the connection status of the configured data sources. Use
+the repository commands to inspect or stop the service:
 
-LOG_LEVEL=debug
-
-TOKEN_AUTH__ENABLE=True
-
-
-
-REDIS__HOST=<Main Redis Connection>
-REDIS__PORT=<Main Redis Port>
-
-
-ELASTIC_SEARCH__HOST=<ES Host>
-ELASTIC_SEARCH__PORT=9243
-ELASTIC_SEARCH__AUTH__USER=<Basic Auth for ES>
-ELASTIC_SEARCH__AUTH__PASSWORD=<Basic Auth for ES>
-
+[source,bash]
+----
+just logs-document
+just down-document
 ----
 
-== Let's run the app
-For running the app with in development env.
-[source,python,indent=0]
+== Run without Docker
+
+Document API uses Python 3.11. Install the locked dependencies from this
+directory and make sure PostgreSQL, Redis, and OpenSearch match
+`env/document.yaml`.
+
+[source,bash]
 ----
-// running the app
-pipenv run dev
-
-//testing the app
-pipenv run test
-----
-
-
-== Other utility
-Some utility commands.
-[source,python,indent=0]
-----
-dev = "uvicorn app.main:APP --reload  --log-level=debug"
-lint = "invoke lint"
-test = "invoke test"
-git = "invoke git"
-requirements = "invoke requirements"
-// running the app
-pipenv run dev
-
-//testing the app
-pipenv run test
-
-//runing lint
-pipenv run lint
-
-//generating git commit style
-pipenv run git
-
-//generating the requirements files
-// it will generate
-// -requirments.txt and requirment-dev.txt
-pipenv run requirements
-
+cd api/document-api
+pipenv sync
+pipenv run just run-document
 ----
 
-#Notes
+The local command reads `env/document.yaml` and serves the same readiness URL
+on port `9010`.
 
-- default venv will be created at `{user_home_dir}/share/virtualenvs/your-service-name-{random-str}`
-you can set env to create the venv in your project_root_folder as well by setting `PIPENV_VENV_IN_PROJECT=true`.
+== Configuration
+
+The local configuration is `env/document.yaml`. The container configuration is
+`docker/document-api/config.yaml`. Both configure authentication, internal
+service addresses, data stores, file extraction, chunking, and entity
+extraction.
+
+The small English spaCy model is installed from `requirements.txt` and loaded
+only when a document-processing path first uses it. PDF extraction uses
+`pypdfium2` and does not install the optional local ML inference stack.

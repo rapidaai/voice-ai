@@ -35,13 +35,19 @@ class PdfExtractor(BaseExtractor):
 
         with blob.as_bytes_io() as file_path:
             pdf_reader = pypdfium2.PdfDocument(file_path, autoclose=True)
+            has_extractable_text = False
             try:
                 for page_number, page in enumerate(pdf_reader):
                     text_page = page.get_textpage()
                     content = text_page.get_text_range()
+                    has_extractable_text = has_extractable_text or bool(content.strip())
                     text_page.close()
                     page.close()
                     metadata = {"source": blob.source, "page": page_number}
                     yield Document(page_content=content, metadata=metadata)
+                if not has_extractable_text:
+                    raise ValueError(
+                        f"PDF {blob.source} contains no extractable text; OCR is required"
+                    )
             finally:
                 pdf_reader.close()

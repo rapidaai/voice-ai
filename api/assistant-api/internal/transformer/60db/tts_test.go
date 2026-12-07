@@ -199,6 +199,30 @@ func TestTextToSpeechWebSocketLifecycle(t *testing.T) {
 	require.NotEmpty(t, collector.MetricPackets())
 }
 
+func TestTextToSpeechFlushCompletionRequiresDone(t *testing.T) {
+	collector := testutil.NewPacketCollector()
+	connection := &websocket.Conn{}
+	tts := &sixtyDBTTS{
+		ctx:        context.Background(),
+		retired:    make(map[string]struct{}),
+		connection: connection,
+		contextID:  sixtyDBTestContextID,
+		logger:     testutil.NewTestLogger(),
+		onPacket:   collector.OnPacket,
+	}
+
+	tts.handleFlushCompleted(connection, sixtyDBTestContextID)
+	require.Empty(t, collector.EndPackets())
+	require.Equal(t, sixtyDBTestContextID, tts.contextID)
+
+	tts.stateMu.Lock()
+	tts.textClosed = true
+	tts.stateMu.Unlock()
+	tts.handleFlushCompleted(connection, sixtyDBTestContextID)
+	require.Len(t, collector.EndPackets(), 1)
+	require.Empty(t, tts.contextID)
+}
+
 func TestTextToSpeechProviderError(t *testing.T) {
 	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
 		if err := authenticateSixtyDBConnection(connection); err != nil {
