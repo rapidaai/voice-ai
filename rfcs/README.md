@@ -90,3 +90,4 @@ not rewrite the decision. Create and approve a new RFC for a material change, se
 | [0110](0110-runtime-authentication-continuity.md) | Project SDK Authentication Context | Superseded |
 | [0111](0111-first-complete-credential-authentication.md) | First Complete Credential Authentication | Superseded |
 | [0112](0112-direct-credential-extraction.md) | Direct Credential Extraction | Accepted |
+| [0113](0113-direct-endpoint-invocation.md) | Direct Endpoint Invocation | Accepted |
