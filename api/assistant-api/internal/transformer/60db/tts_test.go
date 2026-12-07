@@ -159,42 +159,22 @@ func TestTextToSpeechWebSocketLifecycle(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		firstFlush, err := readSixtyDBInput(connection)
-		if err != nil {
-			return err
-		}
-		if first.SendText == nil || first.SendText.Text != "hello " {
-			return fmt.Errorf("unexpected first text: %+v", first)
-		}
-		if firstFlush.FlushContext == nil || firstFlush.FlushContext.ContextID != sixtyDBTestContextID {
-			return fmt.Errorf("unexpected first flush: %+v", firstFlush)
-		}
-		if err := connection.WriteJSON(map[string]any{
-			sixtyDBAudioChunkKey: map[string]any{sixtyDBContextIDKey: sixtyDBTestContextID, sixtyDBAudioContentKey: base64.StdEncoding.EncodeToString(audio[:2])},
-		}); err != nil {
-			return err
-		}
-		if err := connection.WriteJSON(map[string]any{
-			"flush_completed": map[string]any{sixtyDBContextIDKey: sixtyDBTestContextID},
-		}); err != nil {
-			return err
-		}
 		second, err := readSixtyDBInput(connection)
 		if err != nil {
 			return err
 		}
-		secondFlush, err := readSixtyDBInput(connection)
+		flush, err := readSixtyDBInput(connection)
 		if err != nil {
 			return err
 		}
-		if second.SendText == nil || second.SendText.Text != "world" {
-			return fmt.Errorf("unexpected second text: %+v", second)
+		if first.SendText == nil || first.SendText.Text != "hello " || second.SendText == nil || second.SendText.Text != "world" {
+			return fmt.Errorf("unexpected text messages: %+v %+v", first, second)
 		}
-		if secondFlush.FlushContext == nil || secondFlush.FlushContext.ContextID != sixtyDBTestContextID {
-			return fmt.Errorf("unexpected second flush: %+v", secondFlush)
+		if flush.FlushContext == nil || flush.FlushContext.ContextID != sixtyDBTestContextID {
+			return fmt.Errorf("unexpected flush: %+v", flush)
 		}
 		if err := connection.WriteJSON(map[string]any{
-			sixtyDBAudioChunkKey: map[string]any{sixtyDBContextIDKey: sixtyDBTestContextID, sixtyDBAudioContentKey: base64.StdEncoding.EncodeToString(audio[2:])},
+			sixtyDBAudioChunkKey: map[string]any{sixtyDBContextIDKey: sixtyDBTestContextID, sixtyDBAudioContentKey: base64.StdEncoding.EncodeToString(audio)},
 		}); err != nil {
 			return err
 		}
@@ -212,9 +192,8 @@ func TestTextToSpeechWebSocketLifecycle(t *testing.T) {
 	server.wait(t)
 
 	require.Empty(t, sixtyDBErrorPackets(collector.GetPackets()))
-	require.Len(t, collector.AudioPackets(), 2)
-	require.Equal(t, audio[:2], collector.AudioPackets()[0].AudioChunk)
-	require.Equal(t, audio[2:], collector.AudioPackets()[1].AudioChunk)
+	require.Len(t, collector.AudioPackets(), 1)
+	require.Equal(t, audio, collector.AudioPackets()[0].AudioChunk)
 	require.Len(t, collector.EndPackets(), 1)
 	require.Equal(t, sixtyDBTestContextID, collector.EndPackets()[0].ContextID)
 	require.NotEmpty(t, collector.MetricPackets())
@@ -232,133 +211,16 @@ func TestTextToSpeechFlushCompletionRequiresDone(t *testing.T) {
 		onPacket:   collector.OnPacket,
 	}
 
-	tts.flushInFlight = true
 	tts.handleFlushCompleted(connection, sixtyDBTestContextID)
 	require.Empty(t, collector.EndPackets())
 	require.Equal(t, sixtyDBTestContextID, tts.contextID)
 
 	tts.stateMu.Lock()
 	tts.textClosed = true
-	tts.flushInFlight = true
 	tts.stateMu.Unlock()
 	tts.handleFlushCompleted(connection, sixtyDBTestContextID)
 	require.Len(t, collector.EndPackets(), 1)
 	require.Empty(t, tts.contextID)
-}
-
-func TestTextToSpeechFlushesStreamingTextInOrder(t *testing.T) {
-	firstFlushReceived := make(chan struct{})
-	completeFirstFlush := make(chan struct{})
-	secondFlushReceived := make(chan struct{})
-	completeSecondFlush := make(chan struct{})
-	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
-		if err := authenticateSixtyDBConnection(connection); err != nil {
-			return err
-		}
-		create, err := readSixtyDBInput(connection)
-		if err != nil {
-			return err
-		}
-		contextID := create.CreateContext.ContextID
-		if err := connection.WriteJSON(map[string]any{
-			sixtyDBContextCreatedKey: map[string]any{sixtyDBContextIDKey: contextID},
-		}); err != nil {
-			return err
-		}
-
-		firstText, err := readSixtyDBInput(connection)
-		if err != nil {
-			return err
-		}
-		firstFlush, err := readSixtyDBInput(connection)
-		if err != nil {
-			return err
-		}
-		if firstText.SendText == nil || firstText.SendText.Text != "First sentence." {
-			return fmt.Errorf("unexpected first text: %+v", firstText)
-		}
-		if firstFlush.FlushContext == nil || firstFlush.FlushContext.ContextID != contextID {
-			return fmt.Errorf("expected first text to flush before done: %+v", firstFlush)
-		}
-		close(firstFlushReceived)
-		<-completeFirstFlush
-		if err := connection.WriteJSON(map[string]any{
-			sixtyDBAudioChunkKey: map[string]any{
-				sixtyDBContextIDKey:    contextID,
-				sixtyDBAudioContentKey: base64.StdEncoding.EncodeToString([]byte{1, 2}),
-			},
-		}); err != nil {
-			return err
-		}
-		if err := connection.WriteJSON(map[string]any{
-			"flush_completed": map[string]any{sixtyDBContextIDKey: contextID},
-		}); err != nil {
-			return err
-		}
-
-		secondText, err := readSixtyDBInput(connection)
-		if err != nil {
-			return err
-		}
-		secondFlush, err := readSixtyDBInput(connection)
-		if err != nil {
-			return err
-		}
-		if secondText.SendText == nil || secondText.SendText.Text != "Second sentence." {
-			return fmt.Errorf("unexpected second text: %+v", secondText)
-		}
-		if secondFlush.FlushContext == nil || secondFlush.FlushContext.ContextID != contextID {
-			return fmt.Errorf("expected queued text to flush after the first synthesis: %+v", secondFlush)
-		}
-		close(secondFlushReceived)
-		<-completeSecondFlush
-		if err := connection.WriteJSON(map[string]any{
-			sixtyDBAudioChunkKey: map[string]any{
-				sixtyDBContextIDKey:    contextID,
-				sixtyDBAudioContentKey: base64.StdEncoding.EncodeToString([]byte{3, 4}),
-			},
-		}); err != nil {
-			return err
-		}
-		return connection.WriteJSON(map[string]any{
-			"flush_completed": map[string]any{sixtyDBContextIDKey: contextID},
-		})
-	})
-	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
-
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{
-		ContextID: sixtyDBTestContextID,
-		Text:      "First sentence.",
-	}))
-	select {
-	case <-firstFlushReceived:
-	case <-time.After(3 * time.Second):
-		t.Fatal("60db did not flush the first streaming text packet")
-	}
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{
-		ContextID: sixtyDBTestContextID,
-		Text:      "Second sentence.",
-	}))
-	close(completeFirstFlush)
-	select {
-	case <-secondFlushReceived:
-	case <-time.After(3 * time.Second):
-		t.Fatal("60db did not flush queued text after the active synthesis")
-	}
-	collector.WaitFor(t, 3*time.Second, "first streaming audio packet", func() bool {
-		return len(collector.AudioPackets()) == 1
-	})
-	require.Empty(t, collector.EndPackets())
-	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{
-		ContextID: sixtyDBTestContextID,
-	}))
-	close(completeSecondFlush)
-	collector.WaitForTTSEnd(t, 3*time.Second)
-	server.wait(t)
-
-	require.Empty(t, sixtyDBErrorPackets(collector.GetPackets()))
-	require.Len(t, collector.AudioPackets(), 2)
-	require.Len(t, collector.EndPackets(), 1)
 }
 
 func TestTextToSpeechProviderError(t *testing.T) {
@@ -450,13 +312,6 @@ func TestTextToSpeechContextAcknowledgementWinsPendingTimeout(t *testing.T) {
 		}
 		if text.SendText == nil || text.SendText.Text != "hello" {
 			return fmt.Errorf("unexpected text after context acknowledgement: %+v", text)
-		}
-		flush, err := readSixtyDBInput(connection)
-		if err != nil {
-			return err
-		}
-		if flush.FlushContext == nil || flush.FlushContext.ContextID != sixtyDBTestContextID {
-			return fmt.Errorf("unexpected flush after context acknowledgement: %+v", flush)
 		}
 		close(textReceived)
 		if _, _, err := connection.ReadMessage(); err == nil {
@@ -697,19 +552,19 @@ func TestTextToSpeechInterruptClosesConnectionAndReconnects(t *testing.T) {
 		if _, readErr := readSixtyDBInput(connection); readErr != nil {
 			return readErr
 		}
-		flush, err := readSixtyDBInput(connection)
-		if err != nil {
-			return err
-		}
-		if flush.FlushContext == nil {
-			return fmt.Errorf("expected flush, got %+v", flush)
-		}
 		if number == 1 {
 			if _, _, readErr := connection.ReadMessage(); readErr == nil {
 				return fmt.Errorf("interrupted connection remained open")
 			}
 			close(firstClosed)
 			return nil
+		}
+		flush, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		if flush.FlushContext == nil {
+			return fmt.Errorf("expected flush, got %+v", flush)
 		}
 		if err := connection.WriteJSON(map[string]any{
 			sixtyDBAudioChunkKey: map[string]any{sixtyDBContextIDKey: contextID, sixtyDBAudioContentKey: base64.StdEncoding.EncodeToString([]byte{5, 6})},
