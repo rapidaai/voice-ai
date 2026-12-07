@@ -13,18 +13,10 @@ function requireValue(name) {
   return value;
 }
 
-async function expectUnavailable(action, invoke) {
-  try {
-    await invoke();
-    throw new Error(`${action} unexpectedly succeeded`);
-  } catch (error) {
-    if (error?.message === `${action} unexpectedly succeeded`) {
-      throw error;
-    }
-    if (error?.code === 14) {
-      return;
-    }
-    throw new Error(`${action} returned an unexpected error`, { cause: error });
+function requireSuccess(response, action) {
+  if (!response?.getSuccess() || response.getCode() !== 200) {
+    const message = response?.getError()?.getHumanmessage() || "unknown error";
+    throw new Error(`${action} failed with code ${response?.getCode()}: ${message}`);
   }
 }
 
@@ -36,18 +28,28 @@ async function main() {
     ProjectId: requireValue("FLOW_PROJECT_ID"),
   });
   const connection = new ConnectionConfig({ web: webEndpoint }, true);
-  await expectUnavailable("vault creation", () =>
-    CreateProviderKey(
-      connection,
-      "openai",
-      "OpenAI",
-      { api_key: "ci-openai-key" },
-      vaultName,
-      auth,
-    ),
+  const response = await CreateProviderKey(
+    connection,
+    "openai",
+    "OpenAI",
+    { api_key: "ci-openai-key" },
+    vaultName,
+    auth,
   );
+  requireSuccess(response, "vault creation");
 
-  console.log("Node SDK vault creation policy flow passed");
+  const credential = response.getData();
+  if (!credential || credential.getName() !== vaultName) {
+    throw new Error("vault creation returned unexpected data");
+  }
+  if (credential.getProvider() !== "openai:OpenAI") {
+    throw new Error("vault creation returned the wrong provider");
+  }
+  if (credential.getValue()?.toJavaScript().api_key !== "ci-openai-key") {
+    throw new Error("vault creation returned the wrong credential value");
+  }
+
+  console.log("Node SDK create vault flow passed");
 }
 
 main().then(

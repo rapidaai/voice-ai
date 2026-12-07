@@ -486,14 +486,25 @@ SQL
   return 1
 }
 
-verify_vault_creation_blocked_fixture() {
+verify_vault_creation_fixture() {
   count=$(psql -v ON_ERROR_STOP=1 -At -h "${FLOW_POSTGRES_HOST:-postgres}" \
-    -U rapida_user -d web_db -v project_id="$FLOW_PROJECT_ID" <<'SQL'
-SELECT count(*) FROM vaults WHERE project_id = :'project_id';
+    -U rapida_user -d web_db \
+    -v fixture_id="$FLOW_FIXTURE_ID" \
+    -v project_id="$FLOW_PROJECT_ID" \
+    -v vault_name="$FLOW_VAULT_NAME" <<'SQL'
+SELECT count(*) FROM vaults
+WHERE organization_id = :'fixture_id'
+  AND project_id = :'project_id'
+  AND name = :'vault_name'
+  AND provider = 'openai:OpenAI'
+  AND value->>'api_key' = 'ci-openai-key'
+  AND status = 'ACTIVE'
+  AND created_actor_type = 'user'
+  AND created_actor_id = :'fixture_id';
 SQL
 )
-  if [ "$count" != '0' ]; then
-    printf 'disabled vault creation persisted %s rows\n' "$count" >&2
+  if [ "$count" != '1' ]; then
+    printf 'vault creation persisted %s matching rows, expected 1\n' "$count" >&2
     return 1
   fi
 }
