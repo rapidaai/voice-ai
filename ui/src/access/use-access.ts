@@ -4,42 +4,54 @@ import { AuthContext } from '@/context/auth-context';
 
 import type { AccessRequirement } from './console-access';
 
-export type AccessDecision = 'loading' | 'allowed' | 'denied';
-export type AccessProjectionStatus = 'loading' | 'ready';
+export type AccessDecision = 'allowed' | 'denied';
+export type AccessMatch = 'all' | 'any';
+export type AccessRequirements = readonly [
+  AccessRequirement,
+  ...AccessRequirement[],
+];
 
 export function useAccess(
-  requirement: AccessRequirement,
-  projectionStatus: AccessProjectionStatus,
+  requirements: AccessRequirements,
+  match: AccessMatch = 'all',
+  projectId?: string,
 ): AccessDecision {
-  const { getCurrentOrganization, getCurrentProject } = useContext(AuthContext);
+  const { getCurrentOrganization, getCurrentProject, getProjects } =
+    useContext(AuthContext);
+  const organizationRoles = getCurrentOrganization?.()?.rolesList;
+  const projectRoles = projectId
+    ? getProjects?.().find(project => project.id === projectId)?.rolesList
+    : getCurrentProject?.()?.rolesList;
+  const grantedPermissions = {
+    organization: organizationRoles
+      ? new Set(
+          organizationRoles.flatMap(role =>
+            role.permissionsList.map(permission => permission.key),
+          ),
+        )
+      : undefined,
+    project: projectRoles
+      ? new Set(
+          projectRoles.flatMap(role =>
+            role.permissionsList.map(permission => permission.key),
+          ),
+        )
+      : undefined,
+  };
+  const isRequirementAllowed = (requirement: AccessRequirement) =>
+    requirement.anyOf.some(alternative => {
+      const scopedPermissions = grantedPermissions[alternative.scope];
+      return (
+        scopedPermissions !== undefined &&
+        alternative.permissions.every(permission =>
+          scopedPermissions.has(permission),
+        )
+      );
+    });
+  const isAllowed =
+    match === 'all'
+      ? requirements.every(isRequirementAllowed)
+      : requirements.some(isRequirementAllowed);
 
-  if (projectionStatus === 'loading') {
-    return 'loading';
-  }
-
-  for (const alternative of requirement.anyOf) {
-    const roles =
-      alternative.scope === 'organization'
-        ? getCurrentOrganization?.()?.rolesList
-        : getCurrentProject?.()?.rolesList;
-
-    if (!roles) {
-      continue;
-    }
-
-    const grantedPermissions = new Set(
-      roles.flatMap(role =>
-        role.permissionsList.map(permission => permission.key),
-      ),
-    );
-    if (
-      alternative.permissions.every(permission =>
-        grantedPermissions.has(permission),
-      )
-    ) {
-      return 'allowed';
-    }
-  }
-
-  return 'denied';
+  return isAllowed ? 'allowed' : 'denied';
 }

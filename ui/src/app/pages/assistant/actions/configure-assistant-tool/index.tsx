@@ -36,6 +36,7 @@ import { AssistantSettingsShellHeader } from '@/app/pages/assistant/components/s
 import { TableSection } from '@/app/components/layout/sections/table-section';
 
 import { typographyClassNames } from '@/app/components/ui/primitives';
+import { Access, ConsoleAccess } from '@/access';
 
 const headers = [
   { key: 'name', header: 'Name' },
@@ -154,6 +155,7 @@ const ConfigureAssistantTool: FC<{ assistantId: string }> = ({
           label: 'Add tool',
           onClick: () => navigation.goToCreateAssistantTool(assistantId),
         }}
+        primaryActionRequirements={[ConsoleAccess.project.resources.create]}
       />
 
       {isFetching ? (
@@ -196,34 +198,46 @@ const ConfigureAssistantTool: FC<{ assistantId: string }> = ({
                         {...batchActionProps}
                         shouldShowBatchActions
                       >
-                        <TableBatchAction
-                          renderIcon={Edit}
-                          iconDescription="Edit"
-                          onClick={() => {
-                            navigation.goToEditAssistantTool(
-                              assistantId,
-                              selectedTool.getId(),
-                            );
-                            batchActionProps.onCancel();
-                          }}
+                        <Access
+                          requirements={[
+                            ConsoleAccess.project.resources.update,
+                          ]}
                         >
-                          Edit
-                        </TableBatchAction>
-                        <TableBatchAction
-                          renderIcon={TrashCan}
-                          iconDescription="Delete"
-                          onClick={() => {
-                            showDialog(() => {
-                              deleteAssistantTool(
+                          <TableBatchAction
+                            renderIcon={Edit}
+                            iconDescription="Edit"
+                            onClick={() => {
+                              navigation.goToEditAssistantTool(
                                 assistantId,
                                 selectedTool.getId(),
                               );
-                            });
-                            batchActionProps.onCancel();
-                          }}
+                              batchActionProps.onCancel();
+                            }}
+                          >
+                            Edit
+                          </TableBatchAction>
+                        </Access>
+                        <Access
+                          requirements={[
+                            ConsoleAccess.project.resources.delete,
+                          ]}
                         >
-                          Delete
-                        </TableBatchAction>
+                          <TableBatchAction
+                            renderIcon={TrashCan}
+                            iconDescription="Delete"
+                            onClick={() => {
+                              showDialog(() => {
+                                deleteAssistantTool(
+                                  assistantId,
+                                  selectedTool.getId(),
+                                );
+                              });
+                              batchActionProps.onCancel();
+                            }}
+                          >
+                            Delete
+                          </TableBatchAction>
+                        </Access>
                       </TableBatchActions>
                     )}
                     <TableToolbarContent>

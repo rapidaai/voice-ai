@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { RoleDefinitionType, RoleScope, RoleSubject } from '@rapidaai/react';
 import { RoleCatalogPage } from './index';
+import { AuthContext } from '@/context/auth-context';
+import { Permission, type PermissionKey } from '@/access';
 
 const mockListAccessRoles = jest.fn();
 const mockUpdateAccessRole = jest.fn();
@@ -106,13 +108,35 @@ function renderPage(
         pathname: string;
         state?: { createdRoleDefinitionId: string };
       } = '/organization/roles',
+  organizationPermissions: PermissionKey[] = [
+    Permission.OrganizationRolesCreate,
+    Permission.OrganizationRolesUpdate,
+    Permission.OrganizationRolesArchive,
+  ],
 ) {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
-      <LocationPath />
-      <Routes>
-        <Route path="/organization/roles" element={<RoleCatalogPage />} />
-      </Routes>
+      <AuthContext.Provider
+        value={
+          {
+            getCurrentOrganization: () => ({
+              rolesList: [
+                {
+                  permissionsList: organizationPermissions.map(key => ({
+                    key,
+                  })),
+                },
+              ],
+            }),
+            getCurrentProject: () => ({ rolesList: [] }),
+          } as never
+        }
+      >
+        <LocationPath />
+        <Routes>
+          <Route path="/organization/roles" element={<RoleCatalogPage />} />
+        </Routes>
+      </AuthContext.Provider>
     </MemoryRouter>,
   );
 }
@@ -286,6 +310,24 @@ describe('RoleCatalogPage', () => {
     expect(screen.getByTestId('location-path')).toHaveTextContent(
       '/organization/roles',
     );
+  });
+
+  it('hides role mutations without their permissions', async () => {
+    renderPage('/organization/roles', []);
+
+    expect(await screen.findByText('Support manager')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Create role' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Edit Support manager' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Delete Support manager' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'View Support manager' }),
+    ).toBeInTheDocument();
   });
 
   it('keeps the catalog URL while locally controlling role creation', async () => {

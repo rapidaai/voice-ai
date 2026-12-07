@@ -7,16 +7,7 @@ import {
   RoleSubject,
   ServiceError,
 } from '@rapidaai/react';
-import {
-  Add,
-  ApiKey,
-  Edit,
-  Renew,
-  Security,
-  TrashCan,
-  User,
-  View,
-} from '@carbon/icons-react';
+import { ApiKey, Renew, Security, User, View } from '@carbon/icons-react';
 import {
   DataTable,
   DataTableSkeleton,
@@ -43,17 +34,20 @@ import { EmptyState } from '@/app/components/ui/feedback';
 import {
   IconOnlyButton,
   Pagination,
-  PrimaryButton,
   Text,
   typographyClassNames,
 } from '@/app/components/ui/primitives';
 import { listAccessRoles } from '@/clients';
 import { useCredential } from '@/hooks/use-credential';
 import { toHumanReadableDateTime } from '@/utils/date';
-import { CreateRoleModal } from './create';
-import { DeleteRoleDialog, EditRoleModal } from './detail';
 import { RoleDetailsSidePanel } from './role-details-side-panel';
 import { RoleQuerySearch, type RoleSearchCriteria } from './role-query-search';
+import { Access, ConsoleAccess } from '@/access';
+import {
+  CreateRoleAction,
+  DeleteRoleAction,
+  EditRoleAction,
+} from './role-actions';
 
 const headers = [
   { key: 'name', header: 'Name' },
@@ -96,24 +90,19 @@ export function RoleCatalogPage() {
   const [selectedRoleDefinitionId, setSelectedRoleDefinitionId] = useState<
     string | null
   >(null);
-  const [editingRole, setEditingRole] = useState<RoleDefinition | null>(null);
-  const [deletingRole, setDeletingRole] = useState<RoleDefinition | null>(null);
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const requestSequence = useRef(0);
   const launcherButtonRef = useRef<HTMLButtonElement | null>(null);
-  const createLauncherButtonRef = useRef<HTMLButtonElement | null>(null);
+  const createdRoleDefinitionId = (location.state as RoleLocationState | null)
+    ?.createdRoleDefinitionId;
 
   useEffect(() => {
-    const createdRoleDefinitionId = (location.state as RoleLocationState | null)
-      ?.createdRoleDefinitionId;
     if (!createdRoleDefinitionId) return;
 
-    setIsCreateOpen(false);
     launcherButtonRef.current = null;
     setSelectedRoleDefinitionId(createdRoleDefinitionId);
     setRefresh(value => value + 1);
     navigate('/organization/roles', { replace: true, state: null });
-  }, [location.state, navigate]);
+  }, [createdRoleDefinitionId, navigate]);
 
   useEffect(() => {
     const requestId = ++requestSequence.current;
@@ -178,8 +167,6 @@ export function RoleCatalogPage() {
       : '-',
   }));
 
-  const createRole = () => setIsCreateOpen(true);
-
   const toolbar = (
     <PageHeaderStickyToolbar>
       <TableToolbar>
@@ -225,15 +212,12 @@ export function RoleCatalogPage() {
           </Text>
         }
         pageActions={
-          <PrimaryButton
-            ref={createLauncherButtonRef}
-            className="w-full md:w-auto"
-            size="md"
-            renderIcon={Add}
-            onClick={createRole}
-          >
-            Create role
-          </PrimaryButton>
+          <Access requirements={[ConsoleAccess.organization.roles.create]}>
+            <CreateRoleAction
+              createdRoleDefinitionId={createdRoleDefinitionId}
+              variant="header"
+            />
+          </Access>
         }
       />
 
@@ -261,14 +245,21 @@ export function RoleCatalogPage() {
               onAction={() => setRefresh(value => value + 1)}
             />
           ) : rows.length === 0 ? (
-            <EmptyState
-              icon={Security}
-              title="No roles found"
-              subtitle="Change the filters or create a custom role."
-              action="Create role"
-              actionIcon={Add}
-              onAction={createRole}
-            />
+            <Access
+              requirements={[ConsoleAccess.organization.roles.create]}
+              fallback={
+                <EmptyState
+                  icon={Security}
+                  title="No roles found"
+                  subtitle="Change the filters to find an available role."
+                />
+              }
+            >
+              <CreateRoleAction
+                createdRoleDefinitionId={createdRoleDefinitionId}
+                variant="empty"
+              />
+            </Access>
           ) : (
             <>
               <ScrollableTableSection className="shrink-0">
@@ -332,28 +323,34 @@ export function RoleCatalogPage() {
                                           );
                                         }}
                                       />
-                                      <IconOnlyButton
-                                        size="md"
-                                        kind="ghost"
-                                        renderIcon={Edit}
-                                        iconDescription={`Edit ${currentRole.getName()}`}
-                                        tooltipPosition="bottom"
-                                        disabled={!isCustomRole}
-                                        onClick={() =>
-                                          setEditingRole(currentRole)
-                                        }
-                                      />
-                                      <IconOnlyButton
-                                        size="md"
-                                        kind="ghost"
-                                        renderIcon={TrashCan}
-                                        iconDescription={`Delete ${currentRole.getName()}`}
-                                        tooltipPosition="bottom"
-                                        disabled={!isCustomRole}
-                                        onClick={() =>
-                                          setDeletingRole(currentRole)
-                                        }
-                                      />
+                                      <Access
+                                        requirements={[
+                                          ConsoleAccess.organization.roles
+                                            .update,
+                                        ]}
+                                      >
+                                        <EditRoleAction
+                                          disabled={!isCustomRole}
+                                          role={currentRole}
+                                          onCompleted={() =>
+                                            setRefresh(value => value + 1)
+                                          }
+                                        />
+                                      </Access>
+                                      <Access
+                                        requirements={[
+                                          ConsoleAccess.organization.roles
+                                            .archive,
+                                        ]}
+                                      >
+                                        <DeleteRoleAction
+                                          disabled={!isCustomRole}
+                                          role={currentRole}
+                                          onCompleted={() =>
+                                            setRefresh(value => value + 1)
+                                          }
+                                        />
+                                      </Access>
                                     </div>
                                   ) : cell.info.header === 'subject' ? (
                                     <Tag
@@ -413,27 +410,6 @@ export function RoleCatalogPage() {
         launcherButtonRef={launcherButtonRef}
         onClose={() => setSelectedRoleDefinitionId(null)}
       />
-      <CreateRoleModal
-        launcherButtonRef={createLauncherButtonRef}
-        open={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-      />
-      {editingRole && (
-        <EditRoleModal
-          open
-          role={editingRole}
-          onClose={() => setEditingRole(null)}
-          onUpdated={() => setRefresh(value => value + 1)}
-        />
-      )}
-      {deletingRole && (
-        <DeleteRoleDialog
-          open
-          role={deletingRole}
-          onClose={() => setDeletingRole(null)}
-          onDeleted={() => setRefresh(value => value + 1)}
-        />
-      )}
     </div>
   );
 }

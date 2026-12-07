@@ -39,6 +39,7 @@ import {
   Loading,
   Link,
 } from '@/app/components/ui/primitives/carbon';
+import { Access, ConsoleAccess } from '@/access';
 
 export function ListingPage() {
   const { loading, showLoader, hideLoader } = useRapidaStore();
@@ -195,18 +196,24 @@ export function ListingPage() {
                               setShowLogModal(true);
                             }}
                           />
-                          <IconOnlyButton
-                            kind="ghost"
-                            size="md"
-                            renderIcon={Launch}
-                            iconDescription="View conversation"
-                            onClick={() => {
-                              const link = getActivityLink(
-                                at.getExternalauditmetadatasList(),
-                              ).link;
-                              if (link) window.location.href = link;
-                            }}
-                          />
+                          <Access
+                            requirements={[
+                              ConsoleAccess.project.resources.read,
+                            ]}
+                          >
+                            <IconOnlyButton
+                              kind="ghost"
+                              size="md"
+                              renderIcon={Launch}
+                              iconDescription="View conversation"
+                              onClick={() => {
+                                const link = getActivityLink(
+                                  at.getExternalauditmetadatasList(),
+                                ).link;
+                                if (link) window.location.href = link;
+                              }}
+                            />
+                          </Access>
                         </div>
                       </TableCell>
                     )}
@@ -277,13 +284,20 @@ export function ListingPage() {
 function ActivitySource(props: { metadatas: Metadata[] }) {
   const { source, link } = getActivityLink(props.metadatas);
   return link ? (
-    <Link
-      href={link}
-      className={`${typographyClassNames['body-01']} !inline-flex !items-center !gap-1`}
+    <Access
+      requirements={[ConsoleAccess.project.resources.read]}
+      fallback={
+        <span className={`${typographyClassNames['body-01']}`}>{source}</span>
+      }
     >
-      <span>{source}</span>
-      <Launch size={12} />
-    </Link>
+      <Link
+        href={link}
+        className={`${typographyClassNames['body-01']} !inline-flex !items-center !gap-1`}
+      >
+        <span>{source}</span>
+        <Launch size={12} />
+      </Link>
+    </Access>
   ) : (
     <span className={`${typographyClassNames['body-01']}`}>{source}</span>
   );

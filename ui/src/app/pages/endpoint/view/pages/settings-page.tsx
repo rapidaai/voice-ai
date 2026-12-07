@@ -25,6 +25,7 @@ import {
 import { Information } from '@carbon/icons-react';
 import { FormEvent, ReactNode, useEffect, useState } from 'react';
 import toast from 'react-hot-toast/headless';
+import { Access, ConsoleAccess } from '@/access';
 
 const Toggletip = (CarbonToggletip as any).default || CarbonToggletip;
 
@@ -159,11 +160,13 @@ export function EndpointSettingsPage(props: { currentEndpoint: Endpoint }) {
                 subtitle={errorMessage}
               />
             )}
-            <div>
-              <PrimaryButton size="md" type="submit" isLoading={loading}>
-                Save changes
-              </PrimaryButton>
-            </div>
+            <Access requirements={[ConsoleAccess.project.resources.update]}>
+              <div>
+                <PrimaryButton size="md" type="submit" isLoading={loading}>
+                  Save changes
+                </PrimaryButton>
+              </div>
+            </Access>
           </Stack>
         </Form>
       </InputGroup>
@@ -183,12 +186,14 @@ export function EndpointSettingsPage(props: { currentEndpoint: Endpoint }) {
               </p>
             )}
           </div>
-          <TertiaryButton
-            size="md"
-            onClick={() => onShowEditTagVisible(currentEndpoint)}
-          >
-            Edit tags
-          </TertiaryButton>
+          <Access requirements={[ConsoleAccess.project.resources.update]}>
+            <TertiaryButton
+              size="md"
+              onClick={() => onShowEditTagVisible(currentEndpoint)}
+            >
+              Edit tags
+            </TertiaryButton>
+          </Access>
         </div>
       </InputGroup>
     </main>

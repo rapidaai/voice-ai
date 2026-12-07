@@ -15,6 +15,11 @@ import {
   UpdateAssistantConfiguration,
 } from '@rapidaai/react';
 
+jest.mock('@/access', () => ({
+  ...jest.requireActual('@/access/console-access'),
+  Access: ({ children }: any) => children,
+}));
+
 jest.mock('@rapidaai/react', () => {
   class AssistantConfigurationRequest {
     id = '';

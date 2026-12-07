@@ -9,6 +9,11 @@ import {
   useAssistantTelemetryPageStore,
 } from '@/stores/assistant/actions';
 
+jest.mock('@/access', () => ({
+  ...jest.requireActual('@/access/console-access'),
+  Access: ({ children }: any) => children,
+}));
+
 const mockGetAnalysis = jest.fn();
 const mockGetStorage = jest.fn();
 const mockGetTelemetry = jest.fn();

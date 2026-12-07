@@ -48,6 +48,7 @@ import {
   type AssistantInterfaceTour,
   useAssistantInterfaceTour,
 } from './assistant-interface-tour';
+import { Access, ConsoleAccess } from '@/access';
 
 const CREATE_ASSISTANT_LABEL = 'Create new assistant';
 
@@ -178,27 +179,29 @@ export function AssistantPage() {
           </Text>
         }
         pageActions={
-          <Coachmark
-            actionLabel="Show assistant types"
-            align="bottom-end"
-            description="Start here to choose the kind of assistant you want to build or connect."
-            launcherButtonRef={createAssistantButtonRef}
-            onAction={openCreateAssistantDialog}
-            onClose={interfaceTour.dismiss}
-            open={interfaceTour.step === 'create'}
-            targetClassName="inline-flex w-full md:w-auto"
-            title="Create an assistant"
-          >
-            <PrimaryButton
-              ref={createAssistantButtonRef}
-              className="w-full md:w-auto"
-              size="md"
-              renderIcon={Add}
-              onClick={openCreateAssistantDialog}
+          <Access requirements={[ConsoleAccess.project.resources.create]}>
+            <Coachmark
+              actionLabel="Show assistant types"
+              align="bottom-end"
+              description="Start here to choose the kind of assistant you want to build or connect."
+              launcherButtonRef={createAssistantButtonRef}
+              onAction={openCreateAssistantDialog}
+              onClose={interfaceTour.dismiss}
+              open={interfaceTour.step === 'create'}
+              targetClassName="inline-flex w-full md:w-auto"
+              title="Create an assistant"
             >
-              {CREATE_ASSISTANT_LABEL}
-            </PrimaryButton>
-          </Coachmark>
+              <PrimaryButton
+                ref={createAssistantButtonRef}
+                className="w-full md:w-auto"
+                size="md"
+                renderIcon={Add}
+                onClick={openCreateAssistantDialog}
+              >
+                {CREATE_ASSISTANT_LABEL}
+              </PrimaryButton>
+            </Coachmark>
+          </Access>
         }
       />
       <PageHeaderStickyToolbar>
@@ -256,25 +259,47 @@ export function AssistantPage() {
         </div>
       ) : assistantAction.criteria.length > 0 ? (
         <div className="h-full flex justify-center items-center">
-          <EmptyState
-            icon={Bot}
-            title="No assistants found"
-            subtitle="No assistants match your current filters."
-            action={CREATE_ASSISTANT_LABEL}
-            actionIcon={Add}
-            onAction={openCreateAssistantDialog}
-          />
+          <Access
+            requirements={[ConsoleAccess.project.resources.create]}
+            fallback={
+              <EmptyState
+                icon={Bot}
+                title="No assistants found"
+                subtitle="No assistants match your current filters."
+              />
+            }
+          >
+            <EmptyState
+              icon={Bot}
+              title="No assistants found"
+              subtitle="No assistants match your current filters."
+              action={CREATE_ASSISTANT_LABEL}
+              actionIcon={Add}
+              onAction={openCreateAssistantDialog}
+            />
+          </Access>
         </div>
       ) : (
         <div className="h-full flex justify-center items-center">
-          <EmptyState
-            icon={Bot}
-            title="No assistants"
-            subtitle="Create assistants for each client, brand, or business unit from one controlled platform."
-            action={CREATE_ASSISTANT_LABEL}
-            actionIcon={Add}
-            onAction={openCreateAssistantDialog}
-          />
+          <Access
+            requirements={[ConsoleAccess.project.resources.create]}
+            fallback={
+              <EmptyState
+                icon={Bot}
+                title="No assistants"
+                subtitle="No assistants are available in this project."
+              />
+            }
+          >
+            <EmptyState
+              icon={Bot}
+              title="No assistants"
+              subtitle="Create assistants for each client, brand, or business unit from one controlled platform."
+              action={CREATE_ASSISTANT_LABEL}
+              actionIcon={Add}
+              onAction={openCreateAssistantDialog}
+            />
+          </Access>
         </div>
       )}
 
@@ -298,16 +323,18 @@ export function AssistantPage() {
           />
         )}
 
-      <CreateAssistantDialog
-        open={createAssistantModalOpen}
-        interfaceTour={interfaceTour}
-        onClose={closeCreateAssistantDialog}
-        onSelect={path => {
-          setCreateAssistantModalOpen(false);
-          if (interfaceTour.step === 'types') interfaceTour.dismiss();
-          navigate(path);
-        }}
-      />
+      <Access requirements={[ConsoleAccess.project.resources.create]}>
+        <CreateAssistantDialog
+          open={createAssistantModalOpen}
+          interfaceTour={interfaceTour}
+          onClose={closeCreateAssistantDialog}
+          onSelect={path => {
+            setCreateAssistantModalOpen(false);
+            if (interfaceTour.step === 'types') interfaceTour.dismiss();
+            navigate(path);
+          }}
+        />
+      </Access>
     </div>
   );
 }

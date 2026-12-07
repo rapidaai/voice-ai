@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { EndpointActivityDashboard } from './endpoint-activity-dashboard';
 import { useEndpointPageStore } from '@/stores/endpoint';
 import { ResourceDetailHeader } from '@/app/components/layout/resource-detail-header';
+import { Access, ConsoleAccess } from '@/access';
 
 export function EndpointOverviewPage(props: {
   currentEndpoint: Endpoint;
@@ -41,19 +42,24 @@ export function EndpointOverviewPage(props: {
               `/deployment/endpoint/${endpointId}/create-endpoint-version`,
             ),
         }}
+        primaryActionRequirements={[ConsoleAccess.project.resources.update]}
       />
 
       <div
         data-endpoint-overview-surface
         className="min-h-0 w-full flex-1 overflow-auto bg-surface"
       >
-        <EndpointActivityDashboard
-          endpointId={endpointId}
-          onOpenLogs={() => navigate(`/deployment/endpoint/${endpointId}/logs`)}
-          onOpenPlayground={() =>
-            navigate(`/deployment/endpoint/${endpointId}/playground`)
-          }
-        />
+        <Access requirements={[ConsoleAccess.project.observability.read]}>
+          <EndpointActivityDashboard
+            endpointId={endpointId}
+            onOpenLogs={() =>
+              navigate(`/deployment/endpoint/${endpointId}/logs`)
+            }
+            onOpenPlayground={() =>
+              navigate(`/deployment/endpoint/${endpointId}/playground`)
+            }
+          />
+        </Access>
       </div>
     </main>
   );

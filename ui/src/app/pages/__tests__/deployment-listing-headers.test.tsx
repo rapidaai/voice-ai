@@ -5,6 +5,11 @@ import '@testing-library/jest-dom';
 import { AssistantPage } from '@/app/pages/assistant/listing';
 import { EndpointPage } from '@/app/pages/endpoint/listing';
 
+jest.mock('@/access', () => ({
+  ...jest.requireActual('@/access/console-access'),
+  Access: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
 const mockNavigate = jest.fn();
 const mockShowLoader = jest.fn();
 const mockHideLoader = jest.fn();

@@ -7,45 +7,59 @@ import {
   ToolActivityListingPage,
 } from '@/app/pages/activities';
 import type { RouteObject } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import { CONFIG } from '@/configs';
 import { breadcrumb } from './breadcrumb-handle';
 import { WorkspaceRouteLayout } from './workspace-route-layout';
+import { ConsoleAccess } from '@/access';
+import { WorkspaceAccessBoundary } from '@/app/components/access';
+
+const requireObservabilityRead = (element: ReactNode) => (
+  <WorkspaceAccessBoundary
+    requirements={[ConsoleAccess.project.observability.read]}
+  >
+    {element}
+  </WorkspaceAccessBoundary>
+);
 
 export const observabilityRoute: RouteObject = {
   path: '/logs',
   element: <WorkspaceRouteLayout />,
   handle: breadcrumb('Logs'),
   children: [
-    { index: true, element: <LLMActivityListingPage /> },
+    {
+      index: true,
+      element: requireObservabilityRead(<LLMActivityListingPage />),
+    },
     {
       path: 'request',
-      element: <RequestActivityListingPage />,
+      element: requireObservabilityRead(<RequestActivityListingPage />),
       handle: breadcrumb('Requests'),
     },
     ...(CONFIG.workspace.features?.knowledge !== false
       ? [
           {
             path: 'knowledge',
-            element: <KnowledgeActivityListingPage />,
+            element: requireObservabilityRead(<KnowledgeActivityListingPage />),
             handle: breadcrumb('Knowledge'),
           },
         ]
       : []),
     {
       path: 'tool',
-      element: <ToolActivityListingPage />,
+      element: requireObservabilityRead(<ToolActivityListingPage />),
       handle: breadcrumb('Tools'),
     },
     {
       path: 'conversation',
-      element: <ConversationActivityListingPage />,
+      element: requireObservabilityRead(<ConversationActivityListingPage />),
       handle: breadcrumb('Conversations'),
     },
     ...(CONFIG.workspace.features?.telemetry !== false
       ? [
           {
             path: 'traces',
-            element: <TraceExplorerPage />,
+            element: requireObservabilityRead(<TraceExplorerPage />),
             handle: breadcrumb('Traces'),
           },
         ]

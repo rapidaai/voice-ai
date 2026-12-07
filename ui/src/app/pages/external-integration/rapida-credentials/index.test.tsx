@@ -1,10 +1,16 @@
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ProjectCredentialPage } from './index';
 import { AuthContext } from '@/context/auth-context';
 import { listProjectCredentials, revokeProjectCredential } from '@/clients';
 import toast from 'react-hot-toast/headless';
+import { Permission, type PermissionKey } from '@/access';
+import developmentConfig from '@/configs/config.development.json';
+import { ThemeProvider } from '@/theme/theme-provider';
+import type { ThemeManifest } from '@/theme/types';
+
+const theme = developmentConfig.theme as unknown as ThemeManifest;
 
 jest.mock('@/clients', () => ({
   listProjectCredentials: jest.fn(),
@@ -63,19 +69,56 @@ const response = (
   getPaginated: () => ({ getTotalitem: () => total }),
 });
 
-function renderPage() {
-  const currentProject = { id: 'project-1' };
-  return render(
-    <AuthContext.Provider
-      value={
-        {
-          getCurrentProject: () => currentProject,
-        } as any
-      }
-    >
-      <ProjectCredentialPage />
-    </AuthContext.Provider>,
+type PagePermissions = {
+  organizationPermissions?: PermissionKey[];
+  projectPermissions?: PermissionKey[];
+};
+
+function pageWithPermissions({
+  organizationPermissions = [],
+  projectPermissions = [
+    Permission.ProjectAccessManage,
+    Permission.ProjectAccessTokensRevoke,
+  ],
+}: PagePermissions = {}) {
+  const currentOrganization = {
+    rolesList: [
+      {
+        permissionsList: organizationPermissions.map(key => ({ key })),
+      },
+    ],
+  };
+  const currentProject = {
+    id: 'project-1',
+    rolesList: [
+      {
+        permissionsList: projectPermissions.map(key => ({ key })),
+      },
+    ],
+  };
+  return (
+    <ThemeProvider theme={theme}>
+      <AuthContext.Provider
+        value={
+          {
+            getCurrentOrganization: () => currentOrganization,
+            getCurrentProject: () => currentProject,
+          } as any
+        }
+      >
+        <ProjectCredentialPage />
+      </AuthContext.Provider>
+    </ThemeProvider>
   );
+}
+
+function renderPage(permissions: PagePermissions = {}) {
+  const result = render(pageWithPermissions(permissions));
+  return {
+    ...result,
+    updatePermissions: (nextPermissions: PagePermissions) =>
+      result.rerender(pageWithPermissions(nextPermissions)),
+  };
 }
 
 describe('ProjectCredentialPage', () => {
@@ -129,6 +172,74 @@ describe('ProjectCredentialPage', () => {
         criteria: [],
       }),
     );
+  });
+
+  it('keeps the inventory visible without offering an unauthorized revoke', async () => {
+    renderPage({
+      projectPermissions: [Permission.ProjectAccessManage],
+    });
+
+    expect(await screen.findByText('Web widget')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Revoke Web widget' }),
+    ).not.toBeInTheDocument();
+    expect(revokeProjectCredential).not.toHaveBeenCalled();
+  });
+
+  it('clears a pending revoke when its access is removed', async () => {
+    const user = userEvent.setup();
+    const page = renderPage();
+
+    await screen.findByText('Web widget');
+    await user.click(screen.getByRole('button', { name: 'Revoke Web widget' }));
+    expect(
+      screen.getByText(
+        'Applications using "Web widget" will lose access immediately.',
+      ),
+    ).toBeInTheDocument();
+
+    page.updatePermissions({
+      projectPermissions: [Permission.ProjectAccessManage],
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByText(
+          'Applications using "Web widget" will lose access immediately.',
+        ),
+      ).not.toBeInTheDocument(),
+    );
+
+    page.updatePermissions({
+      projectPermissions: [
+        Permission.ProjectAccessManage,
+        Permission.ProjectAccessTokensRevoke,
+      ],
+    });
+    expect(await screen.findByText('Web widget')).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        'Applications using "Web widget" will lose access immediately.',
+      ),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows loading while the initial credential request is pending', async () => {
+    let completeList:
+      | ((error: null, result: ReturnType<typeof response>) => void)
+      | undefined;
+    (listProjectCredentials as jest.Mock).mockImplementation(({ callback }) => {
+      completeList = callback;
+    });
+    renderPage();
+
+    await waitFor(() =>
+      expect(listProjectCredentials).toHaveBeenCalledTimes(1),
+    );
+    expect(screen.getByRole('table')).toHaveClass('cds--skeleton');
+    expect(screen.queryByText('No project API keys')).not.toBeInTheDocument();
+
+    act(() => completeList?.(null, response()));
+    expect(await screen.findByText('Web widget')).toBeInTheDocument();
   });
 
   it('opens the shared role selector and refreshes after creation', async () => {
@@ -293,7 +404,7 @@ describe('ProjectCredentialPage', () => {
     );
   });
 
-  it('shows revoke without a console permission projection and confirms by name', async () => {
+  it('shows an authorized revoke and confirms by name', async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(

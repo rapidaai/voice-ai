@@ -11,6 +11,8 @@ import { Project } from '../project';
 import { Roles } from '../roles';
 import { Team } from '../team';
 import { Vault } from '../vault';
+import { AuthContext } from '@/context/auth-context';
+import { Permission, type PermissionKey } from '@/access';
 
 let mockOpen = true;
 let mockWorkspaceFeatures: Record<string, boolean> = {};
@@ -27,8 +29,48 @@ jest.mock('@/app/components/ui/primitives/text', () => ({
   Text: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-const renderAtPath = (path: string, element: React.ReactElement) =>
-  render(<MemoryRouter initialEntries={[path]}>{element}</MemoryRouter>);
+const renderAtPath = (
+  path: string,
+  element: React.ReactElement,
+  organizationPermissions: PermissionKey[] = [
+    Permission.OrganizationMembersRead,
+    Permission.OrganizationProjectsRead,
+    Permission.OrganizationRolesRead,
+  ],
+  projectPermissions: PermissionKey[] = [
+    Permission.ProjectAccessManage,
+    Permission.ProjectResourcesRead,
+    Permission.ProjectObservabilityRead,
+  ],
+) =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <AuthContext.Provider
+        value={
+          {
+            getCurrentOrganization: () => ({
+              rolesList: [
+                {
+                  permissionsList: organizationPermissions.map(key => ({
+                    key,
+                  })),
+                },
+              ],
+            }),
+            getCurrentProject: () => ({
+              rolesList: [
+                {
+                  permissionsList: projectPermissions.map(key => ({ key })),
+                },
+              ],
+            }),
+          } as never
+        }
+      >
+        {element}
+      </AuthContext.Provider>
+    </MemoryRouter>,
+  );
 
 describe('sidebar navigation items', () => {
   beforeEach(() => {
@@ -112,6 +154,61 @@ describe('sidebar navigation items', () => {
     expect(
       screen.getByRole('link', { name: /Conversation logs/i }),
     ).toHaveAttribute('href', '/logs/conversation');
+  });
+
+  it('hides organization and project credential links without read access', () => {
+    renderAtPath(
+      '/integration/personal-credential',
+      <>
+        <Team />
+        <Project />
+        <Roles />
+        <Vault />
+      </>,
+      [],
+      [],
+    );
+
+    expect(
+      screen.queryByRole('link', { name: /Users and Teams/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /Projects/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /Roles & Permissions/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /Project Credential/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Personal Token/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('hides deployment and observability links without project read access', () => {
+    renderAtPath(
+      '/dashboard',
+      <>
+        <Deployment />
+        <Observability />
+      </>,
+      [],
+      [],
+    );
+
+    expect(
+      screen.queryByRole('link', { name: /Assistants/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /Endpoints/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /Trace/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /Conversation logs/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('hides observability links for disabled feature flags', () => {

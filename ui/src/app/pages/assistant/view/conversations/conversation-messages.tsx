@@ -13,6 +13,7 @@ import {
   typographyClassNames,
 } from '@/app/components/ui/primitives';
 import { Tag, DefinitionTooltip } from '@/app/components/ui/primitives/carbon';
+import { Access, ConsoleAccess } from '@/access';
 import { getStatusMetric } from '@/utils/metadata';
 import { CarbonStatusIndicator } from '@/app/components/ui/feedback';
 import { toHumanReadableDateTime } from '@/utils/date';
@@ -139,13 +140,15 @@ export const ConversationMessages: FC<{
             onClick={get}
           />
           <div className="w-px h-4 bg-layer " />
-          <GhostButton
-            size="sm"
-            hasIconOnly
-            renderIcon={Download}
-            iconDescription="Export CSV"
-            onClick={downloadAllMessages}
-          />
+          <Access requirements={[ConsoleAccess.project.conversations.export]}>
+            <GhostButton
+              size="sm"
+              hasIconOnly
+              renderIcon={Download}
+              iconDescription="Export CSV"
+              onClick={downloadAllMessages}
+            />
+          </Access>
         </div>
       </div>
 

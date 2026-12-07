@@ -1,16 +1,10 @@
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { Helmet } from '@/app/components/app-shell/helmet';
-import {
-  ArchiveProjectResponse,
-  GetAllProjectResponse,
-  Project,
-  ServiceError,
-} from '@rapidaai/react';
-import { CreateProjectDialog } from '@/app/components/dialogs/workspace';
+import { GetAllProjectResponse, Project, ServiceError } from '@rapidaai/react';
 import { useCredential } from '@/hooks/use-credential';
 import toast from 'react-hot-toast/headless';
 import { Pagination, Text } from '@/app/components/ui/primitives';
-import { Add, Edit, Folders, Renew, TrashCan } from '@carbon/icons-react';
+import { Folders, Renew } from '@carbon/icons-react';
 import {
   DataTable,
   DataTableSkeleton,
@@ -21,7 +15,6 @@ import {
   TableBody,
   TableCell,
   TableToolbar,
-  TableBatchAction,
   TableBatchActions,
   TableToolbarContent,
   Button,
@@ -35,16 +28,20 @@ import {
   PageHeaderStickyToolbar,
 } from '@/app/components/layout/page-header';
 import { TableSection } from '@/app/components/layout/sections/table-section';
-import { ConfirmDeleteDialog } from '@/app/components/dialogs/shared';
 import { AuthContext } from '@/context/auth-context';
-import { UpdateProjectDialog } from '@/app/components/dialogs/workspace';
 import { CarbonIconIndicator } from '@/app/components/ui/feedback';
-import { deleteWorkspaceProject, listWorkspaceProjects } from '@/clients';
+import { listWorkspaceProjects } from '@/clients';
 import { EmptyState } from '@/app/components/ui/feedback';
 import {
   ProjectQuerySearch,
   type OrganizationProjectSearchFilter,
 } from './project-query-search';
+import { Access, ConsoleAccess } from '@/access';
+import {
+  ArchiveProjectAction,
+  CreateProjectAction,
+  UpdateProjectAction,
+} from './project-actions';
 
 const headers = [
   { key: 'name', header: 'Name' },
@@ -57,7 +54,6 @@ const headers = [
 const skeletonHeaders = [{ key: 'select', header: '' }, ...headers];
 
 export function ProjectPage() {
-  const [createProjectModalOpen, setCreateProjectModalOpen] = useState(false);
   const [userId, token, , organizationId] = useCredential();
   const [projects, setProjects] = useState<Project[]>([]);
   const [isFetching, setIsFetching] = useState(true);
@@ -69,10 +65,6 @@ export function ProjectPage() {
   const [searchFilters, setSearchFilters] = useState<
     OrganizationProjectSearchFilter[]
   >([]);
-  const [projectPendingDelete, setProjectPendingDelete] =
-    useState<Project | null>(null);
-  const [projectPendingUpdate, setProjectPendingUpdate] =
-    useState<Project | null>(null);
   const { getProjects } = useContext(AuthContext);
   const authenticatedProjects = getProjects?.();
 
@@ -120,27 +112,6 @@ export function ProjectPage() {
   useEffect(() => {
     getAllProject(page, pageSize, criteria);
   }, [getAllProject, page, pageSize, criteria]);
-
-  const onDeleteProject = (projectId: string) => {
-    deleteWorkspaceProject({
-      projectId,
-      auth: { organizationId, token, userId },
-      callback: (
-        err: ServiceError | null,
-        apr: ArchiveProjectResponse | null,
-      ) => {
-        if (err) {
-          setProjectPendingDelete(null);
-          return;
-        }
-        if (apr?.getSuccess()) {
-          const newList = projects?.filter(p => p.getId() !== apr.getId());
-          setProjects(newList);
-          setProjectPendingDelete(null);
-        }
-      },
-    });
-  };
 
   const tableRows = projects.map(project => ({
     id: project.getId(),
@@ -191,14 +162,12 @@ export function ProjectPage() {
           </Text>
         }
         pageActions={
-          <Button
-            className="w-full md:w-auto"
-            size="md"
-            renderIcon={Add}
-            onClick={() => setCreateProjectModalOpen(true)}
-          >
-            Create new project
-          </Button>
+          <Access requirements={[ConsoleAccess.organization.projects.create]}>
+            <CreateProjectAction
+              variant="header"
+              onCreated={() => getAllProject(page, pageSize, criteria)}
+            />
+          </Access>
         }
       />
       {isFetching ? (
@@ -243,26 +212,36 @@ export function ProjectPage() {
                           {...batchActionProps}
                           shouldShowBatchActions
                         >
-                          <TableBatchAction
-                            renderIcon={Edit}
-                            iconDescription="Edit"
-                            onClick={() => {
-                              setProjectPendingUpdate(selectedProject);
-                              batchActionProps.onCancel();
-                            }}
+                          <Access
+                            requirements={[ConsoleAccess.project.update]}
+                            projectId={selectedProject.getId()}
                           >
-                            Edit
-                          </TableBatchAction>
-                          <TableBatchAction
-                            renderIcon={TrashCan}
-                            iconDescription="Delete"
-                            onClick={() => {
-                              setProjectPendingDelete(selectedProject);
-                              batchActionProps.onCancel();
-                            }}
+                            <UpdateProjectAction
+                              project={selectedProject}
+                              onActionStart={batchActionProps.onCancel}
+                              onCompleted={() =>
+                                getAllProject(page, pageSize, criteria)
+                              }
+                            />
+                          </Access>
+                          <Access
+                            requirements={[ConsoleAccess.project.archive]}
+                            projectId={selectedProject.getId()}
                           >
-                            Delete
-                          </TableBatchAction>
+                            <ArchiveProjectAction
+                              project={selectedProject}
+                              onActionStart={batchActionProps.onCancel}
+                              onCompleted={() =>
+                                setProjects(current =>
+                                  current.filter(
+                                    project =>
+                                      project.getId() !==
+                                      selectedProject.getId(),
+                                  ),
+                                )
+                              }
+                            />
+                          </Access>
                         </TableBatchActions>
                       )}
                       <TableToolbarContent>
@@ -382,22 +361,33 @@ export function ProjectPage() {
                     </>
                   ) : (
                     <div className="flex flex-1 items-center justify-center">
-                      <EmptyState
-                        icon={Folders}
-                        title={
-                          searchFilters.length > 0
-                            ? 'No projects found'
-                            : 'No projects'
-                        }
-                        subtitle={
-                          searchFilters.length > 0
-                            ? 'No projects match your current filters.'
-                            : 'Create a project to organize assistants, endpoints, credentials, and collaborators.'
-                        }
-                        action="Create new project"
-                        actionIcon={Add}
-                        onAction={() => setCreateProjectModalOpen(true)}
-                      />
+                      {searchFilters.length > 0 ? (
+                        <EmptyState
+                          icon={Folders}
+                          title="No projects found"
+                          subtitle="No projects match your current filters."
+                        />
+                      ) : (
+                        <Access
+                          requirements={[
+                            ConsoleAccess.organization.projects.create,
+                          ]}
+                          fallback={
+                            <EmptyState
+                              icon={Folders}
+                              title="No projects"
+                              subtitle="No projects are available in this organization."
+                            />
+                          }
+                        >
+                          <CreateProjectAction
+                            variant="empty"
+                            onCreated={() =>
+                              getAllProject(page, pageSize, criteria)
+                            }
+                          />
+                        </Access>
+                      )}
                     </div>
                   )}
                 </>
@@ -406,50 +396,6 @@ export function ProjectPage() {
           </DataTable>
         </TableSection>
       )}
-      <CreateProjectDialog
-        modalOpen={createProjectModalOpen}
-        setModalOpen={setCreateProjectModalOpen}
-        afterCreateProject={() => {
-          getAllProject(page, pageSize, criteria);
-        }}
-      />
-      {projectPendingUpdate && (
-        <UpdateProjectDialog
-          existingProject={projectPendingUpdate.toObject()}
-          modalOpen={Boolean(projectPendingUpdate)}
-          setModalOpen={open => {
-            if (!open) {
-              setProjectPendingUpdate(null);
-            }
-          }}
-          afterUpdateProject={() => {
-            setProjectPendingUpdate(null);
-            getAllProject(page, pageSize, criteria);
-          }}
-        />
-      )}
-      <ConfirmDeleteDialog
-        showing={Boolean(projectPendingDelete)}
-        title="Delete project"
-        content={
-          projectPendingDelete
-            ? `This will delete "${projectPendingDelete.getName()}". Type the project name to confirm.`
-            : ''
-        }
-        objectName={projectPendingDelete?.getName() || ''}
-        confirmText="Delete project"
-        onConfirm={() => {
-          if (projectPendingDelete) {
-            onDeleteProject(projectPendingDelete.getId());
-          }
-        }}
-        onCancel={() => {
-          setProjectPendingDelete(null);
-        }}
-        onClose={() => {
-          setProjectPendingDelete(null);
-        }}
-      />
     </div>
   );
 }

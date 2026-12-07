@@ -208,6 +208,11 @@ jest.mock('react-hot-toast/headless', () => ({
   error: jest.fn(),
 }));
 
+jest.mock('@/access', () => ({
+  ...jest.requireActual('@/access'),
+  Access: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
 const makeTimestamp = (date: Date) => ({
   getSeconds: () => Math.floor(date.getTime() / 1000),
   getNanos: () => 0,

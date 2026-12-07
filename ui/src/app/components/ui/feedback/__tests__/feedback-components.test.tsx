@@ -298,7 +298,7 @@ describe('feedback components', () => {
         .getByRole('heading', { name: 'Access denied' })
         .closest('.c4p--empty-state-type--unauthorized'),
     ).toBeInTheDocument();
-    expect(screen.getByTestId('button-icon')).toBeInTheDocument();
+    expect(screen.queryByTestId('button-icon')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Go back' }));
 

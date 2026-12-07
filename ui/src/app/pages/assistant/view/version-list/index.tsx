@@ -32,6 +32,7 @@ import {
 } from '@/app/components/ui/primitives/carbon';
 import { Add, Copy, Checkmark, Rocket, Renew } from '@carbon/icons-react';
 import { IconIndicator } from '@/app/components/ui/primitives/carbon';
+import { Access, ConsoleAccess } from '@/access';
 
 interface VersionProps {
   assistant: Assistant;
@@ -308,18 +309,22 @@ export function Version(props: VersionProps) {
                     {...batchActionProps}
                     shouldShowBatchActions
                   >
-                    <TableBatchAction
-                      renderIcon={Rocket}
-                      iconDescription="Deploy Version"
-                      onClick={() => {
-                        setPendingDeployment({
-                          assistantProvider: selectedVersion.data.deployType,
-                          assistantProviderId: selectedVersion.data.id,
-                        });
-                      }}
+                    <Access
+                      requirements={[ConsoleAccess.project.resources.update]}
                     >
-                      Deploy Version
-                    </TableBatchAction>
+                      <TableBatchAction
+                        renderIcon={Rocket}
+                        iconDescription="Deploy Version"
+                        onClick={() => {
+                          setPendingDeployment({
+                            assistantProvider: selectedVersion.data.deployType,
+                            assistantProviderId: selectedVersion.data.id,
+                          });
+                        }}
+                      >
+                        Deploy Version
+                      </TableBatchAction>
+                    </Access>
                   </TableBatchActions>
                 )}
                 <TableToolbarContent>
@@ -335,9 +340,13 @@ export function Version(props: VersionProps) {
                     onClick={refresh}
                     tooltipPosition="bottom"
                   />
-                  <Button renderIcon={Add} onClick={goToCreateVersion}>
-                    Add new version
-                  </Button>
+                  <Access
+                    requirements={[ConsoleAccess.project.resources.create]}
+                  >
+                    <Button renderIcon={Add} onClick={goToCreateVersion}>
+                      Add new version
+                    </Button>
+                  </Access>
                 </TableToolbarContent>
               </TableToolbar>
 
@@ -447,28 +456,30 @@ export function Version(props: VersionProps) {
                 }}
               />
 
-              <ConfirmDialog
-                showing={pendingDeployment !== null}
-                type="info"
-                title="Deploy version?"
-                content={
-                  pendingDeployment
-                    ? `Deploying vrsn_${pendingDeployment.assistantProviderId} will replace the version currently in use.`
-                    : ''
-                }
-                confirmText="Deploy"
-                cancelText="Cancel"
-                onConfirm={() => {
-                  if (!pendingDeployment) return;
-                  const { assistantProvider, assistantProviderId } =
-                    pendingDeployment;
-                  setPendingDeployment(null);
-                  batchActionProps.onCancel();
-                  deployRevision(assistantProvider, assistantProviderId);
-                }}
-                onCancel={() => setPendingDeployment(null)}
-                onClose={() => setPendingDeployment(null)}
-              />
+              <Access requirements={[ConsoleAccess.project.resources.update]}>
+                <ConfirmDialog
+                  showing={pendingDeployment !== null}
+                  type="info"
+                  title="Deploy version?"
+                  content={
+                    pendingDeployment
+                      ? `Deploying vrsn_${pendingDeployment.assistantProviderId} will replace the version currently in use.`
+                      : ''
+                  }
+                  confirmText="Deploy"
+                  cancelText="Cancel"
+                  onConfirm={() => {
+                    if (!pendingDeployment) return;
+                    const { assistantProvider, assistantProviderId } =
+                      pendingDeployment;
+                    setPendingDeployment(null);
+                    batchActionProps.onCancel();
+                    deployRevision(assistantProvider, assistantProviderId);
+                  }}
+                  onCancel={() => setPendingDeployment(null)}
+                  onClose={() => setPendingDeployment(null)}
+                />
+              </Access>
             </>
           );
         }}

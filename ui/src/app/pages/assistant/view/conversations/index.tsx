@@ -51,6 +51,7 @@ import {
   Phone,
   Chat,
 } from '@carbon/icons-react';
+import { Access, ConsoleAccess } from '@/access';
 import { SessionQuerySearch } from './session-query-search';
 
 interface ConversationProps {
@@ -181,14 +182,16 @@ export function Conversations({ currentAssistant }: ConversationProps) {
             onChange={setQuerySearchValue}
             onApply={assistantConversationListAction.setCriterias}
           />
-          <IconOnlyButton
-            kind="ghost"
-            size="lg"
-            renderIcon={Download}
-            iconDescription="Export as CSV"
-            isLoading={downloading}
-            onClick={() => onDownloadAllConversation()}
-          />
+          <Access requirements={[ConsoleAccess.project.conversations.export]}>
+            <IconOnlyButton
+              kind="ghost"
+              size="lg"
+              renderIcon={Download}
+              iconDescription="Export as CSV"
+              isLoading={downloading}
+              onClick={() => onDownloadAllConversation()}
+            />
+          </Access>
           <IconOnlyButton
             kind="ghost"
             size="lg"

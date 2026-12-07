@@ -13,12 +13,10 @@ import {
   PageHeaderStickyToolbar,
 } from '@/app/components/layout/page-header';
 import {
-  Add,
   ApiKey,
   Checkmark,
   Copy,
   Renew,
-  Unlink,
   View,
   ViewOff,
 } from '@carbon/icons-react';
@@ -45,7 +43,6 @@ import {
   GhostButton,
   IconOnlyButton,
   Pagination,
-  PrimaryButton,
   Text,
   typographyClassNames,
 } from '@/app/components/ui/primitives';
@@ -53,13 +50,14 @@ import {
   ScrollableTableSection,
   TableSection,
 } from '@/app/components/layout/sections/table-section';
-import { ConfirmDeleteDialog } from '@/app/components/dialogs/shared';
-import { listProjectCredentials, revokeProjectCredential } from '@/clients';
-import { CreateProjectToken } from '@/app/components/domain/project-credentials/create-project-token';
+import { listProjectCredentials } from '@/clients';
 import {
   ProjectAPIKeyQuerySearch,
   type ProjectAPIKeySearchCriteria,
 } from './project-api-key-query-search';
+import { Access, ConsoleAccess } from '@/access';
+import { ProjectCredentialRevokeAction } from './project-credential-revoke-action';
+import { ProjectCredentialCreateAction } from './project-credential-create-action';
 
 const projectAPIKeyHeaders = [
   { key: 'name', header: 'Name' },
@@ -80,15 +78,12 @@ export function ProjectCredentialPage() {
   const [hasCompletedInitialLoad, setHasCompletedInitialLoad] = useState(false);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [visibleCredentialIds, setVisibleCredentialIds] = useState<Set<string>>(
     new Set(),
   );
   const [copiedCredentialId, setCopiedCredentialId] = useState<string | null>(
     null,
   );
-  const [credentialPendingRevoke, setCredentialPendingRevoke] =
-    useState<ProjectCredential | null>(null);
   const requestSequence = useRef(0);
   const { getCurrentProject } = useContext(AuthContext);
   const currentProject = getCurrentProject?.();
@@ -157,14 +152,19 @@ export function ProjectCredentialPage() {
           </Text>
         }
         pageActions={
-          <PrimaryButton
-            className="w-full md:w-auto"
-            size="md"
-            renderIcon={Add}
-            onClick={() => setIsCreateOpen(true)}
-          >
-            Create API key
-          </PrimaryButton>
+          <Access requirements={[ConsoleAccess.projectAccessTokens.create]}>
+            {currentProject?.id ? (
+              <ProjectCredentialCreateAction
+                projectId={currentProject.id}
+                auth={{ organizationId, token, userId }}
+                variant="header"
+                onCreated={() => {
+                  setPage(1);
+                  setRefresh(value => value + 1);
+                }}
+              />
+            ) : null}
+          </Access>
         }
       />
       {isLoading && !hasCompletedInitialLoad ? (
@@ -213,25 +213,31 @@ export function ProjectCredentialPage() {
               actionIcon={Renew}
               onAction={() => setRefresh(value => value + 1)}
             />
+          ) : rows.length === 0 && criteria.length > 0 ? (
+            <EmptyState icon={ApiKey} title="No API keys match your search." />
           ) : rows.length === 0 ? (
-            <EmptyState
-              icon={ApiKey}
-              title={
-                criteria.length > 0
-                  ? 'No API keys match your search.'
-                  : 'No project API keys'
+            <Access
+              requirements={[ConsoleAccess.projectAccessTokens.create]}
+              fallback={
+                <EmptyState
+                  icon={ApiKey}
+                  title="No project API keys"
+                  subtitle="No API keys are available for this project."
+                />
               }
-              subtitle={
-                criteria.length > 0
-                  ? undefined
-                  : 'Create an API key for an application or tool that needs access to this project.'
-              }
-              action={criteria.length > 0 ? undefined : 'Create API key'}
-              actionIcon={criteria.length > 0 ? undefined : Add}
-              onAction={
-                criteria.length > 0 ? undefined : () => setIsCreateOpen(true)
-              }
-            />
+            >
+              {currentProject?.id ? (
+                <ProjectCredentialCreateAction
+                  projectId={currentProject.id}
+                  auth={{ organizationId, token, userId }}
+                  variant="empty"
+                  onCreated={() => {
+                    setPage(1);
+                    setRefresh(value => value + 1);
+                  }}
+                />
+              ) : null}
+            </Access>
           ) : (
             <>
               <ScrollableTableSection className="shrink-0">
@@ -345,18 +351,44 @@ export function ProjectCredentialPage() {
                                       {credential.getRolename()}
                                     </Tag>
                                   ) : cell.info.header === 'actions' ? (
-                                    <div className="flex items-center gap-0">
-                                      <IconOnlyButton
-                                        size="md"
-                                        kind="ghost"
-                                        renderIcon={Unlink}
-                                        iconDescription={`Revoke ${credential.getName()}`}
-                                        tooltipPosition="bottom"
-                                        onClick={() =>
-                                          setCredentialPendingRevoke(credential)
-                                        }
-                                      />
-                                    </div>
+                                    <Access
+                                      requirements={[
+                                        ConsoleAccess.projectAccessTokens
+                                          .revoke,
+                                      ]}
+                                    >
+                                      {currentProject?.id ? (
+                                        <ProjectCredentialRevokeAction
+                                          credential={credential}
+                                          projectId={currentProject.id}
+                                          auth={{
+                                            organizationId,
+                                            token,
+                                            userId,
+                                          }}
+                                          page={page}
+                                          pageSize={pageSize}
+                                          criteria={criteria}
+                                          onRevoked={() => {
+                                            if (
+                                              credentials.length === 1 &&
+                                              page > 1
+                                            ) {
+                                              setPage(value => value - 1);
+                                            } else {
+                                              setRefresh(value => value + 1);
+                                            }
+                                          }}
+                                          onInventoryConfirmed={(
+                                            nextCredentials,
+                                            nextTotalItems,
+                                          ) => {
+                                            setCredentials(nextCredentials);
+                                            setTotalItems(nextTotalItems);
+                                          }}
+                                        />
+                                      ) : null}
+                                    </Access>
                                   ) : (
                                     cell.value
                                   )}
@@ -384,86 +416,6 @@ export function ProjectCredentialPage() {
             </>
           )}
         </TableSection>
-      )}
-
-      {currentProject?.id && (
-        <CreateProjectToken
-          open={isCreateOpen}
-          projectId={currentProject.id}
-          auth={{ organizationId, token, userId }}
-          onClose={() => setIsCreateOpen(false)}
-          onCreated={() => {
-            setPage(1);
-            setRefresh(value => value + 1);
-          }}
-        />
-      )}
-      {credentialPendingRevoke && currentProject?.id && (
-        <ConfirmDeleteDialog
-          showing
-          title="Revoke API key"
-          content={`Applications using "${credentialPendingRevoke.getName()}" will lose access immediately.`}
-          confirmText="Revoke API key"
-          objectName={credentialPendingRevoke.getName()}
-          onClose={() => setCredentialPendingRevoke(null)}
-          onCancel={() => setCredentialPendingRevoke(null)}
-          onConfirm={() => {
-            const revokedCredential = credentialPendingRevoke;
-            revokeProjectCredential({
-              projectId: currentProject.id,
-              credentialId: revokedCredential.getId(),
-              auth: { organizationId, token, userId },
-              callback: (revokeError, response) => {
-                if (response?.getSuccess()) {
-                  setCredentialPendingRevoke(null);
-                  toast.success('API key was revoked.');
-                  if (credentials.length === 1 && page > 1) {
-                    setPage(value => value - 1);
-                  } else {
-                    setRefresh(value => value + 1);
-                  }
-                  return;
-                }
-                if (!revokeError) {
-                  toast.error(
-                    response?.getError()?.getHumanmessage() ||
-                      'API key could not be revoked. Try again.',
-                  );
-                  return;
-                }
-                listProjectCredentials({
-                  projectId: currentProject.id,
-                  page,
-                  pageSize,
-                  criteria,
-                  auth: { organizationId, token, userId },
-                  callback: (_, listResponse) => {
-                    if (listResponse?.getSuccess()) {
-                      const nextCredentials = listResponse.getDataList();
-                      setCredentials(nextCredentials);
-                      setTotalItems(
-                        listResponse.getPaginated()?.getTotalitem() || 0,
-                      );
-                      if (
-                        !nextCredentials.some(
-                          current =>
-                            current.getId() === revokedCredential.getId(),
-                        )
-                      ) {
-                        setCredentialPendingRevoke(null);
-                        toast.success('API key was revoked.');
-                        return;
-                      }
-                    }
-                    toast.error(
-                      'API key revocation could not be confirmed. Try again.',
-                    );
-                  },
-                });
-              },
-            });
-          }}
-        />
       )}
     </div>
   );

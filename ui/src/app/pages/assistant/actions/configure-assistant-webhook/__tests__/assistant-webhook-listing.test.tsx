@@ -5,6 +5,11 @@ import '@testing-library/jest-dom';
 import { ConfigureAssistantWebhookPage } from '@/app/pages/assistant/actions/configure-assistant-webhook';
 import { useAssistantWebhookPageStore } from '@/stores/assistant/actions';
 
+jest.mock('@/access', () => ({
+  ...jest.requireActual('@/access/console-access'),
+  Access: ({ children }: any) => children,
+}));
+
 const mockGetAssistantWebhook = jest.fn();
 const mockDeleteAssistantWebhook = jest.fn();
 const mockShowLoader = jest.fn();

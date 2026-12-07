@@ -5,6 +5,11 @@ import '@testing-library/jest-dom';
 
 import { Overview } from '@/app/pages/assistant/view/overview';
 
+jest.mock('@/access', () => ({
+  ...jest.requireActual('@/access/console-access'),
+  Access: ({ children }: any) => children,
+}));
+
 const mockGoToCreateAssistantVersion = jest.fn();
 const mockGoToDeploymentAssistant = jest.fn();
 let mockLoading = false;

@@ -6,6 +6,7 @@ import {
   Button,
   HeaderGlobalBar,
 } from '@/app/components/ui/primitives/carbon';
+import { Access, type AccessRequirements } from '@/access';
 
 interface ResourceDetailHeaderProps {
   collectionHref: string;
@@ -17,6 +18,7 @@ interface ResourceDetailHeaderProps {
     icon: CarbonIconType;
     onClick: () => void;
   };
+  primaryActionRequirements?: AccessRequirements;
   resourceMetadata?: ReactNode;
   secondaryActions?: ReactNode;
   testId?: string;
@@ -28,10 +30,24 @@ export function ResourceDetailHeader({
   resourceName,
   actionsLabel,
   primaryAction,
+  primaryActionRequirements,
   resourceMetadata,
   secondaryActions,
   testId,
 }: ResourceDetailHeaderProps) {
+  const primaryActionButton = (
+    <Button
+      aria-label={primaryAction.label}
+      kind="primary"
+      size="lg"
+      renderIcon={primaryAction.icon}
+      className="h-full! min-h-full! items-center justify-center whitespace-nowrap"
+      onClick={primaryAction.onClick}
+    >
+      {primaryAction.label}
+    </Button>
+  );
+
   return (
     <header
       data-resource-detail-header
@@ -55,16 +71,13 @@ export function ResourceDetailHeader({
         className="h-full items-center"
       >
         {secondaryActions}
-        <Button
-          aria-label={primaryAction.label}
-          kind="primary"
-          size="lg"
-          renderIcon={primaryAction.icon}
-          className="h-full! min-h-full! items-center justify-center whitespace-nowrap"
-          onClick={primaryAction.onClick}
-        >
-          {primaryAction.label}
-        </Button>
+        {primaryActionRequirements ? (
+          <Access requirements={primaryActionRequirements}>
+            {primaryActionButton}
+          </Access>
+        ) : (
+          primaryActionButton
+        )}
       </HeaderGlobalBar>
     </header>
   );

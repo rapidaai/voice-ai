@@ -18,6 +18,7 @@ import {
 } from 'recharts';
 
 import { listEndpointLogs } from '@/clients/endpoint.client';
+import { Access, ConsoleAccess } from '@/access';
 import { useCredential } from '@/hooks/use-credential';
 import { toDate, toDateString } from '@/utils/date';
 import { getTotalTokenMetric } from '@/utils/metadata';
@@ -523,16 +524,18 @@ export function EndpointActivityDashboard({
                 Run this endpoint in the playground. Its status, latency, and
                 token usage will appear here.
               </p>
-              <div className="mt-6">
-                <Button
-                  kind="tertiary"
-                  size="sm"
-                  renderIcon={Play}
-                  onClick={onOpenPlayground}
-                >
-                  Open playground
-                </Button>
-              </div>
+              <Access requirements={[ConsoleAccess.project.runtime.invoke]}>
+                <div className="mt-6">
+                  <Button
+                    kind="tertiary"
+                    size="sm"
+                    renderIcon={Play}
+                    onClick={onOpenPlayground}
+                  >
+                    Open playground
+                  </Button>
+                </div>
+              </Access>
             </div>
           ) : (
             <div

@@ -2,7 +2,6 @@ import { ErrorEmptyState } from '@carbon/ibm-products/lib/components/EmptyStates
 import { NotFoundEmptyState } from '@carbon/ibm-products/lib/components/EmptyStates/NotFoundEmptyState/NotFoundEmptyState';
 import { UnauthorizedEmptyState } from '@carbon/ibm-products/lib/components/EmptyStates/UnauthorizedEmptyState/UnauthorizedEmptyState';
 import type { EmptyStateAction } from '@carbon/ibm-products/lib/components/EmptyStates/EmptyState';
-import { ArrowLeft } from '@carbon/icons-react';
 import { cn } from '@/utils';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -22,7 +21,7 @@ export function ErrorContainer({
   description,
   actionLabel,
   onAction,
-  actionIcon = ArrowLeft,
+  actionIcon = null,
   className,
 }: ErrorContainerProps) {
   const { resolvedMode } = useTheme();

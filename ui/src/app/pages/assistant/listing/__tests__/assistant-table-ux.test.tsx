@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 
 import SingleAssistant from '@/app/pages/assistant/listing/single-assistant';
+import { Permission, type PermissionKey } from '@/access';
+import { AuthContext } from '@/context/auth-context';
 
 const mockGoToAssistant = jest.fn();
 const mockGoToManageAssistant = jest.fn();
@@ -100,13 +102,36 @@ const makeAssistant = (overrides: Record<string, any> = {}) =>
     ...overrides,
   }) as any;
 
-const renderAssistantRow = (assistant = makeAssistant()) =>
+const renderAssistantRow = (
+  assistant = makeAssistant(),
+  permissions: PermissionKey[] = [
+    Permission.ProjectResourcesRead,
+    Permission.ProjectResourcesCreate,
+    Permission.ProjectDeploymentsRead,
+    Permission.ProjectDeploymentsManage,
+  ],
+) =>
   render(
-    <table>
-      <tbody>
-        <SingleAssistant assistant={assistant} />
-      </tbody>
-    </table>,
+    <AuthContext.Provider
+      value={
+        {
+          getCurrentOrganization: () => ({ rolesList: [] }),
+          getCurrentProject: () => ({
+            rolesList: [
+              {
+                permissionsList: permissions.map(key => ({ key })),
+              },
+            ],
+          }),
+        } as never
+      }
+    >
+      <table>
+        <tbody>
+          <SingleAssistant assistant={assistant} />
+        </tbody>
+      </table>
+    </AuthContext.Provider>,
   );
 
 describe('assistant listing table UX', () => {
@@ -184,5 +209,32 @@ describe('assistant listing table UX', () => {
       screen.getByRole('button', { name: 'Create new version' }),
     );
     expect(mockGoToCreateAssistantVersion).toHaveBeenCalledWith('assistant-1');
+  });
+
+  it('hides create and deployment setup actions from resource-read-only users', () => {
+    renderAssistantRow(
+      makeAssistant({
+        getApideployment: () => null,
+        getDebuggerdeployment: () => null,
+      }),
+      [Permission.ProjectResourcesRead],
+    );
+
+    expect(screen.getByRole('button', { name: 'View detail' })).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Set up deployment' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Create new version' }),
+    ).toBeNull();
+  });
+
+  it('hides existing deployment navigation without deployment read access', () => {
+    renderAssistantRow(makeAssistant(), [Permission.ProjectResourcesRead]);
+
+    expect(screen.getByRole('button', { name: 'View detail' })).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Manage deployments' }),
+    ).toBeNull();
   });
 });
