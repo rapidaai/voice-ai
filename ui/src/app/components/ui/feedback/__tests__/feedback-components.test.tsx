@@ -558,6 +558,8 @@ describe('feedback components', () => {
 
     const wrapper = screen.getByText('Saved').closest('.absolute');
     expect(wrapper).toBeInTheDocument();
+    expect(wrapper).toHaveClass('bottom-4', 'z-20');
+    expect(wrapper).not.toHaveClass('z-10');
     await user.hover(wrapper!);
     await user.unhover(wrapper!);
 
