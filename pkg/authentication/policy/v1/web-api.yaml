@@ -746,7 +746,14 @@ grpc:
       binding: project
     permissions: [project.observability.read]
   "/vault_api.VaultService/CreateProviderCredential":
-    authorization: disabled
+    authorization: any_of
+    any_of:
+      - actors: [user]
+        context: project
+        permissions: [organization.provider_credentials.create]
+      - actors: [user]
+        context: project
+        permissions: [project.provider_credentials.create]
   "/vault_api.VaultService/DeleteCredential":
     authorization: disabled
   "/vault_api.VaultService/GetAllOrganizationCredential":

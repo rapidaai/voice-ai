@@ -43,6 +43,7 @@ func TestNewWebAuthorizationPolicyRouteAlternatives(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]int{
+		"/vault_api.VaultService/CreateProviderCredential":     2,
 		"/vault_api.VaultService/GetAllOrganizationCredential": 2,
 		"/web_api.AccessManagementService/ListPermissions":     2,
 		"/web_api.AccessManagementService/ListRoles":           2,
@@ -65,6 +66,73 @@ func TestNewWebAuthorizationPolicyRouteAlternatives(t *testing.T) {
 		if alternative.Authenticated {
 			t.Fatal("ListRoles retained authenticated-only selector alternative")
 		}
+	}
+}
+
+func TestWebProviderCredentialCreationAuthorizationMatrix(t *testing.T) {
+	servicePolicy, err := NewWebAuthorizationPolicy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	routePolicy, exists := servicePolicy.GRPCPolicy("/vault_api.VaultService/CreateProviderCredential")
+	if !exists {
+		t.Fatal("route policy is missing")
+	}
+	wantAlternatives := []authorizer.AlternativePolicy{
+		{
+			Actors:      []authentication.IdentityType{authentication.IdentityUser},
+			Context:     authorizer.ContextProject,
+			Permissions: []authentication.PermissionKey{"organization.provider_credentials.create"},
+		},
+		{
+			Actors:      []authentication.IdentityType{authentication.IdentityUser},
+			Context:     authorizer.ContextProject,
+			Permissions: []authentication.PermissionKey{"project.provider_credentials.create"},
+		},
+	}
+	if routePolicy.Authorization != authorizer.AuthorizationAnyOf || !reflect.DeepEqual(routePolicy.AnyOf, wantAlternatives) {
+		t.Fatalf("route policy = %#v, want alternatives %#v", routePolicy, wantAlternatives)
+	}
+
+	principals := map[string]authentication.Principal{
+		"organization creator": webPolicyUserPrincipal(
+			t, authentication.Tenant{OrganizationID: 8, ProjectID: 9}, "organization.provider_credentials.create",
+		),
+		"project creator": webPolicyUserPrincipal(
+			t, authentication.Tenant{OrganizationID: 8, ProjectID: 9}, "project.provider_credentials.create",
+		),
+		"delegated organization creator": webPolicyDelegatedUserPrincipal(
+			t, authentication.Tenant{OrganizationID: 8, ProjectID: 9}, "organization.provider_credentials.create",
+		),
+		"delegated project creator": webPolicyDelegatedUserPrincipal(
+			t, authentication.Tenant{OrganizationID: 8, ProjectID: 9}, "project.provider_credentials.create",
+		),
+		"organization creator without project": webPolicyUserPrincipal(
+			t, authentication.Tenant{OrganizationID: 8}, "organization.provider_credentials.create",
+		),
+		"unprivileged user":       webPolicyUserPrincipal(t, authentication.Tenant{OrganizationID: 8, ProjectID: 9}),
+		"project credential":      webPolicyProjectPrincipal(t, false),
+		"organization credential": webPolicyOrganizationPrincipal(t),
+		"service":                 webPolicyServicePrincipal(t),
+	}
+	allowed := map[string]bool{
+		"organization creator":           true,
+		"project creator":                true,
+		"delegated organization creator": true,
+		"delegated project creator":      true,
+	}
+	authorization := authorizer.RouteAuthorizer{}
+	for name, principal := range principals {
+		err := authorization.Authorize(&principal, routePolicy)
+		if allowed[name] && err != nil {
+			t.Errorf("%s was denied: %v", name, err)
+		}
+		if !allowed[name] && err == nil {
+			t.Errorf("%s was allowed", name)
+		}
+	}
+	if err := authorization.Authorize(nil, routePolicy); err == nil {
+		t.Error("missing Principal was allowed")
 	}
 }
 

@@ -4135,6 +4135,23 @@
     {
       "api": "web-api",
       "file": "api/web-api/api/vault.go",
+      "handler": "CreateProviderCredential",
+      "route": "/vault_api.VaultService/CreateProviderCredential",
+      "transport": "grpc",
+      "existing_accessor": "Principal",
+      "existing_checks": [
+        "project"
+      ],
+      "allowed_auth_types": [
+        "user"
+      ],
+      "required_contexts": [
+        "project"
+      ]
+    },
+    {
+      "api": "web-api",
+      "file": "api/web-api/api/vault.go",
       "handler": "GetAllOrganizationCredential",
       "route": "/vault_api.VaultService/GetAllOrganizationCredential",
       "transport": "grpc",

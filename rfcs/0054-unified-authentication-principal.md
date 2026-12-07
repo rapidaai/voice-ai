@@ -5,6 +5,8 @@
 - Approved by: Repository owner
 - Date: 2026-11-11
 - Supersedes: RFC 0053 authentication-context, private-sidecar, and effective-permission-resolution ownership only
+- Partially superseded by: [RFC 0116](0116-enable-provider-credential-creation.md) only for
+  `CreateProviderCredential` availability and its recent-MFA prerequisite
 
 ## Context
 

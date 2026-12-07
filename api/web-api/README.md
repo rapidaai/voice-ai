@@ -105,7 +105,7 @@ All currently registered vault operations resolve a Project context.
 
 | API | Required permission |
 | --- | --- |
-| `VaultService/CreateProviderCredential` | Disabled |
+| `VaultService/CreateProviderCredential` | `organization.provider_credentials.create` or `project.provider_credentials.create` for a User in the selected Project |
 | `VaultService/GetAllOrganizationCredential` | `organization.provider_credentials.read_metadata` or `project.provider_credentials.read_metadata` |
 | `VaultService/DeleteCredential` | Disabled |
 | `ConnectService/GeneralConnect` and OAuth connector callbacks under `/v1/connect-*` | Disabled |
@@ -117,8 +117,8 @@ trust boundary. Delegated User and runtime Project subjects require
 credentials alone remain denied. `VaultService/GetOauth2Credential` remains disabled because its
 refresh and persistence contract is not covered by this exception.
 
-No registered Web API currently owns Organization-scoped provider credential lifecycle operations
-or Project credential update and rotate operations.
+No registered Web API currently owns Organization-scoped provider credential storage or Project
+credential update and rotate operations.
 
 ## Project resources
 

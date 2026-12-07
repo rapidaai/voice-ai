@@ -93,3 +93,5 @@ not rewrite the decision. Create and approve a new RFC for a material change, se
 | [0113](0113-direct-endpoint-invocation.md) | Direct Endpoint Invocation | Accepted |
 | [0114](0114-complete-endpoint-log-audit-identity.md) | Complete Endpoint Log Audit Identity | Superseded |
 | [0115](0115-endpoint-log-audit-schema-only.md) | Endpoint Log Audit Schema Only | Accepted |
+| [0116](0116-enable-provider-credential-creation.md) | Enable Provider Credential Creation | Accepted |
+| [0117](0117-remove-unreachable-provider-request-nil-check.md) | Remove Unreachable Provider Request Nil Check | Accepted |
