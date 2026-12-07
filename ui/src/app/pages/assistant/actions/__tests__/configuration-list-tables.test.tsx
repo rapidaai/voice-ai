@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import toast from 'react-hot-toast/headless';
 import { ConfigureAssistantAnalysisPage } from '@/app/pages/assistant/actions/configure-assistant-analysis';
 import { ConfigureAssistantStoragePage } from '@/app/pages/assistant/actions/configure-assistant-storage';
 import { ConfigureAssistantTelemetryPage } from '@/app/pages/assistant/actions/configure-assistant-telemetry';
@@ -17,6 +18,15 @@ jest.mock('@/access', () => ({
 const mockGetAnalysis = jest.fn();
 const mockGetStorage = jest.fn();
 const mockGetTelemetry = jest.fn();
+const mockDeleteAnalysis = jest.fn();
+const mockDeleteStorage = jest.fn();
+const mockDeleteTelemetry = jest.fn();
+const mockUpdateAnalysisEnabled = jest.fn();
+const mockUpdateStorageEnabled = jest.fn();
+const mockUpdateTelemetryEnabled = jest.fn();
+const mockEditAnalysis = jest.fn();
+const mockEditStorage = jest.fn();
+const mockEditTelemetry = jest.fn();
 
 jest.mock('react-router-dom', () => ({
   ...jest.requireActual('react-router-dom'),
@@ -34,11 +44,11 @@ jest.mock('@/hooks/use-credential', () => ({
 jest.mock('@/hooks/use-global-navigator', () => ({
   useGlobalNavigation: () => ({
     goToCreateAssistantAnalysis: jest.fn(),
-    goToEditAssistantAnalysis: jest.fn(),
+    goToEditAssistantAnalysis: mockEditAnalysis,
     goToCreateAssistantStorage: jest.fn(),
-    goToEditAssistantStorage: jest.fn(),
+    goToEditAssistantStorage: mockEditStorage,
     goToCreateAssistantTelemetry: jest.fn(),
-    goToEditAssistantTelemetry: jest.fn(),
+    goToEditAssistantTelemetry: mockEditTelemetry,
   }),
 }));
 
@@ -139,6 +149,8 @@ describe('assistant configuration list tables', () => {
       totalCount: 1,
       criteria: [],
       getAssistantAnalysis: mockGetAnalysis as any,
+      deleteAssistantAnalysis: mockDeleteAnalysis as any,
+      updateAssistantAnalysisEnabled: mockUpdateAnalysisEnabled as any,
     });
     useAssistantStoragePageStore.setState({
       storages: [storage] as any,
@@ -147,6 +159,8 @@ describe('assistant configuration list tables', () => {
       totalCount: 1,
       criteria: [],
       getAssistantStorage: mockGetStorage as any,
+      deleteAssistantStorage: mockDeleteStorage as any,
+      updateAssistantStorageEnabled: mockUpdateStorageEnabled as any,
     });
     useAssistantTelemetryPageStore.setState({
       telemetries: [telemetry] as any,
@@ -155,6 +169,8 @@ describe('assistant configuration list tables', () => {
       totalCount: 1,
       criteria: [],
       getAssistantTelemetry: mockGetTelemetry as any,
+      deleteAssistantTelemetry: mockDeleteTelemetry as any,
+      updateAssistantTelemetryEnabled: mockUpdateTelemetryEnabled as any,
     });
   });
 
@@ -182,6 +198,60 @@ describe('assistant configuration list tables', () => {
   });
 
   it.each([
+    [
+      'analysis',
+      ConfigureAssistantAnalysisPage,
+      mockEditAnalysis,
+      'analysis-1',
+    ],
+    ['storage', ConfigureAssistantStoragePage, mockEditStorage, 'storage-1'],
+    [
+      'telemetry',
+      ConfigureAssistantTelemetryPage,
+      mockEditTelemetry,
+      'telemetry-1',
+    ],
+  ])(
+    'opens the selected %s configuration for editing',
+    async (_, Page, editConfiguration, configurationId) => {
+      const interaction = userEvent.setup();
+      render(<Page />);
+
+      await interaction.click(
+        await screen.findByRole('radio', { name: 'Select row' }),
+      );
+      await interaction.click(screen.getByRole('button', { name: 'Edit' }));
+
+      expect(editConfiguration).toHaveBeenCalledWith(
+        'assistant-1',
+        configurationId,
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Edit' }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    ['analysis', ConfigureAssistantAnalysisPage],
+    ['storage', ConfigureAssistantStoragePage],
+    ['telemetry', ConfigureAssistantTelemetryPage],
+  ])('closes the %s confirmation modal', async (_, Page) => {
+    const interaction = userEvent.setup();
+    render(<Page />);
+
+    await interaction.click(
+      await screen.findByRole('radio', { name: 'Select row' }),
+    );
+    await interaction.click(screen.getByRole('button', { name: 'Delete' }));
+    await interaction.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(
+      screen.queryByRole('button', { name: 'Cancel' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
     ['Analysis', ConfigureAssistantAnalysisPage, mockGetAnalysis],
     ['Storage', ConfigureAssistantStoragePage, mockGetStorage],
     ['Telemetry', ConfigureAssistantTelemetryPage, mockGetTelemetry],
@@ -201,4 +271,168 @@ describe('assistant configuration list tables', () => {
       'overflow-hidden',
     );
   });
+
+  it.each([
+    ['analysis', ConfigureAssistantAnalysisPage, mockGetAnalysis],
+    ['storage', ConfigureAssistantStoragePage, mockGetStorage],
+    ['telemetry', ConfigureAssistantTelemetryPage, mockGetTelemetry],
+  ])('reports a %s configuration loading error', async (_, Page, fetchList) => {
+    fetchList.mockImplementation((...args: any[]) =>
+      args[4]('Configuration unavailable.'),
+    );
+
+    render(<Page />);
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Configuration unavailable.'),
+    );
+  });
+
+  it.each([
+    [
+      'analysis',
+      ConfigureAssistantAnalysisPage,
+      mockDeleteAnalysis,
+      'Analysis deleted successfully',
+    ],
+    [
+      'storage',
+      ConfigureAssistantStoragePage,
+      mockDeleteStorage,
+      'Storage deleted successfully',
+    ],
+    [
+      'telemetry',
+      ConfigureAssistantTelemetryPage,
+      mockDeleteTelemetry,
+      'Telemetry provider deleted successfully',
+    ],
+  ])(
+    'deletes the selected %s configuration after confirmation',
+    async (_, Page, deleteConfiguration, successMessage) => {
+      deleteConfiguration.mockImplementation((...args: any[]) => args[6]());
+      const interaction = userEvent.setup();
+      render(<Page />);
+
+      await interaction.click(
+        await screen.findByRole('radio', { name: 'Select row' }),
+      );
+      await interaction.click(screen.getByRole('button', { name: 'Delete' }));
+      await interaction.click(screen.getByRole('button', { name: 'Delete' }));
+
+      await waitFor(() => expect(deleteConfiguration).toHaveBeenCalledTimes(1));
+      expect(toast.success).toHaveBeenCalledWith(successMessage);
+    },
+  );
+
+  it.each([
+    [
+      'analysis',
+      ConfigureAssistantAnalysisPage,
+      mockUpdateAnalysisEnabled,
+      'Analysis disabled successfully',
+    ],
+    [
+      'storage',
+      ConfigureAssistantStoragePage,
+      mockUpdateStorageEnabled,
+      'Storage disabled successfully',
+    ],
+    [
+      'telemetry',
+      ConfigureAssistantTelemetryPage,
+      mockUpdateTelemetryEnabled,
+      'Telemetry disabled successfully',
+    ],
+  ])(
+    'disables the selected %s configuration after confirmation',
+    async (_, Page, updateEnabled, successMessage) => {
+      updateEnabled.mockImplementation((...args: any[]) => args[7]());
+      const interaction = userEvent.setup();
+      render(<Page />);
+
+      await interaction.click(
+        await screen.findByRole('radio', { name: 'Select row' }),
+      );
+      await interaction.click(screen.getByRole('button', { name: 'Disable' }));
+      await interaction.click(screen.getByRole('button', { name: 'Disable' }));
+
+      await waitFor(() => expect(updateEnabled).toHaveBeenCalledTimes(1));
+      expect(updateEnabled.mock.calls[0][2]).toBe(false);
+      expect(toast.success).toHaveBeenCalledWith(successMessage);
+    },
+  );
+
+  it.each([
+    ['analysis', ConfigureAssistantAnalysisPage, mockDeleteAnalysis],
+    ['storage', ConfigureAssistantStoragePage, mockDeleteStorage],
+    ['telemetry', ConfigureAssistantTelemetryPage, mockDeleteTelemetry],
+  ])(
+    'cancels deletion of the selected %s configuration',
+    async (_, Page, deleteConfiguration) => {
+      const interaction = userEvent.setup();
+      render(<Page />);
+
+      await interaction.click(
+        await screen.findByRole('radio', { name: 'Select row' }),
+      );
+      await interaction.click(screen.getByRole('button', { name: 'Delete' }));
+      await interaction.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(deleteConfiguration).not.toHaveBeenCalled();
+      expect(
+        screen.queryByRole('button', { name: 'Cancel' }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    ['analysis', ConfigureAssistantAnalysisPage, mockDeleteAnalysis],
+    ['storage', ConfigureAssistantStoragePage, mockDeleteStorage],
+    ['telemetry', ConfigureAssistantTelemetryPage, mockDeleteTelemetry],
+  ])(
+    'reports a failed %s configuration deletion',
+    async (_, Page, deleteConfiguration) => {
+      deleteConfiguration.mockImplementation((...args: any[]) =>
+        args[5]('Delete failed.'),
+      );
+      const interaction = userEvent.setup();
+      render(<Page />);
+
+      await interaction.click(
+        await screen.findByRole('radio', { name: 'Select row' }),
+      );
+      await interaction.click(screen.getByRole('button', { name: 'Delete' }));
+      await interaction.click(screen.getByRole('button', { name: 'Delete' }));
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('Delete failed.'),
+      );
+    },
+  );
+
+  it.each([
+    ['analysis', ConfigureAssistantAnalysisPage, mockUpdateAnalysisEnabled],
+    ['storage', ConfigureAssistantStoragePage, mockUpdateStorageEnabled],
+    ['telemetry', ConfigureAssistantTelemetryPage, mockUpdateTelemetryEnabled],
+  ])(
+    'reports a failed %s configuration status update',
+    async (_, Page, updateEnabled) => {
+      updateEnabled.mockImplementation((...args: any[]) =>
+        args[6]('Update failed.'),
+      );
+      const interaction = userEvent.setup();
+      render(<Page />);
+
+      await interaction.click(
+        await screen.findByRole('radio', { name: 'Select row' }),
+      );
+      await interaction.click(screen.getByRole('button', { name: 'Disable' }));
+      await interaction.click(screen.getByRole('button', { name: 'Disable' }));
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('Update failed.'),
+      );
+    },
+  );
 });

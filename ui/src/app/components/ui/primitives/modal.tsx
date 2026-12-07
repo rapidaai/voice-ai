@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { createPortal } from 'react-dom';
 import {
   ComposedModal,
   ModalHeader as CarbonModalHeader,
@@ -63,6 +64,11 @@ export interface CarbonModalFooterProps {
   className?: string;
   children: ReactNode;
   danger?: boolean;
+}
+
+export function ModalPortal({ children }: { children: ReactNode }) {
+  if (typeof document === 'undefined') return <>{children}</>;
+  return createPortal(children, document.body);
 }
 
 export function GenericModal(props: GenericModalProps) {

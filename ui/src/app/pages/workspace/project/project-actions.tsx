@@ -12,6 +12,7 @@ import {
 } from '@/app/components/dialogs/workspace';
 import { ConfirmDeleteDialog } from '@/app/components/dialogs/shared';
 import { EmptyState } from '@/app/components/ui/feedback';
+import { ModalPortal } from '@/app/components/ui/primitives/modal';
 import {
   Button,
   TableBatchAction,
@@ -83,19 +84,21 @@ export function UpdateProjectAction({
         Edit
       </TableBatchAction>
       {isOpen ? (
-        <UpdateProjectDialog
-          existingProject={project.toObject()}
-          modalOpen
-          setModalOpen={open => {
-            setIsOpen(open);
-            if (!open) onActionStart();
-          }}
-          afterUpdateProject={() => {
-            setIsOpen(false);
-            onActionStart();
-            onCompleted();
-          }}
-        />
+        <ModalPortal>
+          <UpdateProjectDialog
+            existingProject={project.toObject()}
+            modalOpen
+            setModalOpen={open => {
+              setIsOpen(open);
+              if (!open) onActionStart();
+            }}
+            afterUpdateProject={() => {
+              setIsOpen(false);
+              onActionStart();
+              onCompleted();
+            }}
+          />
+        </ModalPortal>
       ) : null}
     </>
   );
@@ -135,22 +138,24 @@ export function ArchiveProjectAction({
         Delete
       </TableBatchAction>
       {isOpen ? (
-        <ConfirmDeleteDialog
-          showing
-          title="Delete project"
-          content={`This will delete "${project.getName()}". Type the project name to confirm.`}
-          objectName={project.getName()}
-          confirmText="Delete project"
-          onConfirm={archiveProject}
-          onCancel={() => {
-            setIsOpen(false);
-            onActionStart();
-          }}
-          onClose={() => {
-            setIsOpen(false);
-            onActionStart();
-          }}
-        />
+        <ModalPortal>
+          <ConfirmDeleteDialog
+            showing
+            title="Delete project"
+            content={`This will delete "${project.getName()}". Type the project name to confirm.`}
+            objectName={project.getName()}
+            confirmText="Delete project"
+            onConfirm={archiveProject}
+            onCancel={() => {
+              setIsOpen(false);
+              onActionStart();
+            }}
+            onClose={() => {
+              setIsOpen(false);
+              onActionStart();
+            }}
+          />
+        </ModalPortal>
       ) : null}
     </>
   );

@@ -10,6 +10,7 @@ import {
 } from '@/app/components/dialogs/workspace';
 import { ConfirmDeleteDialog } from '@/app/components/dialogs/shared';
 import { EmptyState } from '@/app/components/ui/feedback';
+import { ModalPortal } from '@/app/components/ui/primitives/modal';
 import {
   Button,
   TableBatchAction,
@@ -85,19 +86,21 @@ export function InviteProjectUserAction({
         Invite to project
       </TableBatchAction>
       {isOpen ? (
-        <InviteProjectUserDialog
-          modalOpen
-          setModalOpen={open => {
-            setIsOpen(open);
-            if (!open) onActionStart();
-          }}
-          user={user}
-          onSuccess={() => {
-            setIsOpen(false);
-            onActionStart();
-            onCompleted();
-          }}
-        />
+        <ModalPortal>
+          <InviteProjectUserDialog
+            modalOpen
+            setModalOpen={open => {
+              setIsOpen(open);
+              if (!open) onActionStart();
+            }}
+            user={user}
+            onSuccess={() => {
+              setIsOpen(false);
+              onActionStart();
+              onCompleted();
+            }}
+          />
+        </ModalPortal>
       ) : null}
     </>
   );
@@ -120,19 +123,21 @@ export function ManageOrganizationUserRolesAction({
         Manage roles
       </TableBatchAction>
       {isOpen ? (
-        <ManageOrganizationUserRolesDialog
-          modalOpen
-          setModalOpen={open => {
-            setIsOpen(open);
-            if (!open) onActionStart();
-          }}
-          user={user}
-          onSuccess={() => {
-            setIsOpen(false);
-            onActionStart();
-            onCompleted();
-          }}
-        />
+        <ModalPortal>
+          <ManageOrganizationUserRolesDialog
+            modalOpen
+            setModalOpen={open => {
+              setIsOpen(open);
+              if (!open) onActionStart();
+            }}
+            user={user}
+            onSuccess={() => {
+              setIsOpen(false);
+              onActionStart();
+              onCompleted();
+            }}
+          />
+        </ModalPortal>
       ) : null}
     </>
   );
@@ -181,22 +186,24 @@ export function RemoveOrganizationUserAction({
         Delete
       </TableBatchAction>
       {isOpen ? (
-        <ConfirmDeleteDialog
-          showing
-          title="Delete user"
-          content={`This will delete "${user.getEmail()}" from the organization. Type the email to confirm.`}
-          objectName={user.getEmail()}
-          confirmText="Delete user"
-          onConfirm={removeUser}
-          onCancel={() => {
-            setIsOpen(false);
-            onActionStart();
-          }}
-          onClose={() => {
-            setIsOpen(false);
-            onActionStart();
-          }}
-        />
+        <ModalPortal>
+          <ConfirmDeleteDialog
+            showing
+            title="Delete user"
+            content={`This will delete "${user.getEmail()}" from the organization. Type the email to confirm.`}
+            objectName={user.getEmail()}
+            confirmText="Delete user"
+            onConfirm={removeUser}
+            onCancel={() => {
+              setIsOpen(false);
+              onActionStart();
+            }}
+            onClose={() => {
+              setIsOpen(false);
+              onActionStart();
+            }}
+          />
+        </ModalPortal>
       ) : null}
     </>
   );

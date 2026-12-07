@@ -131,6 +131,8 @@ export function ProjectCredentialPage() {
       : '-',
     actions: '',
   }));
+  const showCreateEmptyState =
+    !error && rows.length === 0 && criteria.length === 0;
 
   return (
     <div
@@ -204,6 +206,32 @@ export function ProjectCredentialPage() {
             </TableToolbar>
           </PageHeaderStickyToolbar>
 
+          <Access
+            requirements={[ConsoleAccess.projectAccessTokens.create]}
+            fallback={
+              showCreateEmptyState ? (
+                <EmptyState
+                  icon={ApiKey}
+                  title="No project API keys"
+                  subtitle="No API keys are available for this project."
+                />
+              ) : null
+            }
+          >
+            {currentProject?.id ? (
+              <ProjectCredentialCreateAction
+                projectId={currentProject.id}
+                auth={{ organizationId, token, userId }}
+                variant="empty"
+                showTrigger={showCreateEmptyState}
+                onCreated={() => {
+                  setPage(1);
+                  setRefresh(value => value + 1);
+                }}
+              />
+            ) : null}
+          </Access>
+
           {error && credentials.length === 0 ? (
             <EmptyState
               icon={ApiKey}
@@ -215,30 +243,7 @@ export function ProjectCredentialPage() {
             />
           ) : rows.length === 0 && criteria.length > 0 ? (
             <EmptyState icon={ApiKey} title="No API keys match your search." />
-          ) : rows.length === 0 ? (
-            <Access
-              requirements={[ConsoleAccess.projectAccessTokens.create]}
-              fallback={
-                <EmptyState
-                  icon={ApiKey}
-                  title="No project API keys"
-                  subtitle="No API keys are available for this project."
-                />
-              }
-            >
-              {currentProject?.id ? (
-                <ProjectCredentialCreateAction
-                  projectId={currentProject.id}
-                  auth={{ organizationId, token, userId }}
-                  variant="empty"
-                  onCreated={() => {
-                    setPage(1);
-                    setRefresh(value => value + 1);
-                  }}
-                />
-              ) : null}
-            </Access>
-          ) : (
+          ) : rows.length === 0 ? null : (
             <>
               <ScrollableTableSection className="shrink-0">
                 <DataTable rows={rows} headers={projectAPIKeyHeaders}>

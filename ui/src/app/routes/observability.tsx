@@ -22,6 +22,14 @@ const requireObservabilityRead = (element: ReactNode) => (
   </WorkspaceAccessBoundary>
 );
 
+const requireConversationRead = (element: ReactNode) => (
+  <WorkspaceAccessBoundary
+    requirements={[ConsoleAccess.project.conversations.read]}
+  >
+    {element}
+  </WorkspaceAccessBoundary>
+);
+
 export const observabilityRoute: RouteObject = {
   path: '/logs',
   element: <WorkspaceRouteLayout />,
@@ -52,7 +60,7 @@ export const observabilityRoute: RouteObject = {
     },
     {
       path: 'conversation',
-      element: requireObservabilityRead(<ConversationActivityListingPage />),
+      element: requireConversationRead(<ConversationActivityListingPage />),
       handle: breadcrumb('Conversations'),
     },
     ...(CONFIG.workspace.features?.telemetry !== false

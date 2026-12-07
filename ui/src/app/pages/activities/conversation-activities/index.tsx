@@ -262,7 +262,7 @@ export const ListingPage: FC<{}> = () => {
                 onApply={conversationLogAction.setCriterias}
               />
               <Access
-                requirements={[ConsoleAccess.project.observability.export]}
+                requirements={[ConsoleAccess.project.conversations.export]}
               >
                 <IconOnlyButton
                   kind="ghost"

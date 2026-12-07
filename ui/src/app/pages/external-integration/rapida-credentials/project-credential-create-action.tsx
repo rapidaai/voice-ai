@@ -16,6 +16,7 @@ interface ProjectCredentialCreateActionProps {
   auth: CredentialAuth;
   variant: 'header' | 'empty';
   onCreated: () => void;
+  showTrigger?: boolean;
 }
 
 export function ProjectCredentialCreateAction({
@@ -23,30 +24,32 @@ export function ProjectCredentialCreateAction({
   auth,
   variant,
   onCreated,
+  showTrigger = true,
 }: ProjectCredentialCreateActionProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
     <>
-      {variant === 'header' ? (
-        <PrimaryButton
-          className="w-full md:w-auto"
-          size="md"
-          renderIcon={Add}
-          onClick={() => setIsOpen(true)}
-        >
-          Create API key
-        </PrimaryButton>
-      ) : (
-        <EmptyState
-          icon={ApiKey}
-          title="No project API keys"
-          subtitle="Create an API key for an application or tool that needs access to this project."
-          action="Create API key"
-          actionIcon={Add}
-          onAction={() => setIsOpen(true)}
-        />
-      )}
+      {showTrigger &&
+        (variant === 'header' ? (
+          <PrimaryButton
+            className="w-full md:w-auto"
+            size="md"
+            renderIcon={Add}
+            onClick={() => setIsOpen(true)}
+          >
+            Create API key
+          </PrimaryButton>
+        ) : (
+          <EmptyState
+            icon={ApiKey}
+            title="No project API keys"
+            subtitle="Create an API key for an application or tool that needs access to this project."
+            action="Create API key"
+            actionIcon={Add}
+            onAction={() => setIsOpen(true)}
+          />
+        ))}
       <CreateProjectToken
         open={isOpen}
         projectId={projectId}

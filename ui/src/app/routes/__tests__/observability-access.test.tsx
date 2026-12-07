@@ -73,12 +73,26 @@ describe('observability route access', () => {
     ['/logs', 'LLM logs'],
     ['/logs/request', 'Request logs'],
     ['/logs/tool', 'Tool logs'],
-    ['/logs/conversation', 'Conversation logs'],
     ['/logs/traces', 'Traces'],
   ])('mounts %s with observability read access', (path, content) => {
     renderRoute(path, [Permission.ProjectObservabilityRead]);
 
     expect(screen.getByText(content)).toBeInTheDocument();
+  });
+
+  it('mounts conversation logs with conversation read access', () => {
+    renderRoute('/logs/conversation', [Permission.ProjectConversationsRead]);
+
+    expect(screen.getByText('Conversation logs')).toBeInTheDocument();
+  });
+
+  it('denies conversation logs with observability read access alone', () => {
+    renderRoute('/logs/conversation', [Permission.ProjectObservabilityRead]);
+
+    expect(
+      screen.getByRole('heading', { name: 'Access denied' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Conversation logs')).not.toBeInTheDocument();
   });
 
   it('denies direct observability access without read permission', () => {

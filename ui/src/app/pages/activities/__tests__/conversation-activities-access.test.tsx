@@ -82,10 +82,10 @@ describe('Conversation log actions', () => {
     );
   });
 
-  it('shows CSV export when observability export is allowed', async () => {
+  it('shows CSV export when conversation export is allowed', async () => {
     renderListing([
-      Permission.ProjectObservabilityRead,
-      Permission.ProjectObservabilityExport,
+      Permission.ProjectConversationsRead,
+      Permission.ProjectConversationsExport,
     ]);
 
     await waitFor(() => expect(mockGetMessages).toHaveBeenCalledTimes(1));
@@ -94,13 +94,25 @@ describe('Conversation log actions', () => {
     ).toBeInTheDocument();
   });
 
-  it('hides CSV export for read-only observability access', async () => {
-    renderListing([Permission.ProjectObservabilityRead]);
+  it('hides CSV export for read-only conversation access', async () => {
+    renderListing([Permission.ProjectConversationsRead]);
 
     await waitFor(() => expect(mockGetMessages).toHaveBeenCalledTimes(1));
     expect(
       screen.queryByRole('button', { name: 'Export as CSV' }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
+  });
+
+  it('does not use observability export access for conversation CSV', async () => {
+    renderListing([
+      Permission.ProjectConversationsRead,
+      Permission.ProjectObservabilityExport,
+    ]);
+
+    await waitFor(() => expect(mockGetMessages).toHaveBeenCalledTimes(1));
+    expect(
+      screen.queryByRole('button', { name: 'Export as CSV' }),
+    ).not.toBeInTheDocument();
   });
 });

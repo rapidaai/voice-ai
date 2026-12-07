@@ -25,10 +25,13 @@ jest.mock('@/hooks/use-credential', () => ({
 jest.mock(
   '@/app/components/domain/project-credentials/create-project-token',
   () => ({
-    CreateProjectToken: ({ open, projectId, onCreated }: any) =>
+    CreateProjectToken: ({ open, projectId, onClose, onCreated }: any) =>
       open ? (
         <div>
           <span>Role selector for {projectId}</span>
+          <button type="button" onClick={onClose}>
+            Close token dialog
+          </button>
           <button type="button" onClick={onCreated}>
             Complete selected-role creation
           </button>
@@ -255,6 +258,42 @@ describe('ProjectCredentialPage', () => {
     await waitFor(() =>
       expect(listProjectCredentials).toHaveBeenCalledTimes(2),
     );
+    expect(screen.getByText('Role selector for project-1')).toBeInTheDocument();
+  });
+
+  it('closes the shared role selector', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByText('Web widget');
+    await user.click(screen.getByRole('button', { name: 'Create API key' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Close token dialog' }),
+    );
+
+    expect(
+      screen.queryByText('Role selector for project-1'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the generated-key flow mounted after creating the first key', async () => {
+    (listProjectCredentials as jest.Mock)
+      .mockImplementationOnce(({ callback }) => callback(null, response([], 0)))
+      .mockImplementationOnce(({ callback }) => callback(null, response()));
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByText('No project API keys');
+    await user.click(
+      screen.getAllByRole('button', { name: 'Create API key' })[1],
+    );
+    expect(screen.getByText('Role selector for project-1')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Complete selected-role creation' }),
+    );
+
+    expect(await screen.findByText('Web widget')).toBeInTheDocument();
     expect(screen.getByText('Role selector for project-1')).toBeInTheDocument();
   });
 

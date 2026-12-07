@@ -41,6 +41,7 @@ const renderAtPath = (
     Permission.ProjectAccessManage,
     Permission.ProjectResourcesRead,
     Permission.ProjectObservabilityRead,
+    Permission.ProjectConversationsRead,
   ],
 ) =>
   render(
@@ -206,6 +207,39 @@ describe('sidebar navigation items', () => {
     expect(
       screen.queryByRole('link', { name: /Trace/i }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /Conversation logs/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows only conversation logs with conversation read access', () => {
+    renderAtPath(
+      '/logs/conversation',
+      <Observability />,
+      [],
+      [Permission.ProjectConversationsRead],
+    );
+
+    expect(
+      screen.getByRole('link', { name: /Conversation logs/i }),
+    ).toHaveAttribute('href', '/logs/conversation');
+    expect(
+      screen.queryByRole('link', { name: /Trace/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /LLM logs/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('hides conversation logs with observability read access alone', () => {
+    renderAtPath(
+      '/logs',
+      <Observability />,
+      [],
+      [Permission.ProjectObservabilityRead],
+    );
+
+    expect(screen.getByRole('link', { name: /LLM logs/i })).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /Conversation logs/i }),
     ).not.toBeInTheDocument();

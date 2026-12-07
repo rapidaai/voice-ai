@@ -78,6 +78,8 @@ export const Observability = memo(({ isLoading }: { isLoading?: boolean }) => {
             <SidebarLabel isLoading={isLoading}>Knowledge logs</SidebarLabel>
           </SidebarSimpleListItem>
         )}
+      </Access>
+      <Access requirements={[ConsoleAccess.project.conversations.read]}>
         <SidebarSimpleListItem
           active={pathname.includes('/logs/conversation')}
           navigate="/logs/conversation"
