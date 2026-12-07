@@ -1,11 +1,12 @@
 # RFC 0114: Complete Endpoint Log Audit Identity
 
-- Status: Accepted
+- Status: Superseded
 - Owner: Access Management
 - Approved by: Repository owner
 - Date: 2026-12-07
 - Supersedes: RFC 0001, RFC 0003, and RFC 0008 only for the omitted `endpoint_logs`
   actor migration, its rollback contract, and its executable migration verification
+- Superseded by: [RFC 0115](0115-endpoint-log-audit-schema-only.md)
 
 ## Context
 
@@ -175,7 +176,7 @@ just agent-finalize "api/endpoint-api/migrations/000007_complete_endpoint_log_au
 ## Review and Approval
 
 - Challenger: `gpt-5-6-sol` and `gpt-6-astra` two-family review panels
-- Outcome: Approved by repository owner after challenge
+- Outcome: Approved after challenge and repository owner approval
 - Resolved findings: ordered transactional log ownership; positive actor IDs; explicit
   `created_actor_type NOT NULL`; synchronous `FAILED` transitions; zero-row rejection; executable
   PostgreSQL verification; development-only down migration; fix-forward production recovery

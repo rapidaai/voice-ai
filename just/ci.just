@@ -140,6 +140,10 @@ ci-assistant-native:
 ci-integration:
     bash just/ci-stack.sh integration
 
+# Execute Endpoint migration 7 against PostgreSQL and verify its actor constraints and rollback.
+ci-endpoint-log-audit-migration:
+    bash tests/integration/migrations/endpoint-log-audit-identity/run.sh
+
 # Build every service and run REST and SDK smoke tests with all supported authentication methods.
 ci-smoke:
     bash just/ci-stack.sh smoke
