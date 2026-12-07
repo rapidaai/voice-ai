@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 
 import { ConsoleAccess, Permission } from '@/access';
 import developmentConfig from '@/configs/config.development.json';
@@ -10,6 +11,10 @@ import type { ThemeManifest } from '@/theme/types';
 import { WorkspaceAccessBoundary } from '../workspace-access-boundary';
 
 const theme = developmentConfig.theme as unknown as ThemeManifest;
+
+function CurrentPath() {
+  return <span data-testid="current-path">{useLocation().pathname}</span>;
+}
 
 function renderBoundary(projectPermissions: string[]) {
   return render(
@@ -34,6 +39,7 @@ function renderBoundary(projectPermissions: string[]) {
           >
             <div>Credential page</div>
           </WorkspaceAccessBoundary>
+          <CurrentPath />
         </AuthContext.Provider>
       </ThemeProvider>
     </MemoryRouter>,
@@ -68,5 +74,14 @@ describe('WorkspaceAccessBoundary', () => {
       screen.getByRole('heading', { name: 'Access denied' }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Credential page')).not.toBeInTheDocument();
+  });
+
+  it('returns denied users to the dashboard', async () => {
+    const user = userEvent.setup();
+    renderBoundary([]);
+
+    await user.click(screen.getByRole('button', { name: 'Back to dashboard' }));
+
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/dashboard');
   });
 });

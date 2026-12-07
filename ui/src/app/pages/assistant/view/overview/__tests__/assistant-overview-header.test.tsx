@@ -209,7 +209,23 @@ describe('Assistant overview header', () => {
         name: 'View deployment options',
       }),
     );
-    expect(mockGoToDeploymentAssistant).toHaveBeenCalledWith('assistant-1');
+    await user.click(
+      within(checklist).getByRole('button', {
+        name: 'Choose a deployment channel',
+      }),
+    );
+    await user.click(
+      within(checklist).getByRole('button', {
+        name: 'Configure deployment settings',
+      }),
+    );
+    await user.click(
+      within(checklist).getByRole('button', {
+        name: 'Enable your deployment',
+      }),
+    );
+    expect(mockGoToDeploymentAssistant).toHaveBeenCalledTimes(4);
+    expect(mockGoToDeploymentAssistant).toHaveBeenLastCalledWith('assistant-1');
 
     rerender(<Overview currentAssistant={makeAssistant()} />);
     expect(

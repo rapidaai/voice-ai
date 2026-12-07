@@ -292,6 +292,34 @@ describe('EndpointOverviewPage', () => {
     );
   });
 
+  it('opens endpoint logs and the playground from activity actions', async () => {
+    const user = userEvent.setup({ writeToClipboard: false });
+    const firstRender = renderOverview();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'View all logs' }),
+    );
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/deployment/endpoint/endpoint-1/logs',
+    );
+
+    firstRender.unmount();
+    mockListEndpointLogs.mockImplementation(({ callback }) =>
+      callback(null, {
+        getSuccess: () => true,
+        getDataList: () => [],
+        getPaginated: () => ({ getTotalitem: () => 0 }),
+      }),
+    );
+    renderOverview();
+    await user.click(
+      await screen.findByRole('button', { name: 'Open playground' }),
+    );
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/deployment/endpoint/endpoint-1/playground',
+    );
+  });
+
   it('keeps read-only overview actions and data behind their permissions', () => {
     renderOverview([Permission.ProjectResourcesRead]);
 

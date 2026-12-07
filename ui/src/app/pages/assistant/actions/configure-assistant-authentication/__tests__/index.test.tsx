@@ -15,6 +15,8 @@ import {
   UpdateAssistantConfiguration,
 } from '@rapidaai/react';
 
+const mockGoTo = jest.fn();
+
 jest.mock('@/access', () => ({
   ...jest.requireActual('@/access/console-access'),
   Access: ({ children }: any) => children,
@@ -136,7 +138,7 @@ jest.mock('@/hooks/use-credential', () => ({
 jest.mock('@/hooks/use-global-navigator', () => ({
   useGlobalNavigation: () => ({
     goBack: jest.fn(),
-    goTo: jest.fn(),
+    goTo: mockGoTo,
   }),
 }));
 
@@ -879,5 +881,25 @@ describe('CreateAssistantAuthenticationPage', () => {
     };
     expect(request.enabled).toBe(true);
     expect(request.optionsList).toHaveLength(7);
+  });
+
+  it('opens edit and delete actions from the authentication list', async () => {
+    const user = userEvent.setup({ writeToClipboard: false });
+    render(<ConfigureAssistantAuthenticationPage />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByText('https://auth.example.com/loaded'),
+      ).toBeInTheDocument(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(mockGoTo).toHaveBeenCalledWith(
+      '/deployment/assistant/assistant-1/configure-authentication/edit',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Delete authentication?',
+    );
   });
 });

@@ -11,6 +11,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 const mockShowLoader = jest.fn();
 const mockHideLoader = jest.fn();
 const mockOnGetEndpoint = jest.fn();
+const mockOnCreateEndpointTag = jest.fn();
+const mockTagError = jest.fn();
+const mockTagSuccess = jest.fn();
 
 jest.mock('@carbon/icons-react', () => ({
   Activity: ({ size }: any) => (
@@ -193,7 +196,14 @@ jest.mock(
 );
 
 jest.mock('@/app/components/dialogs/shared/create-tag-modal', () => ({
-  CreateTagDialog: () => null,
+  CreateTagDialog: ({ onCreateTag }: any) => (
+    <button
+      type="button"
+      onClick={() => onCreateTag(['production'], mockTagError, mockTagSuccess)}
+    >
+      Save endpoint tags
+    </button>
+  ),
 }));
 
 jest.mock('@/app/components/dialogs/shared/update-description-modal', () => ({
@@ -264,6 +274,7 @@ describe('Endpoint detail layout', () => {
       editTagVisible: false,
       updateDetailVisible: false,
       onGetEndpoint: mockOnGetEndpoint,
+      onCreateEndpointTag: mockOnCreateEndpointTag,
     } as any);
     mockOnGetEndpoint.mockImplementation(
       (
@@ -278,6 +289,44 @@ describe('Endpoint detail layout', () => {
         onSuccess(makeEndpoint());
       },
     );
+  });
+
+  it('reports an unavailable endpoint before updating tags', async () => {
+    const user = userEvent.setup({ writeToClipboard: false });
+    mockOnGetEndpoint.mockImplementation(() => undefined);
+    useEndpointPageStore.setState({ currentEndpoint: undefined } as any);
+    renderEndpointDetailRoute();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Save endpoint tags' }),
+    );
+
+    expect(mockTagError).toHaveBeenCalledWith('Endpoint is undefined.');
+    expect(mockOnCreateEndpointTag).not.toHaveBeenCalled();
+  });
+
+  it('returns the updated endpoint tags after saving', async () => {
+    const updatedTags = { getTagList: () => ['production'] };
+    mockOnCreateEndpointTag.mockImplementation((...args: any[]) =>
+      args[6]({ getEndpointtag: () => updatedTags }),
+    );
+    const user = userEvent.setup({ writeToClipboard: false });
+    renderEndpointDetailRoute();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Save endpoint tags' }),
+    );
+
+    expect(mockOnCreateEndpointTag).toHaveBeenCalledWith(
+      'endpoint-1',
+      ['production'],
+      'project-1',
+      'token-1',
+      'user-1',
+      mockTagError,
+      expect.any(Function),
+    );
+    expect(mockTagSuccess).toHaveBeenCalledWith(updatedTags);
   });
 
   it('uses the same collapsible Carbon side navigation as assistant details', async () => {

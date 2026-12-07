@@ -38,9 +38,19 @@ jest.mock('@/clients', () => ({
 }));
 
 jest.mock('@/app/components/dialogs/workspace', () => ({
-  CreateProjectDialog: () => null,
-  UpdateProjectDialog: ({ modalOpen }: { modalOpen: boolean }) =>
-    modalOpen ? <div role="dialog">Edit project</div> : null,
+  CreateProjectDialog: ({ afterCreateProject, modalOpen }: any) =>
+    modalOpen ? (
+      <div role="dialog">
+        <button onClick={afterCreateProject}>Complete project creation</button>
+      </div>
+    ) : null,
+  UpdateProjectDialog: ({ afterUpdateProject, modalOpen }: any) =>
+    modalOpen ? (
+      <div role="dialog">
+        Edit project
+        <button onClick={afterUpdateProject}>Complete project update</button>
+      </div>
+    ) : null,
 }));
 
 jest.mock('@/app/components/dialogs/shared', () => ({
@@ -74,7 +84,12 @@ jest.mock('@/app/components/domain/indicators/role', () => ({
 
 jest.mock('@/app/components/ui/feedback', () => ({
   CarbonIconIndicator: ({ state }: { state?: string }) => <span>{state}</span>,
-  EmptyState: ({ title }: { title: string }) => <div>{title}</div>,
+  EmptyState: ({ action, onAction, title }: any) => (
+    <div>
+      {title}
+      {action ? <button onClick={onAction}>{action}</button> : null}
+    </div>
+  ),
 }));
 
 function renderPage({
@@ -174,6 +189,85 @@ describe('ProjectPage', () => {
     expect(mockDeleteWorkspaceProject).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toHaveTextContent('Delete project');
     expect(screen.getByRole('dialog')).toHaveTextContent('Customer support');
+  });
+
+  it('removes a project after confirmed deletion', async () => {
+    mockDeleteWorkspaceProject.mockImplementation(({ callback }) =>
+      callback(null, { getSuccess: () => true }),
+    );
+    const user = userEvent.setup();
+    const { container } = renderPage();
+
+    await user.click(await screen.findByRole('radio', { name: 'Select row' }));
+    await user.click(
+      within(
+        container.querySelector('.cds--batch-actions') as HTMLElement,
+      ).getByRole('button', { name: 'Delete' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('Customer support')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('reloads projects after completing an edit', async () => {
+    const user = userEvent.setup();
+    const { container } = renderPage();
+
+    await user.click(await screen.findByRole('radio', { name: 'Select row' }));
+    await user.click(
+      within(
+        container.querySelector('.cds--batch-actions') as HTMLElement,
+      ).getByRole('button', { name: 'Edit' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Complete project update' }),
+    );
+
+    await waitFor(() =>
+      expect(mockListWorkspaceProjects).toHaveBeenCalledTimes(2),
+    );
+  });
+
+  it('reloads projects after creating from the page header', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Create new project' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Complete project creation' }),
+    );
+
+    await waitFor(() =>
+      expect(mockListWorkspaceProjects).toHaveBeenCalledTimes(2),
+    );
+  });
+
+  it('reloads an empty project list after creating its first project', async () => {
+    mockListWorkspaceProjects.mockImplementation(({ callback }) =>
+      callback(null, {
+        getSuccess: () => true,
+        getDataList: () => [],
+        getPaginated: () => ({ getTotalitem: () => 0 }),
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const createActions = await screen.findAllByRole('button', {
+      name: 'Create new project',
+    });
+    await user.click(createActions[1]);
+    await user.click(
+      screen.getByRole('button', { name: 'Complete project creation' }),
+    );
+
+    await waitFor(() =>
+      expect(mockListWorkspaceProjects).toHaveBeenCalledTimes(2),
+    );
   });
 
   it('hides project mutations without their permissions', async () => {

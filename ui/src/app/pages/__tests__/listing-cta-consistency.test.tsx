@@ -283,6 +283,42 @@ describe('listing page create CTAs', () => {
     ).toHaveLength(2);
   });
 
+  it('opens create flows from assistant and endpoint empty states', async () => {
+    const user = userEvent.setup({ writeToClipboard: false });
+    const assistantRender = render(<AssistantPage />);
+
+    await user.click(
+      screen.getAllByRole('button', { name: 'Create new assistant' })[1],
+    );
+    await user.click(screen.getByRole('button', { name: /From Prompt/ }));
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/deployment/assistant/create-assistant',
+    );
+
+    assistantRender.unmount();
+    render(<EndpointPage />);
+    await user.click(
+      screen.getAllByRole('button', { name: 'Create new endpoint' })[1],
+    );
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/deployment/endpoint/create-endpoint',
+    );
+  });
+
+  it('opens endpoint creation from filtered no-results', async () => {
+    const user = userEvent.setup({ writeToClipboard: false });
+    mockEndpointState.criteria = [{ key: 'name', value: 'missing' }];
+    render(<EndpointPage />);
+
+    await user.click(
+      screen.getAllByRole('button', { name: 'Create new endpoint' })[1],
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/deployment/endpoint/create-endpoint',
+    );
+  });
+
   it('keeps the endpoint create action visible while the listing reloads', async () => {
     const user = userEvent.setup({ writeToClipboard: false });
     mockLoading = true;
