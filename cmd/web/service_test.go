@@ -114,8 +114,8 @@ func TestGRPCUsesPrincipalAuthenticationInterceptors(t *testing.T) {
 		"NewRecoveryUnaryServerMiddleware",
 		"NewProjectUnaryMiddleware",
 		"NewOrganizationUnaryMiddleware",
-		"NewUserUnaryMiddleware",
 		"NewServiceUnaryMiddleware",
+		"NewUserUnaryMiddleware",
 		"NewPolicyUnaryMiddleware",
 	})
 	assertAuthenticationChain(t, interceptorChain(t, file, "ChainStreamInterceptor"), []string{
@@ -123,8 +123,8 @@ func TestGRPCUsesPrincipalAuthenticationInterceptors(t *testing.T) {
 		"NewRecoveryStreamServerMiddleware",
 		"NewProjectStreamMiddleware",
 		"NewOrganizationStreamMiddleware",
-		"NewUserStreamMiddleware",
 		"NewServiceStreamMiddleware",
+		"NewUserStreamMiddleware",
 		"NewPolicyStreamMiddleware",
 	})
 }
@@ -269,7 +269,7 @@ func TestHTTPUsesPrincipalAuthenticationMiddleware(t *testing.T) {
 	if len(chains) != 1 {
 		t.Fatalf("AllMiddlewares calls = %d, want 1", len(chains))
 	}
-	assertAuthenticationChain(t, chains[0], []string{"NewProjectHTTPMiddleware", "NewOrganizationHTTPMiddleware", "NewUserHTTPMiddleware", "NewServiceHTTPMiddleware", "NewPolicyHTTPMiddleware"})
+	assertAuthenticationChain(t, chains[0], []string{"NewProjectHTTPMiddleware", "NewOrganizationHTTPMiddleware", "NewServiceHTTPMiddleware", "NewUserHTTPMiddleware", "NewPolicyHTTPMiddleware"})
 }
 
 func parseCommandSource(t *testing.T, name string) *ast.File {

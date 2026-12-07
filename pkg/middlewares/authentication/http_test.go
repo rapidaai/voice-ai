@@ -131,12 +131,15 @@ func httpTestPrincipal(t *testing.T, subject principal.Identity, tenant principa
 }
 
 type httpTestFamily struct {
-	name      string
-	handler   gin.HandlerFunc
-	valid     func(*http.Request)
-	malformed func(*http.Request)
-	duplicate func(*http.Request)
-	calls     func() int
+	name         string
+	handler      gin.HandlerFunc
+	valid        func(*http.Request)
+	malformed    func(*http.Request)
+	repeated     func(*http.Request)
+	blankFirst   func(*http.Request)
+	calls        func() int
+	selected     func() string
+	wantSelected string
 }
 
 func httpTestFamilies(t *testing.T, rejected bool) []httpTestFamily {
@@ -174,26 +177,39 @@ func httpTestFamilies(t *testing.T, rejected bool) []httpTestFamily {
 			name: "project", handler: NewProjectHTTPMiddleware(projectResolver, authenticationMiddlewareTestLogger),
 			valid:     func(request *http.Request) { request.Header.Set(types.PROJECT_SCOPE_KEY, "rpd-prj-project") },
 			malformed: func(request *http.Request) { request.Header.Set(types.PROJECT_SCOPE_KEY, " ") },
-			duplicate: func(request *http.Request) {
-				request.Header[http.CanonicalHeaderKey(types.PROJECT_SCOPE_KEY)] = []string{"rpd-prj-one", "rpd-prj-two"}
+			repeated: func(request *http.Request) {
+				request.Header[http.CanonicalHeaderKey(types.PROJECT_SCOPE_KEY)] = []string{"rpd-prj-project", "rpd-prj-rejected"}
 			},
-			calls: func() int { return projectSource.calls },
+			blankFirst: func(request *http.Request) {
+				request.Header[http.CanonicalHeaderKey(types.PROJECT_SCOPE_KEY)] = []string{" ", "rpd-prj-project"}
+			},
+			calls:        func() int { return projectSource.calls },
+			selected:     func() string { return projectSource.token },
+			wantSelected: "project",
 		},
 		{
 			name: "organization", handler: NewOrganizationHTTPMiddleware(organizationResolver, authenticationMiddlewareTestLogger),
 			valid:     func(request *http.Request) { request.Header.Set(types.ORG_SCOPE_KEY, "organization-secret") },
 			malformed: func(request *http.Request) { request.Header.Set(types.ORG_SCOPE_KEY, " ") },
-			duplicate: func(request *http.Request) {
-				request.Header[http.CanonicalHeaderKey(types.ORG_SCOPE_KEY)] = []string{"one", "two"}
+			repeated: func(request *http.Request) {
+				request.Header[http.CanonicalHeaderKey(types.ORG_SCOPE_KEY)] = []string{"organization-secret", "rejected"}
 			},
-			calls: func() int { return organizationSource.calls },
+			blankFirst: func(request *http.Request) {
+				request.Header[http.CanonicalHeaderKey(types.ORG_SCOPE_KEY)] = []string{" ", "organization-secret"}
+			},
+			calls:        func() int { return organizationSource.calls },
+			selected:     func() string { return organizationSource.token },
+			wantSelected: "organization-secret",
 		},
 		{
 			name: "service", handler: NewServiceHTTPMiddleware(serviceResolver, authenticationMiddlewareTestLogger),
 			valid:     func(request *http.Request) { request.Header.Set(types.SERVICE_SCOPE_KEY, assertion) },
 			malformed: func(request *http.Request) { request.Header.Set(types.SERVICE_SCOPE_KEY, " ") },
-			duplicate: func(request *http.Request) {
-				request.Header[http.CanonicalHeaderKey(types.SERVICE_SCOPE_KEY)] = []string{"one", "two"}
+			repeated: func(request *http.Request) {
+				request.Header[http.CanonicalHeaderKey(types.SERVICE_SCOPE_KEY)] = []string{assertion, "legacy-token"}
+			},
+			blankFirst: func(request *http.Request) {
+				request.Header[http.CanonicalHeaderKey(types.SERVICE_SCOPE_KEY)] = []string{" ", assertion}
 			},
 			calls: func() int { return -1 },
 		},
@@ -208,16 +224,22 @@ func httpTestFamilies(t *testing.T, rejected bool) []httpTestFamily {
 				request.Header.Set(types.AUTHORIZATION_KEY, " ")
 				request.Header.Set(types.AUTH_KEY, "11")
 			},
-			duplicate: func(request *http.Request) {
-				request.Header[http.CanonicalHeaderKey(types.AUTHORIZATION_KEY)] = []string{"one", "two"}
+			repeated: func(request *http.Request) {
+				request.Header[http.CanonicalHeaderKey(types.AUTHORIZATION_KEY)] = []string{"session-token", "rejected"}
 				request.Header.Set(types.AUTH_KEY, "11")
 			},
-			calls: func() int { return userSource.calls },
+			blankFirst: func(request *http.Request) {
+				request.Header[http.CanonicalHeaderKey(types.AUTHORIZATION_KEY)] = []string{" ", "session-token"}
+				request.Header.Set(types.AUTH_KEY, "11")
+			},
+			calls:        func() int { return userSource.calls },
+			selected:     func() string { return userSource.token },
+			wantSelected: "session-token",
 		},
 	}
 }
 
-func TestProjectHTTPPreservesSourcePrecedenceAndRejectsDuplicates(t *testing.T) {
+func TestProjectHTTPPreservesSourcePrecedenceAndUsesSelectedValue(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	source := &httpTestProjectSource{}
 	projectResolver := resolver.NewProjectPrincipalResolver(source)
@@ -240,7 +262,7 @@ func TestProjectHTTPPreservesSourcePrecedenceAndRejectsDuplicates(t *testing.T) 
 	request = httptest.NewRequest(http.MethodGet, "/project?x-api-key=rpd-prj-one&x-api-key=rpd-prj-two", nil)
 	response = httptest.NewRecorder()
 	engine.ServeHTTP(response, request)
-	if response.Code != http.StatusUnauthorized || source.calls != 1 || called != 1 {
+	if response.Code != http.StatusNoContent || source.token != "one" || source.calls != 2 || called != 2 {
 		t.Fatalf("duplicate query = status %d calls %d handler %d", response.Code, source.calls, called)
 	}
 
@@ -248,8 +270,55 @@ func TestProjectHTTPPreservesSourcePrecedenceAndRejectsDuplicates(t *testing.T) 
 	request.Header[http.CanonicalHeaderKey(types.PROJECT_SCOPE_KEY)] = []string{"rpd-prj-one", "rpd-prj-two"}
 	response = httptest.NewRecorder()
 	engine.ServeHTTP(response, request)
-	if response.Code != http.StatusUnauthorized || source.calls != 1 || called != 1 {
+	if response.Code != http.StatusNoContent || source.token != "one" || source.calls != 3 || called != 3 {
 		t.Fatalf("duplicate header = status %d calls %d handler %d", response.Code, source.calls, called)
+	}
+}
+
+func TestHTTPAuthenticationUsesFirstHeaderValue(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, family := range httpTestFamilies(t, false) {
+		family := family
+		t.Run(family.name, func(t *testing.T) {
+			// Case: authentication resolves the first nonblank header value.
+			before := family.calls()
+			request := httptest.NewRequest(http.MethodGet, "/", nil)
+			family.repeated(request)
+			response := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(response)
+			ctx.Request = request
+			family.handler(ctx)
+			if response.Code != http.StatusOK || ctx.IsAborted() {
+				t.Fatalf("repeated values = status %d aborted %v", response.Code, ctx.IsAborted())
+			}
+			if _, exists := Principal(ctx.Request.Context()); !exists {
+				t.Fatal("repeated values did not create a principal")
+			}
+			if before >= 0 && family.calls() != before+1 {
+				t.Fatalf("resolver calls = %d, want %d", family.calls(), before+1)
+			}
+			if family.selected != nil && family.selected() != family.wantSelected {
+				t.Fatalf("selected value = %q, want %q", family.selected(), family.wantSelected)
+			}
+
+			// Case: a blank first header value is incomplete even when a later value is nonblank.
+			before = family.calls()
+			request = httptest.NewRequest(http.MethodGet, "/", nil)
+			family.blankFirst(request)
+			response = httptest.NewRecorder()
+			ctx, _ = gin.CreateTestContext(response)
+			ctx.Request = request
+			family.handler(ctx)
+			if response.Code != http.StatusOK || ctx.IsAborted() {
+				t.Fatalf("blank first value = status %d aborted %v", response.Code, ctx.IsAborted())
+			}
+			if _, exists := Principal(ctx.Request.Context()); exists {
+				t.Fatal("blank first value created a principal")
+			}
+			if before >= 0 && family.calls() != before {
+				t.Fatalf("resolver calls = %d, want %d", family.calls(), before)
+			}
+		})
 	}
 }
 
@@ -331,7 +400,7 @@ func TestHTTPFamilyMiddlewareAuthenticatesOrganizationUserAndService(t *testing.
 	})
 }
 
-func TestHTTPAuthenticationRejectsConflictCancellationAndNilResolver(t *testing.T) {
+func TestHTTPAuthenticationPreservesPrincipalAndHandlesCancellationAndNilResolver(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	source := &httpTestProjectSource{}
 	projectResolver := resolver.NewProjectPrincipalResolver(source)
@@ -347,8 +416,8 @@ func TestHTTPAuthenticationRejectsConflictCancellationAndNilResolver(t *testing.
 	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
 	ctx.Request = request
 	NewProjectHTTPMiddleware(projectResolver, authenticationMiddlewareTestLogger)(ctx)
-	if !ctx.IsAborted() || source.calls != 0 {
-		t.Fatalf("conflict = aborted %v calls %d", ctx.IsAborted(), source.calls)
+	if ctx.IsAborted() || source.calls != 0 {
+		t.Fatalf("existing principal = aborted %v calls %d", ctx.IsAborted(), source.calls)
 	}
 
 	canceled, cancel := context.WithCancel(context.Background())
@@ -367,8 +436,17 @@ func TestHTTPAuthenticationRejectsConflictCancellationAndNilResolver(t *testing.
 	ctx, _ = gin.CreateTestContext(response)
 	ctx.Request = httptest.NewRequest(http.MethodGet, "/", nil)
 	NewProjectHTTPMiddleware(nil, authenticationMiddlewareTestLogger)(ctx)
+	if response.Code != http.StatusOK || ctx.IsAborted() {
+		t.Fatalf("nil resolver without credential = status %d aborted %v", response.Code, ctx.IsAborted())
+	}
+
+	response = httptest.NewRecorder()
+	ctx, _ = gin.CreateTestContext(response)
+	ctx.Request = httptest.NewRequest(http.MethodGet, "/", nil)
+	ctx.Request.Header.Set(types.PROJECT_SCOPE_KEY, "rpd-prj-project")
+	NewProjectHTTPMiddleware(nil, authenticationMiddlewareTestLogger)(ctx)
 	if response.Code != http.StatusUnauthorized || !ctx.IsAborted() {
-		t.Fatalf("nil resolver = status %d aborted %v", response.Code, ctx.IsAborted())
+		t.Fatalf("nil resolver with credential = status %d aborted %v", response.Code, ctx.IsAborted())
 	}
 }
 
@@ -474,7 +552,7 @@ func TestHTTPFamilyFailureContracts(t *testing.T) {
 				}
 			})
 
-			for name, addCredential := range map[string]func(*http.Request){"malformed": family.malformed, "duplicate": family.duplicate} {
+			for name, addCredential := range map[string]func(*http.Request){"malformed": family.malformed} {
 				name, addCredential := name, addCredential
 				t.Run(name, func(t *testing.T) {
 					before := family.calls()
@@ -483,7 +561,7 @@ func TestHTTPFamilyFailureContracts(t *testing.T) {
 					ctx.Request = httptest.NewRequest(http.MethodGet, "/", nil)
 					addCredential(ctx.Request)
 					family.handler(ctx)
-					if response.Code != http.StatusUnauthorized || !ctx.IsAborted() || (before >= 0 && family.calls() != before) {
+					if response.Code != http.StatusOK || ctx.IsAborted() || (before >= 0 && family.calls() != before) {
 						t.Fatalf("%s = status %d aborted %v calls %d to %d", name, response.Code, ctx.IsAborted(), before, family.calls())
 					}
 				})
@@ -578,11 +656,12 @@ func TestHTTPCancellationPrecedesCredentialInspection(t *testing.T) {
 	}
 }
 
-func TestUserHTTPRejectsBlankPresentedProjectSelectionAndAllowsFallback(t *testing.T) {
+func TestUserHTTPIgnoresBlankProjectSelectionAndAllowsFallback(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	userSource := &httpTestUserSource{}
 	userResolver := resolver.NewUserPrincipalResolver(userSource)
 
+	// Case: a blank optional Project selector is ignored.
 	request := httptest.NewRequest(http.MethodGet, "/", nil)
 	request.Header.Set(types.AUTHORIZATION_KEY, "session-token")
 	request.Header.Set(types.AUTH_KEY, "11")
@@ -591,10 +670,12 @@ func TestUserHTTPRejectsBlankPresentedProjectSelectionAndAllowsFallback(t *testi
 	ctx, _ := gin.CreateTestContext(response)
 	ctx.Request = request
 	NewUserHTTPMiddleware(userResolver, authenticationMiddlewareTestLogger)(ctx)
-	if response.Code != http.StatusUnauthorized || !ctx.IsAborted() || userSource.calls != 0 {
+	value, exists := Principal(ctx.Request.Context())
+	if response.Code != http.StatusOK || ctx.IsAborted() || !exists || value.Tenant().ProjectID != 0 || userSource.calls != 1 {
 		t.Fatalf("blank project = status %d aborted %v calls %d", response.Code, ctx.IsAborted(), userSource.calls)
 	}
 
+	// Case: a blank higher-precedence header allows the query selector fallback.
 	request = httptest.NewRequest(http.MethodGet, "/?x-project-id=9", nil)
 	request.Header.Set(types.AUTHORIZATION_KEY, "session-token")
 	request.Header.Set(types.AUTH_KEY, "11")
@@ -603,9 +684,23 @@ func TestUserHTTPRejectsBlankPresentedProjectSelectionAndAllowsFallback(t *testi
 	ctx, _ = gin.CreateTestContext(response)
 	ctx.Request = request
 	NewUserHTTPMiddleware(userResolver, authenticationMiddlewareTestLogger)(ctx)
-	value, exists := Principal(ctx.Request.Context())
+	value, exists = Principal(ctx.Request.Context())
 	if response.Code != http.StatusOK || ctx.IsAborted() || !exists || value.Tenant().ProjectID != 9 || userSource.projectID != 9 {
 		t.Fatalf("fallback = status %d aborted %v principal %v tenant %+v", response.Code, ctx.IsAborted(), exists, value.Tenant())
+	}
+
+	// Case: repeated optional Project selectors use the first transport value.
+	request = httptest.NewRequest(http.MethodGet, "/", nil)
+	request.Header.Set(types.AUTHORIZATION_KEY, "session-token")
+	request.Header.Set(types.AUTH_KEY, "11")
+	request.Header[http.CanonicalHeaderKey(types.PROJECT_KEY)] = []string{"9", "10"}
+	response = httptest.NewRecorder()
+	ctx, _ = gin.CreateTestContext(response)
+	ctx.Request = request
+	NewUserHTTPMiddleware(userResolver, authenticationMiddlewareTestLogger)(ctx)
+	value, exists = Principal(ctx.Request.Context())
+	if response.Code != http.StatusOK || ctx.IsAborted() || !exists || value.Tenant().ProjectID != 9 || userSource.projectID != 9 || userSource.calls != 3 {
+		t.Fatalf("repeated project = status %d aborted %v calls %d tenant %+v", response.Code, ctx.IsAborted(), userSource.calls, value.Tenant())
 	}
 }
 
@@ -639,32 +734,45 @@ func TestUserHTTPUsesOnlyTheOrganizationHeader(t *testing.T) {
 		t.Fatalf("header selection = status %d aborted %v organization %d", response.Code, ctx.IsAborted(), userSource.organizationID)
 	}
 
-	for name, values := range map[string][]string{
-		"blank":        {" "},
-		"malformed":    {"not-an-id"},
-		"out of range": {"9223372036854775808"},
-		"duplicate":    {"8", "9"},
+	for _, test := range []struct {
+		name           string
+		values         []string
+		wantAuthorized bool
+		wantID         uint64
+	}{
+		// Case: a blank optional selector is ignored.
+		{name: "blank", values: []string{" "}, wantAuthorized: true},
+		// Case: the first supplied selector is used.
+		{name: "multiple", values: []string{"8", "9"}, wantAuthorized: true, wantID: 8},
+		// Case: a malformed selected value is rejected.
+		{name: "malformed", values: []string{"not-an-id"}},
+		// Case: an out-of-range selected value is rejected.
+		{name: "out of range", values: []string{"9223372036854775808"}},
 	} {
-		t.Run(name, func(t *testing.T) {
+		t.Run(test.name, func(t *testing.T) {
 			request := httptest.NewRequest(http.MethodGet, "/", nil)
 			request.Header.Set(types.AUTHORIZATION_KEY, "session-token")
 			request.Header.Set(types.AUTH_KEY, "11")
-			request.Header[http.CanonicalHeaderKey(types.ORGANIZATION_KEY)] = values
+			request.Header[http.CanonicalHeaderKey(types.ORGANIZATION_KEY)] = test.values
 			response := httptest.NewRecorder()
 			ctx, _ := gin.CreateTestContext(response)
 			ctx.Request = request
 			NewUserHTTPMiddleware(userResolver, authenticationMiddlewareTestLogger)(ctx)
-			if response.Code != http.StatusUnauthorized || !ctx.IsAborted() {
+			if test.wantAuthorized {
+				if response.Code != http.StatusOK || ctx.IsAborted() || userSource.organizationID != test.wantID {
+					t.Fatalf("status = %d aborted %v organization = %d", response.Code, ctx.IsAborted(), userSource.organizationID)
+				}
+			} else if response.Code != http.StatusUnauthorized || !ctx.IsAborted() {
 				t.Fatalf("status = %d aborted %v", response.Code, ctx.IsAborted())
 			}
 		})
 	}
-	if userSource.calls != 2 {
+	if userSource.calls != 4 {
 		t.Fatalf("resolver calls = %d", userSource.calls)
 	}
 }
 
-func TestUserHTTPRejectsOrganizationSelectionWithoutUserCredential(t *testing.T) {
+func TestUserHTTPSkipsOrganizationSelectionWithoutUserCredential(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	families := httpTestFamilies(t, false)
 	user := families[len(families)-1]
@@ -697,14 +805,131 @@ func TestUserHTTPRejectsOrganizationSelectionWithoutUserCredential(t *testing.T)
 			test.prepare(request)
 			response := httptest.NewRecorder()
 			engine.ServeHTTP(response, request)
-			if response.Code != http.StatusUnauthorized || controllerCalls != 0 {
+			if response.Code != http.StatusNoContent || controllerCalls != 1 {
 				t.Fatalf("status = %d, controller calls = %d", response.Code, controllerCalls)
 			}
 		})
 	}
 }
 
-func TestHTTPComposedFamilyMiddlewareRejectsEveryConflictOrder(t *testing.T) {
+func TestUserHTTPPreservesDirectProjectPrincipalWithSDKIdentifierHeader(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	projectSource := &httpTestProjectSource{}
+	userSource := &httpTestUserSource{}
+	controllerCalls := 0
+	engine := gin.New()
+	engine.Use(
+		NewProjectHTTPMiddleware(resolver.NewProjectPrincipalResolver(projectSource), authenticationMiddlewareTestLogger),
+		NewUserHTTPMiddleware(resolver.NewUserPrincipalResolver(userSource), authenticationMiddlewareTestLogger),
+	)
+	engine.GET("/sdk", func(ctx *gin.Context) {
+		controllerCalls++
+		value, exists := Principal(ctx.Request.Context())
+		_, delegated := value.Actor()
+		if !exists || delegated || value.Subject().Type != principal.IdentityProjectCredential ||
+			value.Proof().Method != principal.AuthenticationProjectCredential {
+			t.Fatalf("project principal = %+v, exists %v, delegated %v", value.Subject(), exists, delegated)
+		}
+		ctx.Status(http.StatusNoContent)
+	})
+
+	request := httptest.NewRequest(http.MethodGet, "/sdk", nil)
+	request.Header.Set(types.PROJECT_SCOPE_KEY, "rpd-prj-project")
+	request.Header.Set(types.AUTH_KEY, "public-user")
+	response := httptest.NewRecorder()
+	engine.ServeHTTP(response, request)
+	if response.Code != http.StatusNoContent || controllerCalls != 1 || projectSource.calls != 1 || userSource.calls != 0 {
+		t.Fatalf("status %d controller %d project resolver %d user resolver %d", response.Code, controllerCalls, projectSource.calls, userSource.calls)
+	}
+}
+
+func TestUserHTTPSkipsIncompleteCredentialsAndPreservesExistingPrincipal(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	direct := httpTestPrincipal(
+		t,
+		principal.Identity{Type: principal.IdentityProjectCredential, ID: 31},
+		principal.Tenant{OrganizationID: 8, ProjectID: 9},
+		nil,
+	)
+	delegated, err := principal.NewDelegatedPrincipal(
+		principal.Identity{Type: principal.IdentityProjectCredential, ID: 31},
+		principal.ServiceActor{ID: 1, Issuer: "internal"},
+		principal.Tenant{OrganizationID: 8, ProjectID: 9},
+		principal.Proof{
+			Method: principal.AuthenticationServiceAssertion, Audience: principal.AudienceRapidaInternal,
+			Reference: principal.ProofReference{Type: principal.ProofReferenceSigningKey, Value: "test-key"},
+		},
+		nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name        string
+		caseComment string
+		attached    *principal.Principal
+		prepare     func(*gin.Context)
+	}{
+		{name: "delegated project subject", caseComment: "An existing delegated Principal bypasses User authentication.", attached: &delegated, prepare: func(ctx *gin.Context) { ctx.Request.Header.Set(types.AUTH_KEY, "public-user") }},
+		{name: "partial user without project", caseComment: "An identifier without authorization is incomplete and passes to policy.", prepare: func(ctx *gin.Context) { ctx.Request.Header.Set(types.AUTH_KEY, "public-user") }},
+		{name: "blank identifier", caseComment: "A blank identifier is incomplete and passes to policy.", attached: &direct, prepare: func(ctx *gin.Context) { ctx.Request.Header.Set(types.AUTH_KEY, " ") }},
+		{name: "duplicate identifier", caseComment: "Duplicate identifiers are incomplete and cannot replace an existing Principal.", attached: &direct, prepare: func(ctx *gin.Context) {
+			ctx.Request.Header[http.CanonicalHeaderKey(types.AUTH_KEY)] = []string{"one", "two"}
+		}},
+		{name: "query identifier", caseComment: "A query identifier without authorization is incomplete.", attached: &direct, prepare: func(ctx *gin.Context) { ctx.Request.URL.RawQuery = types.AUTH_KEY + "=public-user" }},
+		{name: "path identifier", caseComment: "A path identifier without authorization is incomplete.", attached: &direct, prepare: func(ctx *gin.Context) { ctx.Params = gin.Params{{Key: types.AUTH_KEY, Value: "public-user"}} }},
+		{name: "blank authorization", caseComment: "Blank authorization is incomplete and cannot replace an existing Principal.", attached: &direct, prepare: func(ctx *gin.Context) {
+			ctx.Request.Header.Set(types.AUTH_KEY, "public-user")
+			ctx.Request.Header.Set(types.AUTHORIZATION_KEY, " ")
+		}},
+		{name: "duplicate authorization", caseComment: "Duplicate authorization values are incomplete and cannot replace an existing Principal.", attached: &direct, prepare: func(ctx *gin.Context) {
+			ctx.Request.Header.Set(types.AUTH_KEY, "11")
+			ctx.Request.Header[http.CanonicalHeaderKey(types.AUTHORIZATION_KEY)] = []string{"one", "two"}
+		}},
+		{name: "complete user credential", caseComment: "A complete later credential cannot replace the first Principal.", attached: &direct, prepare: func(ctx *gin.Context) {
+			ctx.Request.Header.Set(types.AUTH_KEY, "11")
+			ctx.Request.Header.Set(types.AUTHORIZATION_KEY, "session")
+		}},
+		{name: "organization selector", caseComment: "A tenant selector without a complete User credential cannot replace a Principal.", attached: &direct, prepare: func(ctx *gin.Context) {
+			ctx.Request.Header.Set(types.AUTH_KEY, "public-user")
+			ctx.Request.Header.Set(types.ORGANIZATION_KEY, "8")
+		}},
+		{name: "project selector", caseComment: "A Project selector without a complete User credential cannot replace a Principal.", attached: &direct, prepare: func(ctx *gin.Context) {
+			ctx.Request.Header.Set(types.AUTH_KEY, "public-user")
+			ctx.Request.Header.Set(types.PROJECT_KEY, "9")
+		}},
+	}
+
+	userSource := &httpTestUserSource{}
+	middleware := NewUserHTTPMiddleware(resolver.NewUserPrincipalResolver(userSource), authenticationMiddlewareTestLogger)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Log(test.caseComment)
+			request := httptest.NewRequest(http.MethodGet, "/", nil)
+			if test.attached != nil {
+				requestContext, err := ContextWithPrincipal(request.Context(), *test.attached)
+				if err != nil {
+					t.Fatal(err)
+				}
+				request = request.WithContext(requestContext)
+			}
+			response := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(response)
+			ctx.Request = request
+			test.prepare(ctx)
+			middleware(ctx)
+			if response.Code != http.StatusOK || ctx.IsAborted() {
+				t.Fatalf("status %d aborted %v", response.Code, ctx.IsAborted())
+			}
+		})
+	}
+	if userSource.calls != 0 {
+		t.Fatalf("user resolver calls = %d", userSource.calls)
+	}
+}
+
+func TestHTTPComposedFamilyMiddlewareUsesFirstCompleteCredential(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	const familyCount = 4
 	for left := 0; left < familyCount; left++ {
@@ -726,7 +951,7 @@ func TestHTTPComposedFamilyMiddlewareRejectsEveryConflictOrder(t *testing.T) {
 					second.valid(request)
 					response := httptest.NewRecorder()
 					engine.ServeHTTP(response, request)
-					if response.Code != http.StatusUnauthorized || controllerCalls != 0 {
+					if response.Code != http.StatusNoContent || controllerCalls != 1 {
 						t.Fatalf("status %d controller calls %d", response.Code, controllerCalls)
 					}
 					if first.calls() >= 0 && first.calls() != 1 {
@@ -741,14 +966,22 @@ func TestHTTPComposedFamilyMiddlewareRejectsEveryConflictOrder(t *testing.T) {
 	}
 }
 
-func TestHTTPAuthenticationFailurePrecedesRoutePolicy(t *testing.T) {
+func TestHTTPIncompleteCredentialDefersToRoutePolicy(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	policy := httpTestPolicy{http: map[string]authorizer.RoutePolicy{
 		"GET /public":   {Authorization: authorizer.AuthorizationPublic},
 		"GET /disabled": {Authorization: authorizer.AuthorizationDisabled},
 	}}
-	for _, path := range []string{"/public", "/disabled", "/unknown"} {
+	for path, expected := range map[string]struct {
+		status          int
+		controllerCalls int
+	}{
+		"/public":   {status: http.StatusNoContent, controllerCalls: 1},
+		"/disabled": {status: http.StatusServiceUnavailable},
+		"/unknown":  {status: http.StatusForbidden},
+	} {
 		path := path
+		expected := expected
 		t.Run(path, func(t *testing.T) {
 			source := &httpTestProjectSource{}
 			projectResolver := resolver.NewProjectPrincipalResolver(source)
@@ -763,7 +996,7 @@ func TestHTTPAuthenticationFailurePrecedesRoutePolicy(t *testing.T) {
 			request.Header.Set(types.PROJECT_SCOPE_KEY, " ")
 			response := httptest.NewRecorder()
 			engine.ServeHTTP(response, request)
-			if response.Code != http.StatusUnauthorized || controllerCalls != 0 || source.calls != 0 {
+			if response.Code != expected.status || controllerCalls != expected.controllerCalls || source.calls != 0 {
 				t.Fatalf("status %d controller %d resolver %d", response.Code, controllerCalls, source.calls)
 			}
 		})
@@ -773,17 +1006,66 @@ func TestHTTPAuthenticationFailurePrecedesRoutePolicy(t *testing.T) {
 func TestHTTPFactoriesRejectTypedNilDependencies(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	var projectResolver *resolver.ProjectPrincipalResolver
-	response := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(response)
-	ctx.Request = httptest.NewRequest(http.MethodGet, "/", nil)
-	NewProjectHTTPMiddleware(projectResolver, authenticationMiddlewareTestLogger)(ctx)
-	if response.Code != http.StatusUnauthorized || !ctx.IsAborted() {
-		t.Fatalf("typed nil resolver = status %d aborted %v", response.Code, ctx.IsAborted())
+	var organizationResolver *resolver.OrganizationPrincipalResolver
+	var serviceResolver *resolver.ServicePrincipalResolver
+	var userResolver *resolver.UserPrincipalResolver
+	tests := []struct {
+		name       string
+		handler    gin.HandlerFunc
+		complete   func(*http.Request)
+		incomplete func(*http.Request)
+	}{
+		{name: "project nil", handler: NewProjectHTTPMiddleware(nil, authenticationMiddlewareTestLogger), complete: func(request *http.Request) { request.Header.Set(types.PROJECT_SCOPE_KEY, "rpd-prj-project") }, incomplete: func(request *http.Request) { request.Header.Set(types.PROJECT_SCOPE_KEY, " ") }},
+		{name: "project typed nil", handler: NewProjectHTTPMiddleware(projectResolver, authenticationMiddlewareTestLogger), complete: func(request *http.Request) { request.Header.Set(types.PROJECT_SCOPE_KEY, "rpd-prj-project") }, incomplete: func(request *http.Request) { request.Header.Set(types.PROJECT_SCOPE_KEY, " ") }},
+		{name: "organization nil", handler: NewOrganizationHTTPMiddleware(nil, authenticationMiddlewareTestLogger), complete: func(request *http.Request) { request.Header.Set(types.ORG_SCOPE_KEY, "organization") }, incomplete: func(request *http.Request) { request.Header.Set(types.ORG_SCOPE_KEY, " ") }},
+		{name: "organization typed nil", handler: NewOrganizationHTTPMiddleware(organizationResolver, authenticationMiddlewareTestLogger), complete: func(request *http.Request) { request.Header.Set(types.ORG_SCOPE_KEY, "organization") }, incomplete: func(request *http.Request) { request.Header.Set(types.ORG_SCOPE_KEY, " ") }},
+		{name: "service nil", handler: NewServiceHTTPMiddleware(nil, authenticationMiddlewareTestLogger), complete: func(request *http.Request) { request.Header.Set(types.SERVICE_SCOPE_KEY, "assertion") }, incomplete: func(request *http.Request) { request.Header.Set(types.SERVICE_SCOPE_KEY, " ") }},
+		{name: "service typed nil", handler: NewServiceHTTPMiddleware(serviceResolver, authenticationMiddlewareTestLogger), complete: func(request *http.Request) { request.Header.Set(types.SERVICE_SCOPE_KEY, "assertion") }, incomplete: func(request *http.Request) { request.Header.Set(types.SERVICE_SCOPE_KEY, " ") }},
+		{name: "user nil", handler: NewUserHTTPMiddleware(nil, authenticationMiddlewareTestLogger), complete: func(request *http.Request) {
+			request.Header.Set(types.AUTHORIZATION_KEY, "session")
+			request.Header.Set(types.AUTH_KEY, "11")
+		}, incomplete: func(request *http.Request) { request.Header.Set(types.AUTHORIZATION_KEY, "session") }},
+		{name: "user typed nil", handler: NewUserHTTPMiddleware(userResolver, authenticationMiddlewareTestLogger), complete: func(request *http.Request) {
+			request.Header.Set(types.AUTHORIZATION_KEY, "session")
+			request.Header.Set(types.AUTH_KEY, "11")
+		}, incomplete: func(request *http.Request) { request.Header.Set(types.AUTHORIZATION_KEY, "session") }},
+	}
+	existing := httpTestPrincipal(t, principal.Identity{Type: principal.IdentityUser, ID: 11}, principal.Tenant{OrganizationID: 8}, nil)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			for name, prepare := range map[string]func(*http.Request){"incomplete": test.incomplete, "existing principal": test.complete} {
+				response := httptest.NewRecorder()
+				ctx, _ := gin.CreateTestContext(response)
+				request := httptest.NewRequest(http.MethodGet, "/", nil)
+				prepare(request)
+				if name == "existing principal" {
+					requestContext, err := ContextWithPrincipal(request.Context(), existing)
+					if err != nil {
+						t.Fatal(err)
+					}
+					request = request.WithContext(requestContext)
+				}
+				ctx.Request = request
+				test.handler(ctx)
+				if response.Code != http.StatusOK || ctx.IsAborted() {
+					t.Fatalf("%s = status %d aborted %v", name, response.Code, ctx.IsAborted())
+				}
+			}
+
+			response := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(response)
+			ctx.Request = httptest.NewRequest(http.MethodGet, "/", nil)
+			test.complete(ctx.Request)
+			test.handler(ctx)
+			if response.Code != http.StatusUnauthorized || !ctx.IsAborted() {
+				t.Fatalf("complete = status %d aborted %v", response.Code, ctx.IsAborted())
+			}
+		})
 	}
 
 	var policy *httpTestPolicy
-	response = httptest.NewRecorder()
-	ctx, _ = gin.CreateTestContext(response)
+	response := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(response)
 	ctx.Request = httptest.NewRequest(http.MethodGet, "/", nil)
 	NewPolicyHTTPMiddleware(policy, authenticationMiddlewareTestLogger)(ctx)
 	if response.Code != http.StatusForbidden || !ctx.IsAborted() {

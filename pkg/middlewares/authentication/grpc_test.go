@@ -79,10 +79,12 @@ func (source *grpcProjectSource) ResolveProjectCredential(_ context.Context, tok
 type grpcOrganizationSource struct {
 	calls int
 	err   error
+	token string
 }
 
-func (source *grpcOrganizationSource) ResolveOrganizationCredential(context.Context, string) (principal_authentication.Authentication, error) {
+func (source *grpcOrganizationSource) ResolveOrganizationCredential(_ context.Context, token string) (principal_authentication.Authentication, error) {
 	source.calls++
+	source.token = token
 	if source.err != nil {
 		return principal_authentication.Authentication{}, source.err
 	}
@@ -97,12 +99,14 @@ func (source *grpcOrganizationSource) ResolveOrganizationCredential(context.Cont
 type grpcUserSource struct {
 	calls          int
 	organizationID uint64
+	token          string
 	err            error
 }
 
-func (source *grpcUserSource) ResolveUserCredential(_ context.Context, _ string, userID uint64, organizationID uint64, projectID uint64) (principal_authentication.Authentication, error) {
+func (source *grpcUserSource) ResolveUserCredential(_ context.Context, token string, userID uint64, organizationID uint64, projectID uint64) (principal_authentication.Authentication, error) {
 	source.calls++
 	source.organizationID = organizationID
+	source.token = token
 	if source.err != nil {
 		return principal_authentication.Authentication{}, source.err
 	}
@@ -154,16 +158,55 @@ func grpcUserPrincipal(t *testing.T) principal_authentication.Principal {
 	return value
 }
 
+func grpcProjectPrincipal(t *testing.T) principal_authentication.Principal {
+	t.Helper()
+	value, err := principal_authentication.NewDirectPrincipal(
+		principal_authentication.Identity{Type: principal_authentication.IdentityProjectCredential, ID: 31},
+		principal_authentication.Tenant{OrganizationID: 7, ProjectID: 9},
+		principal_authentication.Proof{
+			Method: principal_authentication.AuthenticationProjectCredential, Audience: principal_authentication.AudienceManagement,
+			Reference: principal_authentication.ProofReference{Type: principal_authentication.ProofReferenceCredential, Value: "31"},
+		},
+		nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return value
+}
+
+func grpcDelegatedProjectPrincipal(t *testing.T) principal_authentication.Principal {
+	t.Helper()
+	value, err := principal_authentication.NewDelegatedPrincipal(
+		principal_authentication.Identity{Type: principal_authentication.IdentityProjectCredential, ID: 31},
+		principal_authentication.ServiceActor{ID: 1, Issuer: "internal"},
+		principal_authentication.Tenant{OrganizationID: 7, ProjectID: 9},
+		principal_authentication.Proof{
+			Method: principal_authentication.AuthenticationServiceAssertion, Audience: principal_authentication.AudienceRapidaInternal,
+			Reference: principal_authentication.ProofReference{Type: principal_authentication.ProofReferenceSigningKey, Value: "test-key"},
+		},
+		nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return value
+}
+
 type grpcAuthenticationFixture struct {
-	name      string
-	unary     grpc.UnaryServerInterceptor
-	stream    grpc.StreamServerInterceptor
-	valid     grpc_metadata.MD
-	malformed grpc_metadata.MD
-	duplicate grpc_metadata.MD
-	rejected  grpc_metadata.MD
-	calls     func() int
-	reject    func(bool)
+	name              string
+	unary             grpc.UnaryServerInterceptor
+	stream            grpc.StreamServerInterceptor
+	valid             grpc_metadata.MD
+	malformed         grpc_metadata.MD
+	repeated          grpc_metadata.MD
+	blankFirst        grpc_metadata.MD
+	rejected          grpc_metadata.MD
+	malformedComplete bool
+	calls             func() int
+	selected          func() string
+	wantSelected      string
+	reject            func(bool)
 }
 
 func grpcAuthenticationFixtures(t *testing.T) []grpcAuthenticationFixture {
@@ -192,11 +235,15 @@ func grpcAuthenticationFixtures(t *testing.T) []grpcAuthenticationFixture {
 	return []grpcAuthenticationFixture{
 		{
 			name: "project", unary: NewProjectUnaryMiddleware(projectResolver, authenticationMiddlewareTestLogger), stream: NewProjectStreamMiddleware(projectResolver, authenticationMiddlewareTestLogger),
-			valid:     grpc_metadata.Pairs(types.PROJECT_SCOPE_KEY, types.PROJECT_KEY_PREFIX+"secret"),
-			malformed: grpc_metadata.Pairs(types.PROJECT_SCOPE_KEY, types.PROJECT_KEY_PREFIX),
-			duplicate: grpc_metadata.MD{types.PROJECT_SCOPE_KEY: {"one", "two"}},
-			rejected:  grpc_metadata.Pairs(types.PROJECT_SCOPE_KEY, types.PROJECT_KEY_PREFIX+"rejected"),
-			calls:     func() int { return projectSource.calls },
+			valid:             grpc_metadata.Pairs(types.PROJECT_SCOPE_KEY, types.PROJECT_KEY_PREFIX+"secret"),
+			malformed:         grpc_metadata.Pairs(types.PROJECT_SCOPE_KEY, types.PROJECT_KEY_PREFIX),
+			repeated:          grpc_metadata.MD{types.PROJECT_SCOPE_KEY: {types.PROJECT_KEY_PREFIX + "secret", types.PROJECT_KEY_PREFIX + "rejected"}},
+			blankFirst:        grpc_metadata.MD{types.PROJECT_SCOPE_KEY: {" ", types.PROJECT_KEY_PREFIX + "secret"}},
+			rejected:          grpc_metadata.Pairs(types.PROJECT_SCOPE_KEY, types.PROJECT_KEY_PREFIX+"rejected"),
+			malformedComplete: true,
+			calls:             func() int { return projectSource.calls },
+			selected:          func() string { return projectSource.token },
+			wantSelected:      "secret",
 			reject: func(enabled bool) {
 				projectSource.err = nil
 				if enabled {
@@ -206,11 +253,14 @@ func grpcAuthenticationFixtures(t *testing.T) []grpcAuthenticationFixture {
 		},
 		{
 			name: "organization", unary: NewOrganizationUnaryMiddleware(organizationResolver, authenticationMiddlewareTestLogger), stream: NewOrganizationStreamMiddleware(organizationResolver, authenticationMiddlewareTestLogger),
-			valid:     grpc_metadata.Pairs(types.ORG_SCOPE_KEY, "organization-secret"),
-			malformed: grpc_metadata.Pairs(types.ORG_SCOPE_KEY, " "),
-			duplicate: grpc_metadata.MD{types.ORG_SCOPE_KEY: {"one", "two"}},
-			rejected:  grpc_metadata.Pairs(types.ORG_SCOPE_KEY, "rejected"),
-			calls:     func() int { return organizationSource.calls },
+			valid:        grpc_metadata.Pairs(types.ORG_SCOPE_KEY, "organization-secret"),
+			malformed:    grpc_metadata.Pairs(types.ORG_SCOPE_KEY, " "),
+			repeated:     grpc_metadata.MD{types.ORG_SCOPE_KEY: {"organization-secret", "rejected"}},
+			blankFirst:   grpc_metadata.MD{types.ORG_SCOPE_KEY: {" ", "organization-secret"}},
+			rejected:     grpc_metadata.Pairs(types.ORG_SCOPE_KEY, "rejected"),
+			calls:        func() int { return organizationSource.calls },
+			selected:     func() string { return organizationSource.token },
+			wantSelected: "organization-secret",
 			reject: func(enabled bool) {
 				organizationSource.err = nil
 				if enabled {
@@ -220,10 +270,11 @@ func grpcAuthenticationFixtures(t *testing.T) []grpcAuthenticationFixture {
 		},
 		{
 			name: "service", unary: NewServiceUnaryMiddleware(serviceResolver, authenticationMiddlewareTestLogger), stream: NewServiceStreamMiddleware(serviceResolver, authenticationMiddlewareTestLogger),
-			valid:     grpc_metadata.Pairs(types.SERVICE_SCOPE_KEY, assertion),
-			malformed: grpc_metadata.Pairs(types.SERVICE_SCOPE_KEY, " "),
-			duplicate: grpc_metadata.MD{types.SERVICE_SCOPE_KEY: {assertion, assertion}},
-			rejected:  grpc_metadata.Pairs(types.SERVICE_SCOPE_KEY, "legacy-token"),
+			valid:      grpc_metadata.Pairs(types.SERVICE_SCOPE_KEY, assertion),
+			malformed:  grpc_metadata.Pairs(types.SERVICE_SCOPE_KEY, " "),
+			repeated:   grpc_metadata.MD{types.SERVICE_SCOPE_KEY: {assertion, "legacy-token"}},
+			blankFirst: grpc_metadata.MD{types.SERVICE_SCOPE_KEY: {" ", assertion}},
+			rejected:   grpc_metadata.Pairs(types.SERVICE_SCOPE_KEY, "legacy-token"),
 		},
 		{
 			name: "user", unary: NewUserUnaryMiddleware(userResolver, authenticationMiddlewareTestLogger), stream: NewUserStreamMiddleware(userResolver, authenticationMiddlewareTestLogger),
@@ -231,13 +282,18 @@ func grpcAuthenticationFixtures(t *testing.T) []grpcAuthenticationFixture {
 				types.AUTHORIZATION_KEY, "session", types.AUTH_KEY, "11", types.ORGANIZATION_KEY, "7",
 			),
 			malformed: grpc_metadata.Pairs(types.AUTHORIZATION_KEY, "session"),
-			duplicate: grpc_metadata.MD{
-				types.AUTHORIZATION_KEY: {"session", "duplicate"}, types.AUTH_KEY: {"11"},
+			repeated: grpc_metadata.MD{
+				types.AUTHORIZATION_KEY: {"session", "rejected"}, types.AUTH_KEY: {"11"},
+			},
+			blankFirst: grpc_metadata.MD{
+				types.AUTHORIZATION_KEY: {" ", "session"}, types.AUTH_KEY: {"11"},
 			},
 			rejected: grpc_metadata.Pairs(
 				types.AUTHORIZATION_KEY, "rejected", types.AUTH_KEY, "11",
 			),
-			calls: func() int { return userSource.calls },
+			calls:        func() int { return userSource.calls },
+			selected:     func() string { return userSource.token },
+			wantSelected: "session",
 			reject: func(enabled bool) {
 				userSource.err = nil
 				if enabled {
@@ -306,7 +362,7 @@ func TestProjectGRPCAuthentication(t *testing.T) {
 	}
 }
 
-func TestGRPCAuthenticationAbsenceConflictDuplicatesAndCancellation(t *testing.T) {
+func TestGRPCAuthenticationAbsenceExistingPrincipalAndCancellation(t *testing.T) {
 	source := &grpcProjectSource{}
 	principalResolver := resolver.NewProjectPrincipalResolver(source)
 	called := false
@@ -318,24 +374,17 @@ func TestGRPCAuthenticationAbsenceConflictDuplicatesAndCancellation(t *testing.T
 		t.Fatalf("absent error = %v, called = %v, calls = %d", err, called, source.calls)
 	}
 
-	duplicate := grpc_metadata.NewIncomingContext(context.Background(), grpc_metadata.MD{types.PROJECT_SCOPE_KEY: {"one", "two"}})
-	if _, err := NewProjectUnaryMiddleware(principalResolver, authenticationMiddlewareTestLogger)(duplicate, nil, &grpc.UnaryServerInfo{}, func(context.Context, any) (any, error) {
-		t.Fatal("duplicate credential reached handler")
-		return nil, nil
-	}); status.Code(err) != codes.Unauthenticated || source.calls != 0 {
-		t.Fatalf("duplicate code = %v, calls = %d", status.Code(err), source.calls)
-	}
-
 	conflict, err := ContextWithPrincipal(context.Background(), grpcUserPrincipal(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	conflict = grpc_metadata.NewIncomingContext(conflict, grpc_metadata.Pairs(types.PROJECT_SCOPE_KEY, "secret"))
+	existingCalled := false
 	if _, err := NewProjectUnaryMiddleware(principalResolver, authenticationMiddlewareTestLogger)(conflict, nil, &grpc.UnaryServerInfo{}, func(context.Context, any) (any, error) {
-		t.Fatal("conflict reached handler")
+		existingCalled = true
 		return nil, nil
-	}); status.Code(err) != codes.Unauthenticated || source.calls != 0 {
-		t.Fatalf("conflict code = %v, calls = %d", status.Code(err), source.calls)
+	}); err != nil || !existingCalled || source.calls != 0 {
+		t.Fatalf("existing principal error = %v, called = %v, calls = %d", err, existingCalled, source.calls)
 	}
 
 	canceled, cancel := context.WithCancel(context.Background())
@@ -348,11 +397,91 @@ func TestGRPCAuthenticationAbsenceConflictDuplicatesAndCancellation(t *testing.T
 		t.Fatalf("canceled code = %v, calls = %d", status.Code(err), source.calls)
 	}
 
+	nilCalled := false
 	if _, err := NewProjectUnaryMiddleware(nil, authenticationMiddlewareTestLogger)(context.Background(), nil, &grpc.UnaryServerInfo{}, func(context.Context, any) (any, error) {
-		t.Fatal("nil resolver reached handler")
+		nilCalled = true
 		return nil, nil
-	}); status.Code(err) != codes.Unauthenticated {
-		t.Fatalf("nil resolver code = %v", status.Code(err))
+	}); err != nil || !nilCalled {
+		t.Fatalf("nil resolver error = %v, called = %v", err, nilCalled)
+	}
+}
+
+func TestGRPCAuthenticationUsesFirstMetadataValue(t *testing.T) {
+	for _, fixture := range grpcAuthenticationFixtures(t) {
+		fixture := fixture
+		t.Run(fixture.name, func(t *testing.T) {
+			// Case: unary authentication resolves the first nonblank metadata value.
+			before := 0
+			if fixture.calls != nil {
+				before = fixture.calls()
+			}
+			ctx := grpc_metadata.NewIncomingContext(context.Background(), fixture.repeated)
+			unaryCalled := false
+			_, err := fixture.unary(ctx, nil, &grpc.UnaryServerInfo{FullMethod: "/test.Authentication/Repeated"}, func(ctx context.Context, _ any) (any, error) {
+				unaryCalled = true
+				if _, exists := Principal(ctx); !exists {
+					t.Fatal("unary principal missing")
+				}
+				return nil, nil
+			})
+			if err != nil || !unaryCalled {
+				t.Fatalf("unary error = %v, called = %v", err, unaryCalled)
+			}
+			if fixture.calls != nil && fixture.calls() != before+1 {
+				t.Fatalf("unary resolver calls = %d, want %d", fixture.calls(), before+1)
+			}
+			if fixture.selected != nil && fixture.selected() != fixture.wantSelected {
+				t.Fatalf("unary selected value = %q, want %q", fixture.selected(), fixture.wantSelected)
+			}
+
+			// Case: streaming authentication resolves the first nonblank metadata value.
+			if fixture.calls != nil {
+				before = fixture.calls()
+			}
+			streamCalled := false
+			err = fixture.stream(nil, &grpcChainServerStream{ctx: ctx}, &grpc.StreamServerInfo{FullMethod: "/test.Authentication/Repeated"}, func(_ any, stream grpc.ServerStream) error {
+				streamCalled = true
+				if _, exists := Principal(stream.Context()); !exists {
+					t.Fatal("stream principal missing")
+				}
+				return nil
+			})
+			if err != nil || !streamCalled {
+				t.Fatalf("stream error = %v, called = %v", err, streamCalled)
+			}
+			if fixture.calls != nil && fixture.calls() != before+1 {
+				t.Fatalf("stream resolver calls = %d, want %d", fixture.calls(), before+1)
+			}
+			if fixture.selected != nil && fixture.selected() != fixture.wantSelected {
+				t.Fatalf("stream selected value = %q, want %q", fixture.selected(), fixture.wantSelected)
+			}
+
+			// Case: a blank first unary value is incomplete even when a later value is nonblank.
+			if fixture.calls != nil {
+				before = fixture.calls()
+			}
+			ctx = grpc_metadata.NewIncomingContext(context.Background(), fixture.blankFirst)
+			_, err = fixture.unary(ctx, nil, &grpc.UnaryServerInfo{FullMethod: "/test.Authentication/BlankFirst"}, func(ctx context.Context, _ any) (any, error) {
+				if _, exists := Principal(ctx); exists {
+					t.Fatal("blank first unary value created a principal")
+				}
+				return nil, nil
+			})
+			if err != nil || fixture.calls != nil && fixture.calls() != before {
+				t.Fatalf("blank first unary error = %v", err)
+			}
+
+			// Case: a blank first stream value is incomplete even when a later value is nonblank.
+			err = fixture.stream(nil, &grpcChainServerStream{ctx: ctx}, &grpc.StreamServerInfo{FullMethod: "/test.Authentication/BlankFirst"}, func(_ any, stream grpc.ServerStream) error {
+				if _, exists := Principal(stream.Context()); exists {
+					t.Fatal("blank first stream value created a principal")
+				}
+				return nil
+			})
+			if err != nil || fixture.calls != nil && fixture.calls() != before {
+				t.Fatalf("blank first stream error = %v", err)
+			}
+		})
 	}
 }
 
@@ -408,41 +537,116 @@ func TestOrganizationAndUserGRPCAuthentication(t *testing.T) {
 	}
 }
 
-func TestUserGRPCRejectsAmbiguousOrganizationSelection(t *testing.T) {
+func TestUserGRPCValidatesSelectedOrganization(t *testing.T) {
 	userSource := &grpcUserSource{}
 	userResolver := resolver.NewUserPrincipalResolver(userSource)
-	for name, values := range map[string][]string{
-		"blank":        {" "},
-		"malformed":    {"not-an-id"},
-		"out of range": {"9223372036854775808"},
-		"duplicate":    {"7", "8"},
+	for _, test := range []struct {
+		name           string
+		values         []string
+		wantAuthorized bool
+		wantID         uint64
+	}{
+		// Case: a blank optional selector is ignored.
+		{name: "blank", values: []string{" "}, wantAuthorized: true},
+		// Case: the first supplied selector is used.
+		{name: "multiple", values: []string{"7", "8"}, wantAuthorized: true, wantID: 7},
+		// Case: a malformed selected value is rejected.
+		{name: "malformed", values: []string{"not-an-id"}},
+		// Case: an out-of-range selected value is rejected.
+		{name: "out of range", values: []string{"9223372036854775808"}},
 	} {
-		t.Run(name, func(t *testing.T) {
+		t.Run(test.name, func(t *testing.T) {
 			ctx := grpc_metadata.NewIncomingContext(context.Background(), grpc_metadata.MD{
 				types.AUTHORIZATION_KEY: {"session"},
 				types.AUTH_KEY:          {"11"},
-				types.ORGANIZATION_KEY:  values,
+				types.ORGANIZATION_KEY:  test.values,
 			})
-			if _, err := NewUserUnaryMiddleware(userResolver, authenticationMiddlewareTestLogger)(ctx, nil, &grpc.UnaryServerInfo{}, func(context.Context, any) (any, error) {
-				t.Fatal("invalid organization selection reached handler")
+			unaryCalled := false
+			_, err := NewUserUnaryMiddleware(userResolver, authenticationMiddlewareTestLogger)(ctx, nil, &grpc.UnaryServerInfo{}, func(context.Context, any) (any, error) {
+				unaryCalled = true
 				return nil, nil
-			}); status.Code(err) != codes.Unauthenticated {
-				t.Fatalf("status = %v", status.Code(err))
-			}
-			if err := NewUserStreamMiddleware(userResolver, authenticationMiddlewareTestLogger)(nil, &grpcChainServerStream{ctx: ctx}, &grpc.StreamServerInfo{}, func(any, grpc.ServerStream) error {
-				t.Fatal("invalid organization selection reached stream handler")
+			})
+			streamCalled := false
+			streamErr := NewUserStreamMiddleware(userResolver, authenticationMiddlewareTestLogger)(nil, &grpcChainServerStream{ctx: ctx}, &grpc.StreamServerInfo{}, func(any, grpc.ServerStream) error {
+				streamCalled = true
 				return nil
-			}); status.Code(err) != codes.Unauthenticated {
-				t.Fatalf("stream status = %v", status.Code(err))
+			})
+			if test.wantAuthorized {
+				if err != nil || streamErr != nil || !unaryCalled || !streamCalled || userSource.organizationID != test.wantID {
+					t.Fatalf("unary = %v stream = %v called = %v/%v organization = %d", err, streamErr, unaryCalled, streamCalled, userSource.organizationID)
+				}
+			} else if status.Code(err) != codes.Unauthenticated || status.Code(streamErr) != codes.Unauthenticated || unaryCalled || streamCalled {
+				t.Fatalf("unary = %v stream = %v called = %v/%v", status.Code(err), status.Code(streamErr), unaryCalled, streamCalled)
 			}
 		})
 	}
-	if userSource.calls != 0 {
-		t.Fatalf("resolver calls = %d", userSource.calls)
+}
+
+func TestUserGRPCSelectsOptionalProject(t *testing.T) {
+	userSource := &grpcUserSource{}
+	userResolver := resolver.NewUserPrincipalResolver(userSource)
+	ctx := grpc_metadata.NewIncomingContext(context.Background(), grpc_metadata.Pairs(
+		types.AUTHORIZATION_KEY, "session",
+		types.AUTH_KEY, "11",
+		types.PROJECT_KEY, " ",
+	))
+
+	// Case: unary authentication ignores a blank optional Project selector.
+	_, err := NewUserUnaryMiddleware(userResolver, authenticationMiddlewareTestLogger)(ctx, nil, &grpc.UnaryServerInfo{}, func(ctx context.Context, _ any) (any, error) {
+		value, exists := Principal(ctx)
+		if !exists || value.Tenant().ProjectID != 0 {
+			t.Fatalf("unary principal = %v tenant = %+v", exists, value.Tenant())
+		}
+		return nil, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Case: streaming authentication ignores a blank optional Project selector.
+	err = NewUserStreamMiddleware(userResolver, authenticationMiddlewareTestLogger)(nil, &grpcChainServerStream{ctx: ctx}, &grpc.StreamServerInfo{}, func(_ any, stream grpc.ServerStream) error {
+		value, exists := Principal(stream.Context())
+		if !exists || value.Tenant().ProjectID != 0 {
+			t.Fatalf("stream principal = %v tenant = %+v", exists, value.Tenant())
+		}
+		return nil
+	})
+	if err != nil || userSource.calls != 2 {
+		t.Fatalf("stream error = %v resolver calls = %d", err, userSource.calls)
+	}
+
+	ctx = grpc_metadata.NewIncomingContext(context.Background(), grpc_metadata.MD{
+		types.AUTHORIZATION_KEY: {"session"},
+		types.AUTH_KEY:          {"11"},
+		types.PROJECT_KEY:       {"9", "10"},
+	})
+
+	// Case: unary authentication uses the first repeated optional Project selector.
+	_, err = NewUserUnaryMiddleware(userResolver, authenticationMiddlewareTestLogger)(ctx, nil, &grpc.UnaryServerInfo{}, func(ctx context.Context, _ any) (any, error) {
+		value, exists := Principal(ctx)
+		if !exists || value.Tenant().ProjectID != 9 {
+			t.Fatalf("unary principal = %v tenant = %+v", exists, value.Tenant())
+		}
+		return nil, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Case: streaming authentication uses the first repeated optional Project selector.
+	err = NewUserStreamMiddleware(userResolver, authenticationMiddlewareTestLogger)(nil, &grpcChainServerStream{ctx: ctx}, &grpc.StreamServerInfo{}, func(_ any, stream grpc.ServerStream) error {
+		value, exists := Principal(stream.Context())
+		if !exists || value.Tenant().ProjectID != 9 {
+			t.Fatalf("stream principal = %v tenant = %+v", exists, value.Tenant())
+		}
+		return nil
+	})
+	if err != nil || userSource.calls != 4 {
+		t.Fatalf("stream error = %v resolver calls = %d", err, userSource.calls)
 	}
 }
 
-func TestUserGRPCRejectsOrganizationSelectionWithoutUserCredential(t *testing.T) {
+func TestUserGRPCSkipsOrganizationSelectionWithoutUserCredential(t *testing.T) {
 	fixtures := grpcAuthenticationFixtures(t)
 	user := fixtures[len(fixtures)-1]
 	selection := grpc_metadata.Pairs(types.ORGANIZATION_KEY, "7")
@@ -462,14 +666,113 @@ func TestUserGRPCRejectsOrganizationSelectionWithoutUserCredential(t *testing.T)
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
+			called := false
 			ctx := grpc_metadata.NewIncomingContext(context.Background(), test.metadata)
 			if _, err := test.middleware(ctx, nil, &grpc.UnaryServerInfo{}, func(context.Context, any) (any, error) {
-				t.Fatal("organization selection without user credential reached handler")
+				called = true
 				return nil, nil
-			}); status.Code(err) != codes.Unauthenticated {
-				t.Fatalf("status = %v", status.Code(err))
+			}); err != nil || !called {
+				t.Fatalf("error = %v, called = %v", err, called)
 			}
 		})
+	}
+}
+
+func TestUserGRPCPreservesDirectProjectPrincipalWithSDKIdentifier(t *testing.T) {
+	projectSource := &grpcProjectSource{}
+	userSource := &grpcUserSource{}
+	unary := grpcUnaryChain(
+		NewProjectUnaryMiddleware(resolver.NewProjectPrincipalResolver(projectSource), authenticationMiddlewareTestLogger),
+		NewUserUnaryMiddleware(resolver.NewUserPrincipalResolver(userSource), authenticationMiddlewareTestLogger),
+	)
+	stream := grpcStreamChain(
+		NewProjectStreamMiddleware(resolver.NewProjectPrincipalResolver(projectSource), authenticationMiddlewareTestLogger),
+		NewUserStreamMiddleware(resolver.NewUserPrincipalResolver(userSource), authenticationMiddlewareTestLogger),
+	)
+	metadata := grpc_metadata.Pairs(types.PROJECT_SCOPE_KEY, "rpd-prj-project", types.AUTH_KEY, "public-user")
+
+	ctx := grpc_metadata.NewIncomingContext(context.Background(), metadata)
+	_, err := unary(ctx, nil, &grpc.UnaryServerInfo{FullMethod: "/test.SDK/Unary"}, func(ctx context.Context, _ any) (any, error) {
+		value, exists := Principal(ctx)
+		_, delegated := value.Actor()
+		if !exists || delegated || value.Subject().Type != principal_authentication.IdentityProjectCredential ||
+			value.Proof().Method != principal_authentication.AuthenticationProjectCredential {
+			t.Fatalf("project principal = %+v, exists %v, delegated %v", value.Subject(), exists, delegated)
+		}
+		return nil, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx = grpc_metadata.NewIncomingContext(context.Background(), metadata)
+	err = stream(nil, &grpcChainServerStream{ctx: ctx}, &grpc.StreamServerInfo{FullMethod: "/test.SDK/Stream"}, func(_ any, stream grpc.ServerStream) error {
+		value, exists := Principal(stream.Context())
+		_, delegated := value.Actor()
+		if !exists || delegated || value.Subject().Type != principal_authentication.IdentityProjectCredential ||
+			value.Proof().Method != principal_authentication.AuthenticationProjectCredential {
+			t.Fatalf("project principal = %+v, exists %v, delegated %v", value.Subject(), exists, delegated)
+		}
+		return nil
+	})
+	if err != nil || projectSource.calls != 2 || userSource.calls != 0 {
+		t.Fatalf("stream error %v project resolver %d user resolver %d", err, projectSource.calls, userSource.calls)
+	}
+}
+
+func TestUserGRPCSkipsIncompleteCredentialsAndPreservesExistingPrincipal(t *testing.T) {
+	direct := grpcProjectPrincipal(t)
+	delegated := grpcDelegatedProjectPrincipal(t)
+	tests := []struct {
+		name        string
+		caseComment string
+		attached    *principal_authentication.Principal
+		metadata    grpc_metadata.MD
+	}{
+		{name: "delegated project subject", caseComment: "An existing delegated Principal bypasses User authentication.", attached: &delegated, metadata: grpc_metadata.Pairs(types.AUTH_KEY, "public-user")},
+		{name: "partial user without project", caseComment: "An identifier without authorization is incomplete and passes to policy.", metadata: grpc_metadata.Pairs(types.AUTH_KEY, "public-user")},
+		{name: "blank identifier", caseComment: "A blank identifier is incomplete and passes to policy.", attached: &direct, metadata: grpc_metadata.Pairs(types.AUTH_KEY, " ")},
+		{name: "duplicate identifier", caseComment: "Duplicate identifiers cannot replace an existing Principal.", attached: &direct, metadata: grpc_metadata.MD{types.AUTH_KEY: {"one", "two"}}},
+		{name: "blank authorization", caseComment: "Blank authorization cannot replace an existing Principal.", attached: &direct, metadata: grpc_metadata.Pairs(types.AUTH_KEY, "public-user", types.AUTHORIZATION_KEY, " ")},
+		{name: "duplicate authorization", caseComment: "Duplicate authorization values cannot replace an existing Principal.", attached: &direct, metadata: grpc_metadata.MD{types.AUTH_KEY: {"11"}, types.AUTHORIZATION_KEY: {"one", "two"}}},
+		{name: "complete user credential", caseComment: "A complete later credential cannot replace the first Principal.", attached: &direct, metadata: grpc_metadata.Pairs(types.AUTH_KEY, "11", types.AUTHORIZATION_KEY, "session")},
+		{name: "organization selector", caseComment: "A tenant selector without a complete User credential cannot replace a Principal.", attached: &direct, metadata: grpc_metadata.Pairs(types.AUTH_KEY, "public-user", types.ORGANIZATION_KEY, "7")},
+		{name: "project selector", caseComment: "A Project selector without a complete User credential cannot replace a Principal.", attached: &direct, metadata: grpc_metadata.Pairs(types.AUTH_KEY, "public-user", types.PROJECT_KEY, "9")},
+	}
+
+	userSource := &grpcUserSource{}
+	unary := NewUserUnaryMiddleware(resolver.NewUserPrincipalResolver(userSource), authenticationMiddlewareTestLogger)
+	stream := NewUserStreamMiddleware(resolver.NewUserPrincipalResolver(userSource), authenticationMiddlewareTestLogger)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Log(test.caseComment)
+			base := context.Background()
+			if test.attached != nil {
+				var err error
+				base, err = ContextWithPrincipal(base, *test.attached)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			ctx := grpc_metadata.NewIncomingContext(base, test.metadata)
+			unaryCalled := false
+			if _, err := unary(ctx, nil, &grpc.UnaryServerInfo{FullMethod: "/test.SDK/Denied"}, func(context.Context, any) (any, error) {
+				unaryCalled = true
+				return nil, nil
+			}); err != nil || !unaryCalled {
+				t.Fatalf("unary error = %v, called = %v", err, unaryCalled)
+			}
+			streamCalled := false
+			if err := stream(nil, &grpcChainServerStream{ctx: ctx}, &grpc.StreamServerInfo{FullMethod: "/test.SDK/Denied"}, func(any, grpc.ServerStream) error {
+				streamCalled = true
+				return nil
+			}); err != nil || !streamCalled {
+				t.Fatalf("stream error = %v, called = %v", err, streamCalled)
+			}
+		})
+	}
+	if userSource.calls != 0 {
+		t.Fatalf("user resolver calls = %d", userSource.calls)
 	}
 }
 
@@ -494,12 +797,9 @@ func TestUserGRPCAuthenticationLogsEveryNonContextDenial(t *testing.T) {
 		shadowed bool
 		metadata grpc_metadata.MD
 	}{
-		{name: "unary blank project", metadata: grpc_metadata.Pairs(types.AUTHORIZATION_KEY, validToken, types.AUTH_KEY, "11", types.PROJECT_KEY, " ")},
 		{name: "unary invalid project", metadata: grpc_metadata.Pairs(types.AUTHORIZATION_KEY, validToken, types.AUTH_KEY, "11", types.PROJECT_KEY, "invalid")},
 		{name: "unary attachment conflict", shadowed: true, metadata: grpc_metadata.Pairs(types.AUTHORIZATION_KEY, validToken, types.AUTH_KEY, "11")},
-		{name: "stream blank token", stream: true, metadata: grpc_metadata.Pairs(types.AUTHORIZATION_KEY, " ", types.AUTH_KEY, "11")},
 		{name: "stream invalid user", stream: true, metadata: grpc_metadata.Pairs(types.AUTHORIZATION_KEY, validToken, types.AUTH_KEY, "invalid")},
-		{name: "stream blank project", stream: true, metadata: grpc_metadata.Pairs(types.AUTHORIZATION_KEY, validToken, types.AUTH_KEY, "11", types.PROJECT_KEY, " ")},
 		{name: "stream invalid project", stream: true, metadata: grpc_metadata.Pairs(types.AUTHORIZATION_KEY, validToken, types.AUTH_KEY, "11", types.PROJECT_KEY, "invalid")},
 		{name: "stream attachment conflict", stream: true, shadowed: true, metadata: grpc_metadata.Pairs(types.AUTHORIZATION_KEY, validToken, types.AUTH_KEY, "11")},
 	}
@@ -834,6 +1134,10 @@ func TestGRPCAuthenticationFamiliesRejectInvalidRequests(t *testing.T) {
 	for _, fixture := range grpcAuthenticationFixtures(t) {
 		fixture := fixture
 		t.Run(fixture.name, func(t *testing.T) {
+			malformedCode := codes.OK
+			if fixture.malformedComplete {
+				malformedCode = codes.Unauthenticated
+			}
 			t.Run("unary", func(t *testing.T) {
 				called := false
 				before := 0
@@ -854,9 +1158,9 @@ func TestGRPCAuthenticationFamiliesRejectInvalidRequests(t *testing.T) {
 					reject   bool
 					code     codes.Code
 					resolved bool
+					handled  bool
 				}{
-					{name: "malformed", metadata: fixture.malformed, code: codes.Unauthenticated},
-					{name: "duplicate", metadata: fixture.duplicate, code: codes.Unauthenticated},
+					{name: "malformed", metadata: fixture.malformed, code: malformedCode, handled: !fixture.malformedComplete},
 					{name: "rejected", metadata: fixture.rejected, reject: true, code: codes.Unauthenticated, resolved: fixture.calls != nil},
 				} {
 					t.Run(request.name, func(t *testing.T) {
@@ -869,12 +1173,13 @@ func TestGRPCAuthenticationFamiliesRejectInvalidRequests(t *testing.T) {
 							before = fixture.calls()
 						}
 						ctx := grpc_metadata.NewIncomingContext(context.Background(), request.metadata)
+						handled := false
 						_, err := fixture.unary(ctx, nil, &grpc.UnaryServerInfo{FullMethod: "/test.Authentication/Rejected"}, func(context.Context, any) (any, error) {
-							t.Fatal("invalid request reached unary handler")
+							handled = true
 							return nil, nil
 						})
-						if status.Code(err) != request.code {
-							t.Fatalf("code = %v, want %v", status.Code(err), request.code)
+						if status.Code(err) != request.code || handled != request.handled {
+							t.Fatalf("code = %v, want %v, handled = %v, want %v", status.Code(err), request.code, handled, request.handled)
 						}
 						if fixture.calls != nil {
 							want := before
@@ -949,10 +1254,11 @@ func TestGRPCAuthenticationFamiliesRejectInvalidRequests(t *testing.T) {
 					metadata grpc_metadata.MD
 					reject   bool
 					resolved bool
+					code     codes.Code
+					handled  bool
 				}{
-					{name: "malformed", metadata: fixture.malformed},
-					{name: "duplicate", metadata: fixture.duplicate},
-					{name: "rejected", metadata: fixture.rejected, reject: true, resolved: fixture.calls != nil},
+					{name: "malformed", metadata: fixture.malformed, code: malformedCode, handled: !fixture.malformedComplete},
+					{name: "rejected", metadata: fixture.rejected, reject: true, resolved: fixture.calls != nil, code: codes.Unauthenticated},
 				} {
 					t.Run(request.name, func(t *testing.T) {
 						if fixture.reject != nil {
@@ -964,12 +1270,13 @@ func TestGRPCAuthenticationFamiliesRejectInvalidRequests(t *testing.T) {
 							before = fixture.calls()
 						}
 						ctx := grpc_metadata.NewIncomingContext(context.Background(), request.metadata)
+						handled := false
 						err := fixture.stream(nil, &grpcChainServerStream{ctx: ctx}, &grpc.StreamServerInfo{FullMethod: "/test.Authentication/Rejected"}, func(any, grpc.ServerStream) error {
-							t.Fatal("invalid request reached stream handler")
+							handled = true
 							return nil
 						})
-						if status.Code(err) != codes.Unauthenticated {
-							t.Fatalf("code = %v, want %v", status.Code(err), codes.Unauthenticated)
+						if status.Code(err) != request.code || handled != request.handled {
+							t.Fatalf("code = %v, want %v, handled = %v, want %v", status.Code(err), request.code, handled, request.handled)
 						}
 						if fixture.calls != nil {
 							want := before
@@ -1028,7 +1335,7 @@ func TestGRPCAuthenticationFamiliesRejectInvalidRequests(t *testing.T) {
 	}
 }
 
-func TestGRPCAuthenticationChainRejectsCredentialFamilyConflicts(t *testing.T) {
+func TestGRPCAuthenticationChainUsesFirstCompleteCredential(t *testing.T) {
 	fixtures := grpcAuthenticationFixtures(t)
 	for firstIndex, first := range fixtures {
 		for secondIndex, second := range fixtures {
@@ -1051,7 +1358,7 @@ func TestGRPCAuthenticationChainRejectsCredentialFamilyConflicts(t *testing.T) {
 					called = true
 					return nil, nil
 				})
-				if status.Code(err) != codes.Unauthenticated || called {
+				if status.Code(err) != codes.OK || !called {
 					t.Fatalf("code = %v, called = %v", status.Code(err), called)
 				}
 				if first.calls != nil && first.calls() != firstBefore+1 {
@@ -1076,7 +1383,7 @@ func TestGRPCAuthenticationChainRejectsCredentialFamilyConflicts(t *testing.T) {
 					called = true
 					return nil
 				})
-				if status.Code(err) != codes.Unauthenticated || called {
+				if status.Code(err) != codes.OK || !called {
 					t.Fatalf("code = %v, called = %v", status.Code(err), called)
 				}
 				if first.calls != nil && first.calls() != firstBefore+1 {
@@ -1139,32 +1446,61 @@ func TestGRPCTypedNilDependenciesFailClosed(t *testing.T) {
 	var serviceResolver *resolver.ServicePrincipalResolver
 	var userResolver *resolver.UserPrincipalResolver
 	interceptors := []struct {
-		name   string
-		unary  grpc.UnaryServerInterceptor
-		stream grpc.StreamServerInterceptor
+		name       string
+		unary      grpc.UnaryServerInterceptor
+		stream     grpc.StreamServerInterceptor
+		complete   grpc_metadata.MD
+		incomplete grpc_metadata.MD
 	}{
-		{name: "project", unary: NewProjectUnaryMiddleware(projectResolver, authenticationMiddlewareTestLogger), stream: NewProjectStreamMiddleware(projectResolver, authenticationMiddlewareTestLogger)},
-		{name: "organization", unary: NewOrganizationUnaryMiddleware(organizationResolver, authenticationMiddlewareTestLogger), stream: NewOrganizationStreamMiddleware(organizationResolver, authenticationMiddlewareTestLogger)},
-		{name: "service", unary: NewServiceUnaryMiddleware(serviceResolver, authenticationMiddlewareTestLogger), stream: NewServiceStreamMiddleware(serviceResolver, authenticationMiddlewareTestLogger)},
-		{name: "user", unary: NewUserUnaryMiddleware(userResolver, authenticationMiddlewareTestLogger), stream: NewUserStreamMiddleware(userResolver, authenticationMiddlewareTestLogger)},
+		{name: "project nil", unary: NewProjectUnaryMiddleware(nil, authenticationMiddlewareTestLogger), stream: NewProjectStreamMiddleware(nil, authenticationMiddlewareTestLogger), complete: grpc_metadata.Pairs(types.PROJECT_SCOPE_KEY, "rpd-prj-project"), incomplete: grpc_metadata.Pairs(types.PROJECT_SCOPE_KEY, " ")},
+		{name: "project typed nil", unary: NewProjectUnaryMiddleware(projectResolver, authenticationMiddlewareTestLogger), stream: NewProjectStreamMiddleware(projectResolver, authenticationMiddlewareTestLogger), complete: grpc_metadata.Pairs(types.PROJECT_SCOPE_KEY, "rpd-prj-project"), incomplete: grpc_metadata.Pairs(types.PROJECT_SCOPE_KEY, " ")},
+		{name: "organization nil", unary: NewOrganizationUnaryMiddleware(nil, authenticationMiddlewareTestLogger), stream: NewOrganizationStreamMiddleware(nil, authenticationMiddlewareTestLogger), complete: grpc_metadata.Pairs(types.ORG_SCOPE_KEY, "organization"), incomplete: grpc_metadata.Pairs(types.ORG_SCOPE_KEY, " ")},
+		{name: "organization typed nil", unary: NewOrganizationUnaryMiddleware(organizationResolver, authenticationMiddlewareTestLogger), stream: NewOrganizationStreamMiddleware(organizationResolver, authenticationMiddlewareTestLogger), complete: grpc_metadata.Pairs(types.ORG_SCOPE_KEY, "organization"), incomplete: grpc_metadata.Pairs(types.ORG_SCOPE_KEY, " ")},
+		{name: "service nil", unary: NewServiceUnaryMiddleware(nil, authenticationMiddlewareTestLogger), stream: NewServiceStreamMiddleware(nil, authenticationMiddlewareTestLogger), complete: grpc_metadata.Pairs(types.SERVICE_SCOPE_KEY, "assertion"), incomplete: grpc_metadata.Pairs(types.SERVICE_SCOPE_KEY, " ")},
+		{name: "service typed nil", unary: NewServiceUnaryMiddleware(serviceResolver, authenticationMiddlewareTestLogger), stream: NewServiceStreamMiddleware(serviceResolver, authenticationMiddlewareTestLogger), complete: grpc_metadata.Pairs(types.SERVICE_SCOPE_KEY, "assertion"), incomplete: grpc_metadata.Pairs(types.SERVICE_SCOPE_KEY, " ")},
+		{name: "user nil", unary: NewUserUnaryMiddleware(nil, authenticationMiddlewareTestLogger), stream: NewUserStreamMiddleware(nil, authenticationMiddlewareTestLogger), complete: grpc_metadata.Pairs(types.AUTHORIZATION_KEY, "session", types.AUTH_KEY, "11"), incomplete: grpc_metadata.Pairs(types.AUTHORIZATION_KEY, "session")},
+		{name: "user typed nil", unary: NewUserUnaryMiddleware(userResolver, authenticationMiddlewareTestLogger), stream: NewUserStreamMiddleware(userResolver, authenticationMiddlewareTestLogger), complete: grpc_metadata.Pairs(types.AUTHORIZATION_KEY, "session", types.AUTH_KEY, "11"), incomplete: grpc_metadata.Pairs(types.AUTHORIZATION_KEY, "session")},
+	}
+	existing, err := ContextWithPrincipal(context.Background(), grpcUserPrincipal(t))
+	if err != nil {
+		t.Fatal(err)
 	}
 	for _, interceptor := range interceptors {
-		t.Run(interceptor.name+"_unary", func(t *testing.T) {
-			_, err := interceptor.unary(context.Background(), nil, &grpc.UnaryServerInfo{FullMethod: "/test.TypedNil/Unary"}, func(context.Context, any) (any, error) {
-				t.Fatal("typed-nil resolver reached unary handler")
-				return nil, nil
-			})
-			if status.Code(err) != codes.Unauthenticated {
-				t.Fatalf("code = %v", status.Code(err))
+		t.Run(interceptor.name, func(t *testing.T) {
+			for name, base := range map[string]context.Context{"incomplete": context.Background(), "existing principal": existing} {
+				metadata := interceptor.incomplete
+				if name == "existing principal" {
+					metadata = interceptor.complete
+				}
+				ctx := grpc_metadata.NewIncomingContext(base, metadata)
+				unaryCalled := false
+				if _, err := interceptor.unary(ctx, nil, &grpc.UnaryServerInfo{FullMethod: "/test.TypedNil/Unary"}, func(context.Context, any) (any, error) {
+					unaryCalled = true
+					return nil, nil
+				}); err != nil || !unaryCalled {
+					t.Fatalf("%s unary error = %v, called = %v", name, err, unaryCalled)
+				}
+				streamCalled := false
+				if err := interceptor.stream(nil, &grpcChainServerStream{ctx: ctx}, &grpc.StreamServerInfo{FullMethod: "/test.TypedNil/Stream"}, func(any, grpc.ServerStream) error {
+					streamCalled = true
+					return nil
+				}); err != nil || !streamCalled {
+					t.Fatalf("%s stream error = %v, called = %v", name, err, streamCalled)
+				}
 			}
-		})
-		t.Run(interceptor.name+"_stream", func(t *testing.T) {
-			err := interceptor.stream(nil, &grpcChainServerStream{ctx: context.Background()}, &grpc.StreamServerInfo{FullMethod: "/test.TypedNil/Stream"}, func(any, grpc.ServerStream) error {
-				t.Fatal("typed-nil resolver reached stream handler")
+
+			ctx := grpc_metadata.NewIncomingContext(context.Background(), interceptor.complete)
+			if _, err := interceptor.unary(ctx, nil, &grpc.UnaryServerInfo{FullMethod: "/test.TypedNil/Unary"}, func(context.Context, any) (any, error) {
+				t.Fatal("complete credential reached unary handler")
+				return nil, nil
+			}); status.Code(err) != codes.Unauthenticated {
+				t.Fatalf("complete unary code = %v", status.Code(err))
+			}
+			if err := interceptor.stream(nil, &grpcChainServerStream{ctx: ctx}, &grpc.StreamServerInfo{FullMethod: "/test.TypedNil/Stream"}, func(any, grpc.ServerStream) error {
+				t.Fatal("complete credential reached stream handler")
 				return nil
-			})
-			if status.Code(err) != codes.Unauthenticated {
-				t.Fatalf("code = %v", status.Code(err))
+			}); status.Code(err) != codes.Unauthenticated {
+				t.Fatalf("complete stream code = %v", status.Code(err))
 			}
 		})
 	}

@@ -29,22 +29,21 @@ import (
 // NewProjectUnaryMiddleware authenticates Project credentials for unary gRPC requests.
 func NewProjectUnaryMiddleware(principalResolver *resolver.ProjectPrincipalResolver, logger commons.Logger) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
-		if !validator.NonNil(principalResolver) {
-			logger.Errorf("project authentication rejected for route %s", info.FullMethod)
-			return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-		}
-		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
-		values, presented := metadata[types.PROJECT_SCOPE_KEY]
-		if !presented {
-			return handler(ctx, req)
-		}
 		if err := ctx.Err(); err != nil {
 			if err == context.Canceled {
 				return nil, status.Error(codes.Canceled, err.Error())
 			}
 			return nil, status.Error(codes.DeadlineExceeded, err.Error())
 		}
-		if _, exists := Principal(ctx); exists || len(values) != 1 {
+		if _, exists := Principal(ctx); exists {
+			return handler(ctx, req)
+		}
+		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
+		values := metadata.Get(types.PROJECT_SCOPE_KEY)
+		if !validator.NotEmpty(values) || !validator.NotBlank(values[0]) {
+			return handler(ctx, req)
+		}
+		if !validator.NonNil(principalResolver) {
 			logger.Errorf("project authentication rejected for route %s", info.FullMethod)
 			return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
 		}
@@ -83,22 +82,21 @@ func NewProjectUnaryMiddleware(principalResolver *resolver.ProjectPrincipalResol
 func NewProjectStreamMiddleware(principalResolver *resolver.ProjectPrincipalResolver, logger commons.Logger) grpc.StreamServerInterceptor {
 	return func(srv any, stream grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
 		ctx := stream.Context()
-		if !validator.NonNil(principalResolver) {
-			logger.Errorf("project authentication rejected for route %s", info.FullMethod)
-			return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-		}
-		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
-		values, presented := metadata[types.PROJECT_SCOPE_KEY]
-		if !presented {
-			return handler(srv, stream)
-		}
 		if err := ctx.Err(); err != nil {
 			if err == context.Canceled {
 				return status.Error(codes.Canceled, err.Error())
 			}
 			return status.Error(codes.DeadlineExceeded, err.Error())
 		}
-		if _, exists := Principal(ctx); exists || len(values) != 1 {
+		if _, exists := Principal(ctx); exists {
+			return handler(srv, stream)
+		}
+		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
+		values := metadata.Get(types.PROJECT_SCOPE_KEY)
+		if !validator.NotEmpty(values) || !validator.NotBlank(values[0]) {
+			return handler(srv, stream)
+		}
+		if !validator.NonNil(principalResolver) {
 			logger.Errorf("project authentication rejected for route %s", info.FullMethod)
 			return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
 		}
@@ -138,30 +136,25 @@ func NewProjectStreamMiddleware(principalResolver *resolver.ProjectPrincipalReso
 // NewOrganizationUnaryMiddleware authenticates Organization credentials for unary gRPC requests.
 func NewOrganizationUnaryMiddleware(principalResolver *resolver.OrganizationPrincipalResolver, logger commons.Logger) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
-		if !validator.NonNil(principalResolver) {
-			logger.Errorf("organization authentication rejected for route %s", info.FullMethod)
-			return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-		}
-		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
-		values, presented := metadata[types.ORG_SCOPE_KEY]
-		if !presented {
-			return handler(ctx, req)
-		}
 		if err := ctx.Err(); err != nil {
 			if err == context.Canceled {
 				return nil, status.Error(codes.Canceled, err.Error())
 			}
 			return nil, status.Error(codes.DeadlineExceeded, err.Error())
 		}
-		if _, exists := Principal(ctx); exists || len(values) != 1 {
+		if _, exists := Principal(ctx); exists {
+			return handler(ctx, req)
+		}
+		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
+		values := metadata.Get(types.ORG_SCOPE_KEY)
+		if !validator.NotEmpty(values) || !validator.NotBlank(values[0]) {
+			return handler(ctx, req)
+		}
+		if !validator.NonNil(principalResolver) {
 			logger.Errorf("organization authentication rejected for route %s", info.FullMethod)
 			return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
 		}
 		token := strings.TrimSpace(values[0])
-		if !validator.NotBlank(token) {
-			logger.Errorf("organization authentication rejected for route %s", info.FullMethod)
-			return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-		}
 		value, err := principalResolver.Resolve(ctx, resolver.OrganizationCredential{Token: token})
 		if err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
@@ -192,30 +185,25 @@ func NewOrganizationUnaryMiddleware(principalResolver *resolver.OrganizationPrin
 func NewOrganizationStreamMiddleware(principalResolver *resolver.OrganizationPrincipalResolver, logger commons.Logger) grpc.StreamServerInterceptor {
 	return func(srv any, stream grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
 		ctx := stream.Context()
-		if !validator.NonNil(principalResolver) {
-			logger.Errorf("organization authentication rejected for route %s", info.FullMethod)
-			return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-		}
-		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
-		values, presented := metadata[types.ORG_SCOPE_KEY]
-		if !presented {
-			return handler(srv, stream)
-		}
 		if err := ctx.Err(); err != nil {
 			if err == context.Canceled {
 				return status.Error(codes.Canceled, err.Error())
 			}
 			return status.Error(codes.DeadlineExceeded, err.Error())
 		}
-		if _, exists := Principal(ctx); exists || len(values) != 1 {
+		if _, exists := Principal(ctx); exists {
+			return handler(srv, stream)
+		}
+		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
+		values := metadata.Get(types.ORG_SCOPE_KEY)
+		if !validator.NotEmpty(values) || !validator.NotBlank(values[0]) {
+			return handler(srv, stream)
+		}
+		if !validator.NonNil(principalResolver) {
 			logger.Errorf("organization authentication rejected for route %s", info.FullMethod)
 			return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
 		}
 		token := strings.TrimSpace(values[0])
-		if !validator.NotBlank(token) {
-			logger.Errorf("organization authentication rejected for route %s", info.FullMethod)
-			return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-		}
 		value, err := principalResolver.Resolve(ctx, resolver.OrganizationCredential{Token: token})
 		if err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
@@ -247,30 +235,25 @@ func NewOrganizationStreamMiddleware(principalResolver *resolver.OrganizationPri
 // NewServiceUnaryMiddleware authenticates Service assertions for unary gRPC requests.
 func NewServiceUnaryMiddleware(principalResolver *resolver.ServicePrincipalResolver, logger commons.Logger) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
-		if !validator.NonNil(principalResolver) {
-			logger.Errorf("service authentication rejected for route %s", info.FullMethod)
-			return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-		}
-		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
-		values, presented := metadata[types.SERVICE_SCOPE_KEY]
-		if !presented {
-			return handler(ctx, req)
-		}
 		if err := ctx.Err(); err != nil {
 			if err == context.Canceled {
 				return nil, status.Error(codes.Canceled, err.Error())
 			}
 			return nil, status.Error(codes.DeadlineExceeded, err.Error())
 		}
-		if _, exists := Principal(ctx); exists || len(values) != 1 {
+		if _, exists := Principal(ctx); exists {
+			return handler(ctx, req)
+		}
+		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
+		values := metadata.Get(types.SERVICE_SCOPE_KEY)
+		if !validator.NotEmpty(values) || !validator.NotBlank(values[0]) {
+			return handler(ctx, req)
+		}
+		if !validator.NonNil(principalResolver) {
 			logger.Errorf("service authentication rejected for route %s", info.FullMethod)
 			return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
 		}
 		assertion := strings.TrimSpace(values[0])
-		if !validator.NotBlank(assertion) {
-			logger.Errorf("service authentication rejected for route %s", info.FullMethod)
-			return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-		}
 		value, err := principalResolver.Resolve(ctx, resolver.ServiceAssertionCredential{Assertion: assertion})
 		if err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
@@ -301,30 +284,25 @@ func NewServiceUnaryMiddleware(principalResolver *resolver.ServicePrincipalResol
 func NewServiceStreamMiddleware(principalResolver *resolver.ServicePrincipalResolver, logger commons.Logger) grpc.StreamServerInterceptor {
 	return func(srv any, stream grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
 		ctx := stream.Context()
-		if !validator.NonNil(principalResolver) {
-			logger.Errorf("service authentication rejected for route %s", info.FullMethod)
-			return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-		}
-		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
-		values, presented := metadata[types.SERVICE_SCOPE_KEY]
-		if !presented {
-			return handler(srv, stream)
-		}
 		if err := ctx.Err(); err != nil {
 			if err == context.Canceled {
 				return status.Error(codes.Canceled, err.Error())
 			}
 			return status.Error(codes.DeadlineExceeded, err.Error())
 		}
-		if _, exists := Principal(ctx); exists || len(values) != 1 {
+		if _, exists := Principal(ctx); exists {
+			return handler(srv, stream)
+		}
+		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
+		values := metadata.Get(types.SERVICE_SCOPE_KEY)
+		if !validator.NotEmpty(values) || !validator.NotBlank(values[0]) {
+			return handler(srv, stream)
+		}
+		if !validator.NonNil(principalResolver) {
 			logger.Errorf("service authentication rejected for route %s", info.FullMethod)
 			return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
 		}
 		assertion := strings.TrimSpace(values[0])
-		if !validator.NotBlank(assertion) {
-			logger.Errorf("service authentication rejected for route %s", info.FullMethod)
-			return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-		}
 		value, err := principalResolver.Resolve(ctx, resolver.ServiceAssertionCredential{Assertion: assertion})
 		if err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
@@ -356,62 +334,45 @@ func NewServiceStreamMiddleware(principalResolver *resolver.ServicePrincipalReso
 // NewUserUnaryMiddleware authenticates User credentials for unary gRPC requests.
 func NewUserUnaryMiddleware(principalResolver *resolver.UserPrincipalResolver, logger commons.Logger) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
-		if !validator.NonNil(principalResolver) {
-			logger.Errorf("user authentication rejected for route %s", info.FullMethod)
-			return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-		}
-		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
-		tokenValues, tokenPresented := metadata[types.AUTHORIZATION_KEY]
-		userIDValues, userIDPresented := metadata[types.AUTH_KEY]
-		organizationIDValues, organizationIDPresented := metadata[types.ORGANIZATION_KEY]
-		projectIDValues, projectIDPresented := metadata[types.PROJECT_KEY]
-		if !tokenPresented && !userIDPresented && !organizationIDPresented && !projectIDPresented {
-			return handler(ctx, req)
-		}
 		if err := ctx.Err(); err != nil {
 			if err == context.Canceled {
 				return nil, status.Error(codes.Canceled, err.Error())
 			}
 			return nil, status.Error(codes.DeadlineExceeded, err.Error())
 		}
-		if _, exists := Principal(ctx); exists || !tokenPresented || !userIDPresented ||
-			len(tokenValues) != 1 || len(userIDValues) != 1 ||
-			(organizationIDPresented && len(organizationIDValues) != 1) || (projectIDPresented && len(projectIDValues) != 1) {
+		if _, exists := Principal(ctx); exists {
+			return handler(ctx, req)
+		}
+		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
+		tokenValues := metadata.Get(types.AUTHORIZATION_KEY)
+		userIDValues := metadata.Get(types.AUTH_KEY)
+		if !validator.NotEmpty(tokenValues) || !validator.NotBlank(tokenValues[0]) ||
+			!validator.NotEmpty(userIDValues) || !validator.NotBlank(userIDValues[0]) {
+			return handler(ctx, req)
+		}
+		if !validator.NonNil(principalResolver) {
 			logger.Errorf("user authentication rejected for route %s", info.FullMethod)
 			return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
 		}
 		token := strings.TrimSpace(tokenValues[0])
-		userIDValue := strings.TrimSpace(userIDValues[0])
-		if !validator.NotBlank(token) || !validator.NotBlank(userIDValue) {
-			logger.Errorf("user authentication rejected for route %s", info.FullMethod)
-			return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-		}
-		userID, err := strconv.ParseUint(userIDValue, 10, 64)
+		userID, err := strconv.ParseUint(strings.TrimSpace(userIDValues[0]), 10, 64)
 		if err != nil || !validator.Between(userID, uint64(1), uint64(math.MaxInt64)) {
 			logger.Errorf("user authentication rejected for route %s", info.FullMethod)
 			return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
 		}
 		organizationID := uint64(0)
-		if organizationIDPresented {
-			organizationIDValue := strings.TrimSpace(organizationIDValues[0])
-			if !validator.NotBlank(organizationIDValue) {
-				logger.Errorf("user authentication rejected for route %s", info.FullMethod)
-				return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-			}
-			organizationID, err = strconv.ParseUint(organizationIDValue, 10, 64)
+		organizationIDValues := metadata.Get(types.ORGANIZATION_KEY)
+		if validator.NotEmpty(organizationIDValues) && validator.NotBlank(organizationIDValues[0]) {
+			organizationID, err = strconv.ParseUint(strings.TrimSpace(organizationIDValues[0]), 10, 64)
 			if err != nil || !validator.Between(organizationID, uint64(1), uint64(math.MaxInt64)) {
 				logger.Errorf("user authentication rejected for route %s", info.FullMethod)
 				return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
 			}
 		}
 		projectID := uint64(0)
-		if projectIDPresented {
-			projectIDValue := strings.TrimSpace(projectIDValues[0])
-			if !validator.NotBlank(projectIDValue) {
-				logger.Errorf("user authentication rejected for route %s", info.FullMethod)
-				return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-			}
-			projectID, err = strconv.ParseUint(projectIDValue, 10, 64)
+		projectIDValues := metadata.Get(types.PROJECT_KEY)
+		if validator.NotEmpty(projectIDValues) && validator.NotBlank(projectIDValues[0]) {
+			projectID, err = strconv.ParseUint(strings.TrimSpace(projectIDValues[0]), 10, 64)
 			if err != nil || !validator.Between(projectID, uint64(1), uint64(math.MaxInt64)) {
 				logger.Errorf("user authentication rejected for route %s", info.FullMethod)
 				return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
@@ -447,62 +408,45 @@ func NewUserUnaryMiddleware(principalResolver *resolver.UserPrincipalResolver, l
 func NewUserStreamMiddleware(principalResolver *resolver.UserPrincipalResolver, logger commons.Logger) grpc.StreamServerInterceptor {
 	return func(srv any, stream grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
 		ctx := stream.Context()
-		if !validator.NonNil(principalResolver) {
-			logger.Errorf("user authentication rejected for route %s", info.FullMethod)
-			return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-		}
-		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
-		tokenValues, tokenPresented := metadata[types.AUTHORIZATION_KEY]
-		userIDValues, userIDPresented := metadata[types.AUTH_KEY]
-		organizationIDValues, organizationIDPresented := metadata[types.ORGANIZATION_KEY]
-		projectIDValues, projectIDPresented := metadata[types.PROJECT_KEY]
-		if !tokenPresented && !userIDPresented && !organizationIDPresented && !projectIDPresented {
-			return handler(srv, stream)
-		}
 		if err := ctx.Err(); err != nil {
 			if err == context.Canceled {
 				return status.Error(codes.Canceled, err.Error())
 			}
 			return status.Error(codes.DeadlineExceeded, err.Error())
 		}
-		if _, exists := Principal(ctx); exists || !tokenPresented || !userIDPresented ||
-			len(tokenValues) != 1 || len(userIDValues) != 1 ||
-			(organizationIDPresented && len(organizationIDValues) != 1) || (projectIDPresented && len(projectIDValues) != 1) {
+		if _, exists := Principal(ctx); exists {
+			return handler(srv, stream)
+		}
+		metadata, _ := grpc_metadata.FromIncomingContext(ctx)
+		tokenValues := metadata.Get(types.AUTHORIZATION_KEY)
+		userIDValues := metadata.Get(types.AUTH_KEY)
+		if !validator.NotEmpty(tokenValues) || !validator.NotBlank(tokenValues[0]) ||
+			!validator.NotEmpty(userIDValues) || !validator.NotBlank(userIDValues[0]) {
+			return handler(srv, stream)
+		}
+		if !validator.NonNil(principalResolver) {
 			logger.Errorf("user authentication rejected for route %s", info.FullMethod)
 			return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
 		}
 		token := strings.TrimSpace(tokenValues[0])
-		userIDValue := strings.TrimSpace(userIDValues[0])
-		if !validator.NotBlank(token) || !validator.NotBlank(userIDValue) {
-			logger.Errorf("user authentication rejected for route %s", info.FullMethod)
-			return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-		}
-		userID, err := strconv.ParseUint(userIDValue, 10, 64)
+		userID, err := strconv.ParseUint(strings.TrimSpace(userIDValues[0]), 10, 64)
 		if err != nil || !validator.Between(userID, uint64(1), uint64(math.MaxInt64)) {
 			logger.Errorf("user authentication rejected for route %s", info.FullMethod)
 			return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
 		}
 		organizationID := uint64(0)
-		if organizationIDPresented {
-			organizationIDValue := strings.TrimSpace(organizationIDValues[0])
-			if !validator.NotBlank(organizationIDValue) {
-				logger.Errorf("user authentication rejected for route %s", info.FullMethod)
-				return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-			}
-			organizationID, err = strconv.ParseUint(organizationIDValue, 10, 64)
+		organizationIDValues := metadata.Get(types.ORGANIZATION_KEY)
+		if validator.NotEmpty(organizationIDValues) && validator.NotBlank(organizationIDValues[0]) {
+			organizationID, err = strconv.ParseUint(strings.TrimSpace(organizationIDValues[0]), 10, 64)
 			if err != nil || !validator.Between(organizationID, uint64(1), uint64(math.MaxInt64)) {
 				logger.Errorf("user authentication rejected for route %s", info.FullMethod)
 				return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
 			}
 		}
 		projectID := uint64(0)
-		if projectIDPresented {
-			projectIDValue := strings.TrimSpace(projectIDValues[0])
-			if !validator.NotBlank(projectIDValue) {
-				logger.Errorf("user authentication rejected for route %s", info.FullMethod)
-				return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
-			}
-			projectID, err = strconv.ParseUint(projectIDValue, 10, 64)
+		projectIDValues := metadata.Get(types.PROJECT_KEY)
+		if validator.NotEmpty(projectIDValues) && validator.NotBlank(projectIDValues[0]) {
+			projectID, err = strconv.ParseUint(strings.TrimSpace(projectIDValues[0]), 10, 64)
 			if err != nil || !validator.Between(projectID, uint64(1), uint64(math.MaxInt64)) {
 				logger.Errorf("user authentication rejected for route %s", info.FullMethod)
 				return status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
