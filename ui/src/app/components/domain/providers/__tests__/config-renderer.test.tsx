@@ -817,24 +817,25 @@ describe('ConfigRenderer', () => {
         type: 'slider',
         default: '1',
         min: 0.5,
-        max: 1.5,
+        max: 2,
         step: 0.05,
       });
 
       const stability = screen.getByRole('slider', { name: 'Stability' });
-      expect(stability).toHaveValue('1');
+      expect(stability).toHaveValue('50');
       expect(
         sixtyDBTTSConfig.parameters.find(
           parameter => parameter.key === 'speak.stability',
         ),
       ).toMatchObject({
         type: 'slider',
-        default: '1',
-        min: 0.6,
-        max: 1.5,
-        step: 0.1,
+        default: '50',
+        min: 0,
+        max: 100,
+        step: 1,
       });
-      expect(screen.queryByText('Similarity')).not.toBeInTheDocument();
+      const similarity = screen.getByRole('slider', { name: 'Similarity' });
+      expect(similarity).toHaveValue('75');
       expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
     });
   });

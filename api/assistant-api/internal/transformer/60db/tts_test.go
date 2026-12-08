@@ -147,7 +147,7 @@ func TestTextToSpeechWebSocketLifecycle(t *testing.T) {
 		if create.CreateContext.Audio.Encoding != "LINEAR16" || create.CreateContext.Audio.SampleRate != 16000 {
 			return fmt.Errorf("unexpected audio config: %+v", create.CreateContext.Audio)
 		}
-		if create.CreateContext.SpeakingRate != 1 || create.CreateContext.Stability != 1 {
+		if create.CreateContext.Speed != 1 || create.CreateContext.Stability != 50 || create.CreateContext.Similarity != 75 {
 			return fmt.Errorf("unexpected voice settings: %+v", create.CreateContext)
 		}
 		if writeErr := connection.WriteJSON(map[string]any{
@@ -604,6 +604,265 @@ func TestTextToSpeechProviderError(t *testing.T) {
 	require.EqualError(t, sixtyDBErrorPackets(collector.GetPackets())[0].Error, "60db-tts: Invalid voice_id")
 	require.Equal(t, internal_type.TTSInvalidInput, sixtyDBErrorPackets(collector.GetPackets())[0].Type)
 	require.Empty(t, collector.EndPackets())
+}
+
+func TestTextToSpeechEmptyAudioDuringCloseCompletes(t *testing.T) {
+	audio := []byte{1, 2}
+	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
+		if err := authenticateSixtyDBConnection(connection); err != nil {
+			return err
+		}
+		create, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		contextID := create.CreateContext.ContextID
+		if err := connection.WriteJSON(map[string]any{
+			sixtyDBContextCreatedKey: map[string]any{sixtyDBContextIDKey: contextID},
+		}); err != nil {
+			return err
+		}
+		for range 2 {
+			if _, err := readSixtyDBInput(connection); err != nil {
+				return err
+			}
+		}
+		if err := connection.WriteJSON(map[string]any{
+			sixtyDBAudioChunkKey: map[string]any{
+				sixtyDBContextIDKey:    contextID,
+				sixtyDBAudioContentKey: base64.StdEncoding.EncodeToString(audio),
+			},
+		}); err != nil {
+			return err
+		}
+		if err := connection.WriteJSON(map[string]any{
+			"flush_completed": map[string]any{sixtyDBContextIDKey: contextID},
+		}); err != nil {
+			return err
+		}
+		closeContext, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		if closeContext.CloseContext == nil || closeContext.CloseContext.ContextID != contextID {
+			return fmt.Errorf("unexpected close context: %+v", closeContext)
+		}
+		return connection.WriteJSON(map[string]any{
+			"error": map[string]any{
+				sixtyDBContextIDKey: contextID,
+				"code":              "empty_audio",
+				"message":           "Synthesis produced no audio.",
+			},
+		})
+	})
+	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
+
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: sixtyDBTestContextID, Text: "hello"}))
+	collector.WaitFor(t, 3*time.Second, "audio packet", func() bool {
+		return len(collector.AudioPackets()) == 1
+	})
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: sixtyDBTestContextID}))
+	collector.WaitForTTSEnd(t, 3*time.Second)
+	server.wait(t)
+
+	require.Empty(t, sixtyDBErrorPackets(collector.GetPackets()))
+	require.Len(t, collector.EndPackets(), 1)
+}
+
+func TestTextToSpeechEmptyAudioDuringFinalFlushCompletes(t *testing.T) {
+	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
+		if err := authenticateSixtyDBConnection(connection); err != nil {
+			return err
+		}
+		create, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		contextID := create.CreateContext.ContextID
+		if err := connection.WriteJSON(map[string]any{
+			sixtyDBContextCreatedKey: map[string]any{sixtyDBContextIDKey: contextID},
+		}); err != nil {
+			return err
+		}
+		for range 2 {
+			if _, err := readSixtyDBInput(connection); err != nil {
+				return err
+			}
+		}
+		if err := connection.WriteJSON(map[string]any{
+			"error": map[string]any{
+				sixtyDBContextIDKey: contextID,
+				"code":              "empty_audio",
+				"message":           "Synthesis produced no audio.",
+			},
+		}); err != nil {
+			return err
+		}
+		closeContext, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		if closeContext.CloseContext == nil || closeContext.CloseContext.ContextID != contextID {
+			return fmt.Errorf("unexpected close context: %+v", closeContext)
+		}
+		return connection.WriteJSON(map[string]any{
+			"context_closed": map[string]any{sixtyDBContextIDKey: contextID},
+		})
+	})
+	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
+
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: sixtyDBTestContextID, Text: "OK."}))
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: sixtyDBTestContextID}))
+	collector.WaitForTTSEnd(t, 3*time.Second)
+	server.wait(t)
+
+	require.Empty(t, sixtyDBErrorPackets(collector.GetPackets()))
+	require.Len(t, collector.EndPackets(), 1)
+}
+
+func TestTextToSpeechProviderInterruptionReflushes(t *testing.T) {
+	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
+		if err := authenticateSixtyDBConnection(connection); err != nil {
+			return err
+		}
+		create, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		contextID := create.CreateContext.ContextID
+		if err := connection.WriteJSON(map[string]any{
+			sixtyDBContextCreatedKey: map[string]any{sixtyDBContextIDKey: contextID},
+		}); err != nil {
+			return err
+		}
+		for range 2 {
+			if _, err := readSixtyDBInput(connection); err != nil {
+				return err
+			}
+		}
+		if err := connection.WriteJSON(map[string]any{
+			"warning": map[string]any{
+				sixtyDBContextIDKey: contextID,
+				"code":              "synthesis_interrupted",
+				"message":           "Synthesis interrupted by new text",
+			},
+		}); err != nil {
+			return err
+		}
+		reflush, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		if reflush.FlushContext == nil || reflush.FlushContext.ContextID != contextID {
+			return fmt.Errorf("unexpected reflush: %+v", reflush)
+		}
+		if err := connection.WriteJSON(map[string]any{
+			sixtyDBAudioChunkKey: map[string]any{
+				sixtyDBContextIDKey:    contextID,
+				sixtyDBAudioContentKey: base64.StdEncoding.EncodeToString([]byte{1, 2}),
+			},
+		}); err != nil {
+			return err
+		}
+		if err := connection.WriteJSON(map[string]any{
+			"flush_completed": map[string]any{sixtyDBContextIDKey: contextID},
+		}); err != nil {
+			return err
+		}
+		closeContext, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		if closeContext.CloseContext == nil || closeContext.CloseContext.ContextID != contextID {
+			return fmt.Errorf("unexpected close context: %+v", closeContext)
+		}
+		return connection.WriteJSON(map[string]any{
+			"context_closed": map[string]any{sixtyDBContextIDKey: contextID},
+		})
+	})
+	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
+
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: sixtyDBTestContextID, Text: "hello"}))
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: sixtyDBTestContextID}))
+	collector.WaitForTTSEnd(t, 3*time.Second)
+	server.wait(t)
+
+	require.Empty(t, sixtyDBErrorPackets(collector.GetPackets()))
+	require.Len(t, collector.AudioPackets(), 1)
+	require.Len(t, collector.EndPackets(), 1)
+}
+
+func TestTextToSpeechRepeatedProviderInterruptionReflushesAgain(t *testing.T) {
+	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
+		if err := authenticateSixtyDBConnection(connection); err != nil {
+			return err
+		}
+		create, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		contextID := create.CreateContext.ContextID
+		if err := connection.WriteJSON(map[string]any{
+			sixtyDBContextCreatedKey: map[string]any{sixtyDBContextIDKey: contextID},
+		}); err != nil {
+			return err
+		}
+		for range 2 {
+			if _, err := readSixtyDBInput(connection); err != nil {
+				return err
+			}
+		}
+		warning := map[string]any{
+			"warning": map[string]any{
+				sixtyDBContextIDKey: contextID,
+				"code":              "synthesis_interrupted",
+			},
+		}
+		if err := connection.WriteJSON(warning); err != nil {
+			return err
+		}
+		reflush, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		if reflush.FlushContext == nil || reflush.FlushContext.ContextID != contextID {
+			return fmt.Errorf("unexpected reflush: %+v", reflush)
+		}
+		if err := connection.WriteJSON(warning); err != nil {
+			return err
+		}
+		reflush, err = readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		if reflush.FlushContext == nil || reflush.FlushContext.ContextID != contextID {
+			return fmt.Errorf("unexpected second reflush: %+v", reflush)
+		}
+		if err := connection.WriteJSON(map[string]any{
+			"flush_completed": map[string]any{sixtyDBContextIDKey: contextID},
+		}); err != nil {
+			return err
+		}
+		closeContext, err := readSixtyDBInput(connection)
+		if err != nil {
+			return err
+		}
+		if closeContext.CloseContext == nil || closeContext.CloseContext.ContextID != contextID {
+			return fmt.Errorf("unexpected close context: %+v", closeContext)
+		}
+		return connection.WriteJSON(map[string]any{
+			"context_closed": map[string]any{sixtyDBContextIDKey: contextID},
+		})
+	})
+	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
+
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: sixtyDBTestContextID, Text: "hello"}))
+	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: sixtyDBTestContextID}))
+	collector.WaitForTTSEnd(t, 3*time.Second)
+	server.wait(t)
+
+	require.Empty(t, sixtyDBErrorPackets(collector.GetPackets()))
+	require.Len(t, collector.EndPackets(), 1)
 }
 
 func TestTextToSpeechBlockedProviderErrorDoesNotBlockFreshContext(t *testing.T) {
