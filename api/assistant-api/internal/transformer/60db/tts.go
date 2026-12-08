@@ -138,10 +138,24 @@ func (tts *sixtyDBTTS) connect(ctx context.Context) (internal_type.TTSErrorType,
 
 	stopHandshake := context.AfterFunc(dialCtx, func() { tts.closeConnection(connection) })
 	defer stopHandshake()
-	errorType, err := tts.authenticate(connection)
-	if err != nil {
-		tts.closeConnection(connection)
-		return errorType, err
+	for {
+		var output sixtydb_internal.TextToSpeechOutput
+		if err := connection.ReadJSON(&output); err != nil {
+			tts.closeConnection(connection)
+			return internal_type.TTSNetworkTimeout, fmt.Errorf("60db-tts: authenticate: %w", err)
+		}
+		if output.Error != nil {
+			tts.closeConnection(connection)
+			return internal_type.TTSAuthentication, fmt.Errorf("60db-tts: authenticate: %s", strings.TrimSpace(output.Error.Message))
+		}
+		if output.ConnectionEstablished == nil {
+			continue
+		}
+		if output.ConnectionEstablished.Service != "" && output.ConnectionEstablished.Service != "tts" {
+			tts.closeConnection(connection)
+			return internal_type.TTSUnknownError, fmt.Errorf("60db-tts: unexpected service %q", output.ConnectionEstablished.Service)
+		}
+		break
 	}
 	if !stopHandshake() {
 		tts.closeConnection(connection)
@@ -189,25 +203,6 @@ func (tts *sixtyDBTTS) connect(ctx context.Context) (internal_type.TTSErrorType,
 	)
 }
 
-func (tts *sixtyDBTTS) authenticate(connection *websocket.Conn) (internal_type.TTSErrorType, error) {
-	for {
-		var output sixtydb_internal.TextToSpeechOutput
-		if err := connection.ReadJSON(&output); err != nil {
-			return internal_type.TTSNetworkTimeout, fmt.Errorf("60db-tts: authenticate: %w", err)
-		}
-		if output.Error != nil {
-			return internal_type.TTSAuthentication, fmt.Errorf("60db-tts: authenticate: %s", strings.TrimSpace(output.Error.Message))
-		}
-		if output.ConnectionEstablished == nil {
-			continue
-		}
-		if output.ConnectionEstablished.Service != "" && output.ConnectionEstablished.Service != "tts" {
-			return internal_type.TTSUnknownError, fmt.Errorf("60db-tts: unexpected service %q", output.ConnectionEstablished.Service)
-		}
-		return internal_type.TTSUnknownError, nil
-	}
-}
-
 func (tts *sixtyDBTTS) closeConnection(connection *websocket.Conn) {
 	if connection == nil {
 		return
@@ -245,535 +240,565 @@ func (tts *sixtyDBTTS) readLoop(connection *websocket.Conn) {
 				ready <- err
 			}
 			if contextID != "" && tts.ctx.Err() == nil {
-				tts.publishError(contextID, internal_type.TTSNetworkTimeout, fmt.Errorf("60db-tts: connection lost: %w", err))
+				failure := fmt.Errorf("60db-tts: connection lost: %w", err)
+				if publishErr := tts.onPacket(internal_type.TextToSpeechErrorPacket{
+					ContextID: contextID,
+					Error:     failure,
+					Type:      internal_type.TTSNetworkTimeout,
+				}); publishErr != nil {
+					tts.logger.Errorf("60db-tts: publish synthesis error: %v", publishErr)
+				}
 			}
 			tts.emissionMu.Unlock()
 			return
 		}
-		tts.handleOutput(connection, output)
-	}
-}
 
-func (tts *sixtyDBTTS) handleOutput(connection *websocket.Conn, output sixtydb_internal.TextToSpeechOutput) {
-	switch {
-	case output.ContextCreated != nil:
-		tts.handleContextCreated(connection, *output.ContextCreated)
-	case output.AudioChunk != nil:
-		tts.handleAudioChunk(connection, *output.AudioChunk)
-	case output.FlushCompleted != nil:
-		tts.handleFlushCompleted(connection, output.FlushCompleted.ContextID)
-	case output.Warning != nil && output.Warning.Code == "synthesis_interrupted":
-		tts.handleProviderInterruption(connection, output.Warning.ContextID)
-	case output.Error != nil:
-		tts.handleProviderError(connection, *output.Error)
-	case output.ContextAborted != nil:
+		if output.ContextCreated != nil {
+			tts.stateMu.Lock()
+			if tts.connection == connection && tts.contextID == output.ContextCreated.ContextID && tts.contextReady != nil {
+				tts.contextReady <- nil
+				tts.contextReady = nil
+			}
+			tts.stateMu.Unlock()
+			continue
+		}
+
 		tts.emissionMu.Lock()
-		tts.failContext(connection, output.ContextAborted.ContextID, internal_type.TTSUnknownError, fmt.Errorf("60db-tts: context aborted"))
-		tts.emissionMu.Unlock()
-	}
-}
+		contextID := ""
+		errorType := internal_type.TTSUnknownError
+		var failure error
+		isCompletion := false
+		isInterruption := false
+		switch {
+		case output.AudioChunk != nil:
+			contextID = output.AudioChunk.ContextID
+			tts.stateMu.Lock()
+			_, retired := tts.retired[contextID]
+			if tts.connection != connection || contextID == "" || contextID != tts.contextID || retired {
+				tts.stateMu.Unlock()
+				tts.emissionMu.Unlock()
+				continue
+			}
+			startedAt := tts.ttsStartedAt
+			tts.ttsStartedAt = time.Time{}
+			tts.stateMu.Unlock()
 
-func (tts *sixtyDBTTS) handleContextCreated(connection *websocket.Conn, created sixtydb_internal.ContextCreated) {
-	tts.stateMu.Lock()
-	defer tts.stateMu.Unlock()
-	if tts.connection == connection && tts.contextID == created.ContextID && tts.contextReady != nil {
-		tts.contextReady <- nil
-		tts.contextReady = nil
-	}
-}
+			audio, err := base64.StdEncoding.DecodeString(output.AudioChunk.AudioContent)
+			if err != nil {
+				errorType = internal_type.TTSInvalidInput
+				failure = fmt.Errorf("60db-tts: decode audio chunk: %w", err)
+				break
+			}
+			if len(audio) == 0 {
+				tts.emissionMu.Unlock()
+				continue
+			}
+			packets := make([]internal_type.Packet, 0, 2)
+			if !startedAt.IsZero() {
+				packets = append(packets, internal_type.ObservabilityMetricRecordPacket{
+					ContextID: contextID,
+					Scope:     internal_type.ObservabilityRecordScopeAssistantMessage,
+					Record:    observability.NewMetricTTSLatencyMs(time.Since(startedAt), observability.Attributes{"provider": tts.Name()}),
+				})
+			}
+			packets = append(packets, internal_type.TextToSpeechAudioPacket{ContextID: contextID, AudioChunk: audio})
+			if err := tts.onPacket(packets...); err != nil {
+				failure = fmt.Errorf("60db-tts: publish audio: %w", err)
+			}
+		case output.FlushCompleted != nil:
+			contextID = output.FlushCompleted.ContextID
+			isCompletion = true
+		case output.Warning != nil && output.Warning.Code == "synthesis_interrupted":
+			contextID = output.Warning.ContextID
+			isInterruption = true
+		case output.Error != nil:
+			contextID = output.Error.ContextID
+			if contextID == "" {
+				tts.stateMu.Lock()
+				contextID = tts.contextID
+				tts.stateMu.Unlock()
+			}
+			message := strings.TrimSpace(output.Error.Message)
+			if message == "" {
+				message = "provider returned an unspecified error"
+			}
+			isEmptyAudio := strings.EqualFold(strings.TrimSpace(output.Error.Code), "empty_audio") ||
+				strings.EqualFold(message, "Synthesis produced no audio.")
+			if isEmptyAudio {
+				tts.stateMu.Lock()
+				isCompletion = tts.connection == connection && contextID != "" &&
+					contextID == tts.contextID && tts.textClosed
+				tts.stateMu.Unlock()
+			}
+			if isCompletion {
+				tts.logger.Debugf("60db-tts: treating empty audio error as final flush completion for context %s", contextID)
+				break
+			}
+			errorType = internal_type.TTSInvalidInput
+			failure = fmt.Errorf("60db-tts: %s", message)
+		case output.ContextAborted != nil:
+			contextID = output.ContextAborted.ContextID
+			failure = fmt.Errorf("60db-tts: context aborted")
+		default:
+			tts.emissionMu.Unlock()
+			continue
+		}
 
-func (tts *sixtyDBTTS) handleAudioChunk(connection *websocket.Conn, chunk sixtydb_internal.AudioChunk) {
-	tts.emissionMu.Lock()
-	defer tts.emissionMu.Unlock()
-	tts.stateMu.Lock()
-	_, retired := tts.retired[chunk.ContextID]
-	if tts.connection != connection || chunk.ContextID == "" || chunk.ContextID != tts.contextID || retired {
-		tts.stateMu.Unlock()
-		return
-	}
-	startedAt := tts.ttsStartedAt
-	tts.ttsStartedAt = time.Time{}
-	tts.stateMu.Unlock()
-
-	audio, err := base64.StdEncoding.DecodeString(chunk.AudioContent)
-	if err != nil {
-		tts.failContext(connection, chunk.ContextID, internal_type.TTSInvalidInput, fmt.Errorf("60db-tts: decode audio chunk: %w", err))
-		return
-	}
-	if len(audio) == 0 {
-		return
-	}
-	packets := make([]internal_type.Packet, 0, 2)
-	if !startedAt.IsZero() {
-		packets = append(packets, internal_type.ObservabilityMetricRecordPacket{
-			ContextID: chunk.ContextID,
-			Scope:     internal_type.ObservabilityRecordScopeAssistantMessage,
-			Record:    observability.NewMetricTTSLatencyMs(time.Since(startedAt), observability.Attributes{"provider": tts.Name()}),
-		})
-	}
-	packets = append(packets, internal_type.TextToSpeechAudioPacket{ContextID: chunk.ContextID, AudioChunk: audio})
-	if err := tts.onPacket(packets...); err != nil {
-		tts.failContext(connection, chunk.ContextID, internal_type.TTSUnknownError, fmt.Errorf("60db-tts: publish audio: %w", err))
-	}
-}
-
-func (tts *sixtyDBTTS) handleFlushCompleted(connection *websocket.Conn, contextID string) {
-	tts.emissionMu.Lock()
-	defer tts.emissionMu.Unlock()
-	tts.stateMu.Lock()
-	_, retired := tts.retired[contextID]
-	if tts.connection != connection || contextID == "" || contextID != tts.contextID || retired || !tts.textClosed {
-		tts.stateMu.Unlock()
-		return
-	}
-	tts.retired[contextID] = struct{}{}
-	tts.contextID = ""
-	tts.stateMu.Unlock()
-	if err := tts.onPacket(
-		internal_type.TextToSpeechEndPacket{ContextID: contextID},
-		internal_type.ObservabilityEventRecordPacket{
-			ContextID: contextID,
-			Scope:     internal_type.ObservabilityRecordScopeAssistantMessage,
-			Record: observability.RecordEvent{
-				Component:  observability.ComponentTTS,
-				Event:      observability.TTSCompleted,
-				Attributes: observability.Attributes{sixtyDBAttributeType: "completed"},
-				OccurredAt: time.Now(),
-			},
-		},
-	); err != nil {
-		tts.logger.Errorf("60db-tts: publish synthesis completion: %v", err)
-	}
-}
-
-func (tts *sixtyDBTTS) handleProviderInterruption(connection *websocket.Conn, contextID string) {
-	tts.emissionMu.Lock()
-	defer tts.emissionMu.Unlock()
-	tts.stateMu.Lock()
-	if tts.connection != connection || contextID == "" || contextID != tts.contextID {
-		tts.stateMu.Unlock()
-		return
-	}
-	tts.retired[contextID] = struct{}{}
-	tts.contextID = ""
-	tts.stateMu.Unlock()
-	if err := tts.onPacket(internal_type.ObservabilityEventRecordPacket{
-		ContextID: contextID,
-		Scope:     internal_type.ObservabilityRecordScopeAssistantMessage,
-		Record: observability.RecordEvent{
-			Component:  observability.ComponentTTS,
-			Event:      observability.TTSInterrupted,
-			Attributes: observability.Attributes{sixtyDBAttributeType: "interrupted"},
-			OccurredAt: time.Now(),
-		},
-	}); err != nil {
-		tts.logger.Errorf("60db-tts: publish interruption: %v", err)
-	}
-}
-
-func (tts *sixtyDBTTS) handleProviderError(connection *websocket.Conn, providerError sixtydb_internal.ProviderMessage) {
-	contextID := providerError.ContextID
-	if contextID == "" {
-		tts.stateMu.Lock()
-		contextID = tts.contextID
-		tts.stateMu.Unlock()
-	}
-	message := strings.TrimSpace(providerError.Message)
-	if message == "" {
-		message = "provider returned an unspecified error"
-	}
-	tts.emissionMu.Lock()
-	tts.failContext(connection, contextID, internal_type.TTSInvalidInput, fmt.Errorf("60db-tts: %s", message))
-	tts.emissionMu.Unlock()
-}
-
-// failContext requires emissionMu.
-func (tts *sixtyDBTTS) failContext(connection *websocket.Conn, contextID string, errorType internal_type.TTSErrorType, failure error) {
-	tts.stateMu.Lock()
-	if tts.connection != connection || contextID == "" || contextID != tts.contextID {
-		tts.stateMu.Unlock()
-		return
-	}
-	tts.retired[contextID] = struct{}{}
-	tts.contextID = ""
-	ready := tts.contextReady
-	tts.contextReady = nil
-	tts.stateMu.Unlock()
-	if ready != nil {
-		ready <- failure
-	}
-	tts.publishError(contextID, errorType, failure)
-}
-
-func (tts *sixtyDBTTS) publishError(contextID string, errorType internal_type.TTSErrorType, failure error) {
-	if err := tts.onPacket(internal_type.TextToSpeechErrorPacket{ContextID: contextID, Error: failure, Type: errorType}); err != nil {
-		tts.logger.Errorf("60db-tts: publish synthesis error: %v", err)
-	}
-}
-
-func (tts *sixtyDBTTS) writeMessage(ctx context.Context, connection *websocket.Conn, contextID string, input sixtydb_internal.TextToSpeechInput) (bool, error) {
-	writeCanceled := make(chan struct{})
-	stop := context.AfterFunc(ctx, func() {
-		tts.stateMu.Lock()
-		if tts.connection == connection {
-			tts.connection = nil
-			tts.retired[contextID] = struct{}{}
-			if tts.contextID == contextID {
+		if isCompletion {
+			tts.stateMu.Lock()
+			_, retired := tts.retired[contextID]
+			active := tts.connection == connection && contextID != "" &&
+				contextID == tts.contextID && !retired && tts.textClosed
+			if active {
+				tts.retired[contextID] = struct{}{}
 				tts.contextID = ""
 			}
+			tts.stateMu.Unlock()
+			if active {
+				if err := tts.onPacket(
+					internal_type.TextToSpeechEndPacket{ContextID: contextID},
+					internal_type.ObservabilityEventRecordPacket{
+						ContextID: contextID,
+						Scope:     internal_type.ObservabilityRecordScopeAssistantMessage,
+						Record: observability.RecordEvent{
+							Component:  observability.ComponentTTS,
+							Event:      observability.TTSCompleted,
+							Attributes: observability.Attributes{sixtyDBAttributeType: "completed"},
+							OccurredAt: time.Now(),
+						},
+					},
+				); err != nil {
+					tts.logger.Errorf("60db-tts: publish synthesis completion: %v", err)
+				}
+			}
+			tts.emissionMu.Unlock()
+			continue
 		}
-		tts.stateMu.Unlock()
-		tts.closeConnection(connection)
-		close(writeCanceled)
-	})
-	writeErr := connection.WriteJSON(input)
-	if !stop() {
-		<-writeCanceled
+
+		if isInterruption {
+			tts.stateMu.Lock()
+			active := tts.connection == connection && contextID != "" && contextID == tts.contextID
+			if active {
+				tts.retired[contextID] = struct{}{}
+				tts.contextID = ""
+			}
+			tts.stateMu.Unlock()
+			if active {
+				if err := tts.onPacket(internal_type.ObservabilityEventRecordPacket{
+					ContextID: contextID,
+					Scope:     internal_type.ObservabilityRecordScopeAssistantMessage,
+					Record: observability.RecordEvent{
+						Component:  observability.ComponentTTS,
+						Event:      observability.TTSInterrupted,
+						Attributes: observability.Attributes{sixtyDBAttributeType: "interrupted"},
+						OccurredAt: time.Now(),
+					},
+				}); err != nil {
+					tts.logger.Errorf("60db-tts: publish interruption: %v", err)
+				}
+			}
+			tts.emissionMu.Unlock()
+			continue
+		}
+
+		if failure != nil {
+			tts.stateMu.Lock()
+			active := tts.connection == connection && contextID != "" && contextID == tts.contextID
+			var ready chan error
+			if active {
+				tts.retired[contextID] = struct{}{}
+				tts.contextID = ""
+				ready = tts.contextReady
+				tts.contextReady = nil
+			}
+			tts.stateMu.Unlock()
+			if ready != nil {
+				ready <- failure
+			}
+			if active {
+				if err := tts.onPacket(internal_type.TextToSpeechErrorPacket{
+					ContextID: contextID,
+					Error:     failure,
+					Type:      errorType,
+				}); err != nil {
+					tts.logger.Errorf("60db-tts: publish synthesis error: %v", err)
+				}
+			}
+		}
+		tts.emissionMu.Unlock()
 	}
-	if callErr := ctx.Err(); callErr != nil {
-		return false, callErr
-	}
-	if sessionErr := tts.ctx.Err(); sessionErr != nil {
-		return false, sessionErr
-	}
-	tts.stateMu.Lock()
-	active := tts.connection == connection && tts.contextID == contextID
-	tts.stateMu.Unlock()
-	if !active {
-		return false, nil
-	}
-	if writeErr != nil {
-		tts.closeConnection(connection)
-		return true, fmt.Errorf("60db-tts: send message: %w", writeErr)
-	}
-	return true, nil
 }
 
 func (tts *sixtyDBTTS) Transform(ctx context.Context, packet internal_type.Packet) error {
-	if callErr := ctx.Err(); callErr != nil {
-		return callErr
+	if err := ctx.Err(); err != nil {
+		return err
 	}
-	if sessionErr := tts.ctx.Err(); sessionErr != nil {
-		return sessionErr
+	if err := tts.ctx.Err(); err != nil {
+		return err
 	}
+
+	if input, ok := packet.(internal_type.TextToSpeechInterruptPacket); ok {
+		tts.emissionMu.Lock()
+		defer tts.emissionMu.Unlock()
+		tts.stateMu.Lock()
+		if input.ContextID == "" || input.ContextID != tts.contextID {
+			tts.stateMu.Unlock()
+			return nil
+		}
+		connection := tts.connection
+		tts.connection = nil
+		tts.retired[input.ContextID] = struct{}{}
+		tts.contextID = ""
+		tts.textClosed = true
+		ready := tts.contextReady
+		tts.contextReady = nil
+		tts.stateMu.Unlock()
+		if ready != nil {
+			ready <- errSixtyDBContextRetired
+		}
+		tts.closeConnection(connection)
+		return tts.onPacket(internal_type.ObservabilityEventRecordPacket{
+			ContextID: input.ContextID,
+			Scope:     internal_type.ObservabilityRecordScopeAssistantMessage,
+			Record: observability.RecordEvent{
+				Component:  observability.ComponentTTS,
+				Event:      observability.TTSInterrupted,
+				Attributes: observability.Attributes{sixtyDBAttributeType: "interrupted"},
+				OccurredAt: time.Now(),
+			},
+		})
+	}
+
+	tts.writeMu.Lock()
+	defer tts.writeMu.Unlock()
+
+	var connection *websocket.Conn
+	var ready chan error
+	var message sixtydb_internal.TextToSpeechInput
+	contextID := packet.ContextId()
+	isCreating := false
+	isText := false
+
 	switch input := packet.(type) {
 	case internal_type.TurnChangePacket:
 		return nil
-	case internal_type.TextToSpeechInterruptPacket:
-		return tts.interrupt(input.ContextID)
 	case internal_type.TextToSpeechTextPacket:
-		tts.writeMu.Lock()
-		defer tts.writeMu.Unlock()
-		return tts.transformText(ctx, input)
-	case internal_type.TextToSpeechDonePacket:
-		tts.writeMu.Lock()
-		defer tts.writeMu.Unlock()
-		return tts.transformDone(ctx, input.ContextID)
-	default:
-		return fmt.Errorf("60db-tts: unsupported input type %T", packet)
-	}
-}
-
-func (tts *sixtyDBTTS) interrupt(contextID string) error {
-	tts.emissionMu.Lock()
-	defer tts.emissionMu.Unlock()
-	tts.stateMu.Lock()
-	if contextID == "" || contextID != tts.contextID {
-		tts.stateMu.Unlock()
-		return nil
-	}
-	connection := tts.connection
-	tts.connection = nil
-	tts.retired[contextID] = struct{}{}
-	tts.contextID = ""
-	tts.textClosed = true
-	ready := tts.contextReady
-	tts.contextReady = nil
-	tts.stateMu.Unlock()
-	if ready != nil {
-		ready <- errSixtyDBContextRetired
-	}
-	tts.closeConnection(connection)
-	return tts.onPacket(internal_type.ObservabilityEventRecordPacket{
-		ContextID: contextID,
-		Scope:     internal_type.ObservabilityRecordScopeAssistantMessage,
-		Record: observability.RecordEvent{
-			Component:  observability.ComponentTTS,
-			Event:      observability.TTSInterrupted,
-			Attributes: observability.Attributes{sixtyDBAttributeType: "interrupted"},
-			OccurredAt: time.Now(),
-		},
-	})
-}
-
-func (tts *sixtyDBTTS) transformText(ctx context.Context, input internal_type.TextToSpeechTextPacket) error {
-	if input.ContextID == "" || input.Text == "" {
-		return nil
-	}
-	connection, ready, createContext, err := tts.prepareTextContext(ctx, input.ContextID)
-	if err != nil || connection == nil {
-		return err
-	}
-	if createContext {
-		active, createErr := tts.createProviderContext(ctx, connection, input.ContextID, ready)
-		if createErr != nil || !active {
-			return createErr
+		if input.ContextID == "" || input.Text == "" {
+			return nil
 		}
-	}
-	tts.stateMu.Lock()
-	if tts.connection != connection || tts.contextID != input.ContextID || tts.textClosed {
-		tts.stateMu.Unlock()
-		return nil
-	}
-	tts.stateMu.Unlock()
-	active, writeErr := tts.writeMessage(ctx, connection, input.ContextID, sixtydb_internal.TextToSpeechInput{
-		SendText: &sixtydb_internal.SendText{ContextID: input.ContextID, Text: input.Text},
-	})
-	if writeErr != nil {
-		return tts.handleWriteError(ctx, connection, input.ContextID, writeErr)
-	}
-	if !active {
-		return nil
-	}
-	return tts.publishSpeaking(connection, input)
-}
-
-func (tts *sixtyDBTTS) prepareTextContext(ctx context.Context, contextID string) (*websocket.Conn, chan error, bool, error) {
-	tts.emissionMu.Lock()
-	tts.stateMu.Lock()
-	_, retired := tts.retired[contextID]
-	if retired || (contextID == tts.contextID && tts.textClosed) {
-		tts.stateMu.Unlock()
-		tts.emissionMu.Unlock()
-		return nil, nil, false, nil
-	}
-	var replacedConnection *websocket.Conn
-	var replacedReady chan error
-	if tts.contextID != "" && tts.contextID != contextID {
-		tts.retired[tts.contextID] = struct{}{}
-		replacedConnection = tts.connection
-		tts.connection = nil
-		tts.contextID = ""
-		replacedReady = tts.contextReady
-		tts.contextReady = nil
-	}
-	createContext := tts.contextID == ""
-	if createContext {
-		tts.contextID = contextID
-		tts.contextReady = make(chan error, 1)
-		tts.textClosed = false
-		tts.ttsStartedAt = time.Now()
-	}
-	ready := tts.contextReady
-	tts.stateMu.Unlock()
-	tts.emissionMu.Unlock()
-	if replacedReady != nil {
-		replacedReady <- errSixtyDBContextRetired
-	}
-	tts.closeConnection(replacedConnection)
-
-	errorType, connectErr := tts.connect(ctx)
-	if connectErr != nil {
-		canceled := ctx.Err() != nil || tts.ctx.Err() != nil
 		tts.emissionMu.Lock()
 		tts.stateMu.Lock()
-		active := tts.contextID == contextID && tts.contextReady == ready
-		connection := tts.connection
-		if active {
+		_, retired := tts.retired[input.ContextID]
+		if retired || (input.ContextID == tts.contextID && tts.textClosed) {
+			tts.stateMu.Unlock()
+			tts.emissionMu.Unlock()
+			return nil
+		}
+		var replacedConnection *websocket.Conn
+		var replacedReady chan error
+		if tts.contextID != "" && tts.contextID != input.ContextID {
+			tts.retired[tts.contextID] = struct{}{}
+			replacedConnection = tts.connection
 			tts.connection = nil
-			tts.retired[contextID] = struct{}{}
 			tts.contextID = ""
+			replacedReady = tts.contextReady
 			tts.contextReady = nil
 		}
+		isCreating = tts.contextID == ""
+		if isCreating {
+			tts.contextID = input.ContextID
+			tts.contextReady = make(chan error, 1)
+			tts.textClosed = false
+			tts.ttsStartedAt = time.Now()
+		}
+		ready = tts.contextReady
 		tts.stateMu.Unlock()
-		if active && connection != nil {
-			tts.closeConnection(connection)
-		}
-		if active && !canceled {
-			tts.publishError(contextID, errorType, connectErr)
-		}
 		tts.emissionMu.Unlock()
-		if canceled {
-			return nil, nil, false, connectErr
+		if replacedReady != nil {
+			replacedReady <- errSixtyDBContextRetired
 		}
-		return nil, nil, false, nil
-	}
+		tts.closeConnection(replacedConnection)
 
-	tts.stateMu.Lock()
-	connection := tts.connection
-	_, retired = tts.retired[contextID]
-	active := connection != nil && tts.contextID == contextID && tts.contextReady == ready && !retired
-	tts.stateMu.Unlock()
-	if !active {
-		return nil, nil, false, nil
-	}
-	return connection, ready, createContext, nil
-}
-
-func (tts *sixtyDBTTS) createProviderContext(ctx context.Context, connection *websocket.Conn, contextID string, ready chan error) (bool, error) {
-	active, writeErr := tts.writeMessage(ctx, connection, contextID, sixtydb_internal.TextToSpeechInput{
-		CreateContext: &sixtydb_internal.CreateContext{
-			ContextID: contextID,
-			VoiceID:   tts.voiceID,
-			Audio: sixtydb_internal.AudioConfig{
-				Encoding:   "LINEAR16",
-				SampleRate: 16000,
-			},
-			Speed:      tts.speed,
-			Stability:  tts.stability,
-			Similarity: tts.similarity,
-		},
-	})
-	if writeErr != nil || !active {
-		return active, writeErr
-	}
-	timer := time.NewTimer(sixtyDBContextCreationTimeout)
-	defer timer.Stop()
-	select {
-	case readyErr := <-ready:
-		return readyErr == nil, nil
-	case <-timer.C:
-		tts.emissionMu.Lock()
-		tts.stateMu.Lock()
-		active := tts.connection == connection && tts.contextID == contextID
-		callerErr := ctx.Err()
-		sessionErr := tts.ctx.Err()
-		if callerErr != nil || sessionErr != nil {
+		errorType, connectErr := tts.connect(ctx)
+		if connectErr != nil {
+			canceled := ctx.Err() != nil || tts.ctx.Err() != nil
+			tts.emissionMu.Lock()
+			tts.stateMu.Lock()
+			active := tts.contextID == input.ContextID && tts.contextReady == ready
+			connection = tts.connection
 			if active {
 				tts.connection = nil
-				tts.retired[contextID] = struct{}{}
+				tts.retired[input.ContextID] = struct{}{}
 				tts.contextID = ""
 				tts.contextReady = nil
 			}
 			tts.stateMu.Unlock()
-			if active {
+			if active && connection != nil {
 				tts.closeConnection(connection)
 			}
-			tts.emissionMu.Unlock()
-			if callerErr != nil {
-				return false, callerErr
+			if active && !canceled {
+				if err := tts.onPacket(internal_type.TextToSpeechErrorPacket{
+					ContextID: input.ContextID,
+					Error:     connectErr,
+					Type:      errorType,
+				}); err != nil {
+					tts.logger.Errorf("60db-tts: publish synthesis error: %v", err)
+				}
 			}
-			return false, sessionErr
-		}
-		acknowledged := active && tts.contextReady == nil
-		pending := active && tts.contextReady == ready
-		if pending {
-			tts.connection = nil
-			tts.retired[contextID] = struct{}{}
-			tts.contextID = ""
-			tts.contextReady = nil
-		}
-		tts.stateMu.Unlock()
-		if acknowledged {
 			tts.emissionMu.Unlock()
-			return true, nil
+			if canceled {
+				return connectErr
+			}
+			return nil
 		}
-		if pending {
-			failure := fmt.Errorf("60db-tts: context creation timed out")
-			tts.closeConnection(connection)
-			tts.publishError(contextID, internal_type.TTSNetworkTimeout, failure)
+
+		tts.stateMu.Lock()
+		connection = tts.connection
+		_, retired = tts.retired[input.ContextID]
+		active := connection != nil && tts.contextID == input.ContextID &&
+			tts.contextReady == ready && !retired
+		tts.stateMu.Unlock()
+		if !active {
+			return nil
 		}
-		tts.emissionMu.Unlock()
-		return false, nil
-	case <-ctx.Done():
-		failure := ctx.Err()
+		if isCreating {
+			message = sixtydb_internal.TextToSpeechInput{
+				CreateContext: &sixtydb_internal.CreateContext{
+					ContextID: input.ContextID,
+					VoiceID:   tts.voiceID,
+					Audio: sixtydb_internal.AudioConfig{
+						Encoding:   "LINEAR16",
+						SampleRate: 16000,
+					},
+					Speed:      tts.speed,
+					Stability:  tts.stability,
+					Similarity: tts.similarity,
+				},
+			}
+		} else {
+			message = sixtydb_internal.TextToSpeechInput{
+				SendText: &sixtydb_internal.SendText{ContextID: input.ContextID, Text: input.Text},
+			}
+			isText = true
+		}
+	case internal_type.TextToSpeechDonePacket:
 		tts.emissionMu.Lock()
 		tts.stateMu.Lock()
-		active := tts.connection == connection && tts.contextID == contextID
-		if active {
-			tts.connection = nil
-			tts.retired[contextID] = struct{}{}
-			tts.contextID = ""
-			tts.contextReady = nil
+		if input.ContextID == "" || input.ContextID != tts.contextID ||
+			tts.connection == nil || tts.textClosed {
+			tts.stateMu.Unlock()
+			tts.emissionMu.Unlock()
+			return nil
 		}
+		connection = tts.connection
+		tts.textClosed = true
 		tts.stateMu.Unlock()
-		if active {
-			tts.closeConnection(connection)
-		}
 		tts.emissionMu.Unlock()
-		return false, failure
-	case <-tts.ctx.Done():
-		failure := tts.ctx.Err()
-		tts.emissionMu.Lock()
+		message = sixtydb_internal.TextToSpeechInput{
+			FlushContext: &sixtydb_internal.Context{ContextID: input.ContextID},
+		}
+	default:
+		return fmt.Errorf("60db-tts: unsupported input type %T", packet)
+	}
+
+	for {
+		writeCanceled := make(chan struct{})
+		stopWriteCancellation := context.AfterFunc(ctx, func() {
+			tts.stateMu.Lock()
+			if tts.connection == connection {
+				tts.connection = nil
+				tts.retired[contextID] = struct{}{}
+				if tts.contextID == contextID {
+					tts.contextID = ""
+				}
+			}
+			tts.stateMu.Unlock()
+			tts.closeConnection(connection)
+			close(writeCanceled)
+		})
+		writeErr := connection.WriteJSON(message)
+		if !stopWriteCancellation() {
+			<-writeCanceled
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := tts.ctx.Err(); err != nil {
+			return err
+		}
+
 		tts.stateMu.Lock()
 		active := tts.connection == connection && tts.contextID == contextID
-		if active {
-			tts.connection = nil
-			tts.retired[contextID] = struct{}{}
-			tts.contextID = ""
-			tts.contextReady = nil
-		}
 		tts.stateMu.Unlock()
-		if active {
+		if !active {
+			return nil
+		}
+		if writeErr != nil {
+			failure := fmt.Errorf("60db-tts: send message: %w", writeErr)
+			tts.emissionMu.Lock()
+			tts.stateMu.Lock()
+			active = tts.connection == connection && tts.contextID == contextID
+			var failedReady chan error
+			if active {
+				tts.connection = nil
+				tts.retired[contextID] = struct{}{}
+				tts.contextID = ""
+				failedReady = tts.contextReady
+				tts.contextReady = nil
+			}
+			tts.stateMu.Unlock()
+			if failedReady != nil {
+				failedReady <- failure
+			}
 			tts.closeConnection(connection)
+			if active {
+				if err := tts.onPacket(internal_type.TextToSpeechErrorPacket{
+					ContextID: contextID,
+					Error:     failure,
+					Type:      internal_type.TTSNetworkTimeout,
+				}); err != nil {
+					tts.logger.Errorf("60db-tts: publish synthesis error: %v", err)
+				}
+			}
+			tts.emissionMu.Unlock()
+			return nil
 		}
-		tts.emissionMu.Unlock()
-		return false, failure
-	}
-}
 
-func (tts *sixtyDBTTS) handleWriteError(ctx context.Context, connection *websocket.Conn, contextID string, writeErr error) error {
-	if ctx.Err() != nil || tts.ctx.Err() != nil {
-		return writeErr
-	}
-	tts.emissionMu.Lock()
-	tts.failContext(connection, contextID, internal_type.TTSNetworkTimeout, writeErr)
-	tts.stateMu.Lock()
-	if tts.connection == connection {
-		tts.connection = nil
-	}
-	tts.stateMu.Unlock()
-	tts.closeConnection(connection)
-	tts.emissionMu.Unlock()
-	return nil
-}
+		if isCreating {
+			timer := time.NewTimer(sixtyDBContextCreationTimeout)
+			select {
+			case readyErr := <-ready:
+				timer.Stop()
+				if readyErr != nil {
+					return nil
+				}
+			case <-timer.C:
+				tts.emissionMu.Lock()
+				tts.stateMu.Lock()
+				active = tts.connection == connection && tts.contextID == contextID
+				callerErr := ctx.Err()
+				sessionErr := tts.ctx.Err()
+				if callerErr != nil || sessionErr != nil {
+					if active {
+						tts.connection = nil
+						tts.retired[contextID] = struct{}{}
+						tts.contextID = ""
+						tts.contextReady = nil
+					}
+					tts.stateMu.Unlock()
+					if active {
+						tts.closeConnection(connection)
+					}
+					tts.emissionMu.Unlock()
+					if callerErr != nil {
+						return callerErr
+					}
+					return sessionErr
+				}
+				acknowledged := active && tts.contextReady == nil
+				pending := active && tts.contextReady == ready
+				if pending {
+					tts.connection = nil
+					tts.retired[contextID] = struct{}{}
+					tts.contextID = ""
+					tts.contextReady = nil
+				}
+				tts.stateMu.Unlock()
+				if acknowledged {
+					tts.emissionMu.Unlock()
+					break
+				}
+				if pending {
+					failure := fmt.Errorf("60db-tts: context creation timed out")
+					tts.closeConnection(connection)
+					if err := tts.onPacket(internal_type.TextToSpeechErrorPacket{
+						ContextID: contextID,
+						Error:     failure,
+						Type:      internal_type.TTSNetworkTimeout,
+					}); err != nil {
+						tts.logger.Errorf("60db-tts: publish synthesis error: %v", err)
+					}
+				}
+				tts.emissionMu.Unlock()
+				return nil
+			case <-ctx.Done():
+				timer.Stop()
+				failure := ctx.Err()
+				tts.emissionMu.Lock()
+				tts.stateMu.Lock()
+				active = tts.connection == connection && tts.contextID == contextID
+				if active {
+					tts.connection = nil
+					tts.retired[contextID] = struct{}{}
+					tts.contextID = ""
+					tts.contextReady = nil
+				}
+				tts.stateMu.Unlock()
+				if active {
+					tts.closeConnection(connection)
+				}
+				tts.emissionMu.Unlock()
+				return failure
+			case <-tts.ctx.Done():
+				timer.Stop()
+				failure := tts.ctx.Err()
+				tts.emissionMu.Lock()
+				tts.stateMu.Lock()
+				active = tts.connection == connection && tts.contextID == contextID
+				if active {
+					tts.connection = nil
+					tts.retired[contextID] = struct{}{}
+					tts.contextID = ""
+					tts.contextReady = nil
+				}
+				tts.stateMu.Unlock()
+				if active {
+					tts.closeConnection(connection)
+				}
+				tts.emissionMu.Unlock()
+				return failure
+			}
 
-func (tts *sixtyDBTTS) publishSpeaking(connection *websocket.Conn, input internal_type.TextToSpeechTextPacket) error {
-	tts.emissionMu.Lock()
-	defer tts.emissionMu.Unlock()
-	tts.stateMu.Lock()
-	active := tts.connection == connection && tts.contextID == input.ContextID
-	tts.stateMu.Unlock()
-	if !active {
+			tts.stateMu.Lock()
+			active = tts.connection == connection && tts.contextID == contextID && !tts.textClosed
+			tts.stateMu.Unlock()
+			if !active {
+				return nil
+			}
+			input := packet.(internal_type.TextToSpeechTextPacket)
+			message = sixtydb_internal.TextToSpeechInput{
+				SendText: &sixtydb_internal.SendText{ContextID: contextID, Text: input.Text},
+			}
+			isCreating = false
+			isText = true
+			continue
+		}
+
+		if isText {
+			input := packet.(internal_type.TextToSpeechTextPacket)
+			tts.emissionMu.Lock()
+			tts.stateMu.Lock()
+			active = tts.connection == connection && tts.contextID == contextID
+			tts.stateMu.Unlock()
+			if active {
+				if err := tts.onPacket(internal_type.ObservabilityEventRecordPacket{
+					ContextID: contextID,
+					Scope:     internal_type.ObservabilityRecordScopeAssistantMessage,
+					Record: observability.RecordEvent{
+						Component:  observability.ComponentTTS,
+						Event:      observability.TTSSpeaking,
+						Attributes: observability.Attributes{sixtyDBAttributeType: "speaking", "text": input.Text},
+						OccurredAt: time.Now(),
+					},
+				}); err != nil {
+					tts.emissionMu.Unlock()
+					return err
+				}
+			}
+			tts.emissionMu.Unlock()
+		}
 		return nil
 	}
-	return tts.onPacket(internal_type.ObservabilityEventRecordPacket{
-		ContextID: input.ContextID,
-		Scope:     internal_type.ObservabilityRecordScopeAssistantMessage,
-		Record: observability.RecordEvent{
-			Component:  observability.ComponentTTS,
-			Event:      observability.TTSSpeaking,
-			Attributes: observability.Attributes{sixtyDBAttributeType: "speaking", "text": input.Text},
-			OccurredAt: time.Now(),
-		},
-	})
-}
-
-func (tts *sixtyDBTTS) transformDone(ctx context.Context, contextID string) error {
-	tts.emissionMu.Lock()
-	tts.stateMu.Lock()
-	if contextID == "" || contextID != tts.contextID || tts.textClosed {
-		tts.stateMu.Unlock()
-		tts.emissionMu.Unlock()
-		return nil
-	}
-	connection := tts.connection
-	if connection == nil {
-		tts.stateMu.Unlock()
-		tts.emissionMu.Unlock()
-		return nil
-	}
-	tts.textClosed = true
-	tts.stateMu.Unlock()
-	tts.emissionMu.Unlock()
-
-	_, writeErr := tts.writeMessage(ctx, connection, contextID, sixtydb_internal.TextToSpeechInput{
-		FlushContext: &sixtydb_internal.Context{ContextID: contextID},
-	})
-	if writeErr != nil {
-		return tts.handleWriteError(ctx, connection, contextID, writeErr)
-	}
-	return nil
 }
 
 func (tts *sixtyDBTTS) Close(context.Context) error {

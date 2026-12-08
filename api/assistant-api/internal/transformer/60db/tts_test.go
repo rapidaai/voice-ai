@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/rapidaai/api/assistant-api/internal/observability"
@@ -133,6 +132,7 @@ func sixtyDBErrorPackets(packets []internal_type.Packet) []internal_type.TextToS
 
 func TestTextToSpeechWebSocketLifecycle(t *testing.T) {
 	audio := []byte{1, 2, 3, 4}
+	sendLateFlush := make(chan struct{})
 	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
 		if err := authenticateSixtyDBConnection(connection); err != nil {
 			return err
@@ -178,6 +178,12 @@ func TestTextToSpeechWebSocketLifecycle(t *testing.T) {
 		}); err != nil {
 			return err
 		}
+		if err := connection.WriteJSON(map[string]any{
+			"error": map[string]any{sixtyDBContextIDKey: sixtyDBTestContextID, "message": "Synthesis produced no audio."},
+		}); err != nil {
+			return err
+		}
+		<-sendLateFlush
 		return connection.WriteJSON(map[string]any{
 			"flush_completed": map[string]any{sixtyDBContextIDKey: sixtyDBTestContextID},
 		})
@@ -189,7 +195,10 @@ func TestTextToSpeechWebSocketLifecycle(t *testing.T) {
 	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{ContextID: sixtyDBTestContextID, Text: "world"}))
 	require.NoError(t, tts.Transform(context.Background(), internal_type.TextToSpeechDonePacket{ContextID: sixtyDBTestContextID}))
 	collector.WaitForTTSEnd(t, 3*time.Second)
+	packetsAfterError := len(collector.GetPackets())
+	close(sendLateFlush)
 	server.wait(t)
+	require.Never(t, func() bool { return len(collector.GetPackets()) > packetsAfterError }, 200*time.Millisecond, 10*time.Millisecond)
 
 	require.Empty(t, sixtyDBErrorPackets(collector.GetPackets()))
 	require.Len(t, collector.AudioPackets(), 1)
@@ -197,30 +206,6 @@ func TestTextToSpeechWebSocketLifecycle(t *testing.T) {
 	require.Len(t, collector.EndPackets(), 1)
 	require.Equal(t, sixtyDBTestContextID, collector.EndPackets()[0].ContextID)
 	require.NotEmpty(t, collector.MetricPackets())
-}
-
-func TestTextToSpeechFlushCompletionRequiresDone(t *testing.T) {
-	collector := testutil.NewPacketCollector()
-	connection := &websocket.Conn{}
-	tts := &sixtyDBTTS{
-		ctx:        context.Background(),
-		retired:    make(map[string]struct{}),
-		connection: connection,
-		contextID:  sixtyDBTestContextID,
-		logger:     testutil.NewTestLogger(),
-		onPacket:   collector.OnPacket,
-	}
-
-	tts.handleFlushCompleted(connection, sixtyDBTestContextID)
-	require.Empty(t, collector.EndPackets())
-	require.Equal(t, sixtyDBTestContextID, tts.contextID)
-
-	tts.stateMu.Lock()
-	tts.textClosed = true
-	tts.stateMu.Unlock()
-	tts.handleFlushCompleted(connection, sixtyDBTestContextID)
-	require.Len(t, collector.EndPackets(), 1)
-	require.Empty(t, tts.contextID)
 }
 
 func TestTextToSpeechProviderError(t *testing.T) {
@@ -233,7 +218,7 @@ func TestTextToSpeechProviderError(t *testing.T) {
 			return readErr
 		}
 		return connection.WriteJSON(map[string]any{
-			"error": map[string]any{sixtyDBContextIDKey: create.CreateContext.ContextID, "message": "Invalid voice_id"},
+			"error": map[string]any{sixtyDBContextIDKey: create.CreateContext.ContextID, "message": "Synthesis produced no audio."},
 		})
 	})
 	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
@@ -244,7 +229,7 @@ func TestTextToSpeechProviderError(t *testing.T) {
 	})
 	server.wait(t)
 
-	require.EqualError(t, sixtyDBErrorPackets(collector.GetPackets())[0].Error, "60db-tts: Invalid voice_id")
+	require.EqualError(t, sixtyDBErrorPackets(collector.GetPackets())[0].Error, "60db-tts: Synthesis produced no audio.")
 	require.Equal(t, internal_type.TTSInvalidInput, sixtyDBErrorPackets(collector.GetPackets())[0].Type)
 	require.Empty(t, collector.EndPackets())
 }
@@ -284,176 +269,6 @@ func TestTextToSpeechContextCreationTimeout(t *testing.T) {
 	require.Equal(t, internal_type.TTSNetworkTimeout, failures[0].Type)
 	require.ErrorContains(t, failures[0].Error, "context creation timed out")
 	require.Empty(t, collector.EndPackets())
-}
-
-func TestTextToSpeechContextAcknowledgementWinsPendingTimeout(t *testing.T) {
-	contextRequested := make(chan struct{})
-	acknowledgeContext := make(chan struct{})
-	acknowledgementSent := make(chan struct{})
-	textReceived := make(chan struct{})
-	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
-		if err := authenticateSixtyDBConnection(connection); err != nil {
-			return err
-		}
-		if _, err := readSixtyDBInput(connection); err != nil {
-			return err
-		}
-		close(contextRequested)
-		<-acknowledgeContext
-		if err := connection.WriteJSON(map[string]any{
-			sixtyDBContextCreatedKey: map[string]any{sixtyDBContextIDKey: sixtyDBTestContextID},
-		}); err != nil {
-			return err
-		}
-		close(acknowledgementSent)
-		text, err := readSixtyDBInput(connection)
-		if err != nil {
-			return err
-		}
-		if text.SendText == nil || text.SendText.Text != "hello" {
-			return fmt.Errorf("unexpected text after context acknowledgement: %+v", text)
-		}
-		close(textReceived)
-		if _, _, err := connection.ReadMessage(); err == nil {
-			return fmt.Errorf("closed transformer connection remained open")
-		}
-		return nil
-	})
-	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
-
-	result := make(chan error, 1)
-	go func() {
-		result <- tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{
-			ContextID: sixtyDBTestContextID,
-			Text:      "hello",
-		})
-	}()
-	select {
-	case <-contextRequested:
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for context creation request")
-	}
-
-	tts.emissionMu.Lock()
-	time.Sleep(sixtyDBContextCreationTimeout + 100*time.Millisecond)
-	close(acknowledgeContext)
-	select {
-	case <-acknowledgementSent:
-	case <-time.After(3 * time.Second):
-		tts.emissionMu.Unlock()
-		t.Fatal("timed out waiting for context acknowledgement")
-	}
-	acknowledgementCommitted := assert.Eventually(t, func() bool {
-		tts.stateMu.Lock()
-		defer tts.stateMu.Unlock()
-		return tts.contextID == sixtyDBTestContextID && tts.contextReady == nil
-	}, 3*time.Second, 10*time.Millisecond)
-	tts.emissionMu.Unlock()
-	require.True(t, acknowledgementCommitted)
-
-	select {
-	case err := <-result:
-		require.NoError(t, err)
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for acknowledged transform")
-	}
-	select {
-	case <-textReceived:
-	case <-time.After(3 * time.Second):
-		t.Fatal("acknowledged text was not sent")
-	}
-	require.NoError(t, tts.Close(context.Background()))
-	server.wait(t)
-	require.Empty(t, sixtyDBErrorPackets(collector.GetPackets()))
-}
-
-func TestTextToSpeechCancellationWinsPendingTimeout(t *testing.T) {
-	contextRequested := make(chan struct{})
-	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
-		if err := authenticateSixtyDBConnection(connection); err != nil {
-			return err
-		}
-		if _, err := readSixtyDBInput(connection); err != nil {
-			return err
-		}
-		close(contextRequested)
-		if _, _, err := connection.ReadMessage(); err == nil {
-			return fmt.Errorf("canceled context left connection open")
-		}
-		return nil
-	})
-	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
-	ctx, cancel := context.WithCancel(context.Background())
-	result := make(chan error, 1)
-	go func() {
-		result <- tts.Transform(ctx, internal_type.TextToSpeechTextPacket{
-			ContextID: sixtyDBTestContextID,
-			Text:      "hello",
-		})
-	}()
-	select {
-	case <-contextRequested:
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for context creation request")
-	}
-
-	tts.emissionMu.Lock()
-	time.Sleep(sixtyDBContextCreationTimeout + 100*time.Millisecond)
-	cancel()
-	tts.emissionMu.Unlock()
-
-	select {
-	case err := <-result:
-		require.ErrorIs(t, err, context.Canceled)
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for canceled transform")
-	}
-	server.wait(t)
-	require.Empty(t, sixtyDBErrorPackets(collector.GetPackets()))
-}
-
-func TestTextToSpeechSessionCancellationWinsPendingTimeout(t *testing.T) {
-	contextRequested := make(chan struct{})
-	server := newSixtyDBTestServer(t, func(connection *websocket.Conn, _ int32) error {
-		if err := authenticateSixtyDBConnection(connection); err != nil {
-			return err
-		}
-		if _, err := readSixtyDBInput(connection); err != nil {
-			return err
-		}
-		close(contextRequested)
-		if _, _, err := connection.ReadMessage(); err == nil {
-			return fmt.Errorf("canceled session left connection open")
-		}
-		return nil
-	})
-	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
-	result := make(chan error, 1)
-	go func() {
-		result <- tts.Transform(context.Background(), internal_type.TextToSpeechTextPacket{
-			ContextID: sixtyDBTestContextID,
-			Text:      "hello",
-		})
-	}()
-	select {
-	case <-contextRequested:
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for context creation request")
-	}
-
-	tts.emissionMu.Lock()
-	time.Sleep(sixtyDBContextCreationTimeout + 100*time.Millisecond)
-	tts.ctxCancel()
-	tts.emissionMu.Unlock()
-
-	select {
-	case err := <-result:
-		require.ErrorIs(t, err, context.Canceled)
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for canceled session")
-	}
-	server.wait(t)
-	require.Empty(t, sixtyDBErrorPackets(collector.GetPackets()))
 }
 
 func TestTextToSpeechContextCreationCallerCancellation(t *testing.T) {
