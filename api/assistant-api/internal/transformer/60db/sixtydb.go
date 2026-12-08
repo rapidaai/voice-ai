@@ -8,7 +8,6 @@ package internal_transformer_sixtydb
 
 import (
 	"fmt"
-	"math"
 	"net/url"
 	"strings"
 
@@ -20,8 +19,8 @@ import (
 const (
 	defaultEndpoint   = "wss://api.60db.ai/ws/tts"
 	defaultSpeed      = 1.0
-	defaultStability  = 50
-	defaultSimilarity = 75
+	defaultStability  = 50.0
+	defaultSimilarity = 75.0
 )
 
 const (
@@ -35,8 +34,8 @@ type SixtyDBOption struct {
 	endpoint   string
 	voiceID    string
 	speed      float64
-	stability  int
-	similarity int
+	stability  float64
+	similarity float64
 }
 
 // NewSixtyDBOption validates credentials and synthesis options.
@@ -97,32 +96,27 @@ func NewSixtyDBOption(credential *protos.VaultCredential, options utils.Option) 
 		return nil, fmt.Errorf("60db-tts: %s must be between 0.5 and 2", internal_options.SpeakOptionSpeed)
 	}
 
-	result.stability, err = sixtyDBPercentageOption(options, optionStability, defaultStability)
-	if err != nil {
-		return nil, err
+	if _, exists := options[optionStability]; exists {
+		stability, err := options.GetFloat64(optionStability)
+		if err != nil {
+			return nil, fmt.Errorf("60db-tts: %s must be a number: %w", optionStability, err)
+		}
+		result.stability = stability
 	}
-	result.similarity, err = sixtyDBPercentageOption(options, optionSimilarity, defaultSimilarity)
-	if err != nil {
-		return nil, err
+	if !(result.stability >= 0 && result.stability <= 100) {
+		return nil, fmt.Errorf("60db-tts: %s must be between 0 and 100", optionStability)
+	}
+
+	if _, exists := options[optionSimilarity]; exists {
+		similarity, err := options.GetFloat64(optionSimilarity)
+		if err != nil {
+			return nil, fmt.Errorf("60db-tts: %s must be a number: %w", optionSimilarity, err)
+		}
+		result.similarity = similarity
+	}
+	if !(result.similarity >= 0 && result.similarity <= 100) {
+		return nil, fmt.Errorf("60db-tts: %s must be between 0 and 100", optionSimilarity)
 	}
 
 	return result, nil
-}
-
-func sixtyDBPercentageOption(options utils.Option, key string, defaultValue int) (int, error) {
-	value := defaultValue
-	if _, exists := options[key]; exists {
-		parsed, err := options.GetFloat64(key)
-		if err != nil {
-			return 0, fmt.Errorf("60db-tts: %s must be a number: %w", key, err)
-		}
-		if math.Trunc(parsed) != parsed {
-			return 0, fmt.Errorf("60db-tts: %s must be a whole number", key)
-		}
-		value = int(parsed)
-	}
-	if value < 0 || value > 100 {
-		return 0, fmt.Errorf("60db-tts: %s must be between 0 and 100", key)
-	}
-	return value, nil
 }

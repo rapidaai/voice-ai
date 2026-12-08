@@ -12,34 +12,34 @@
     {
       "key": "speak.speed",
       "label": "Speed",
-      "type": "number",
+      "type": "slider",
       "required": false,
+      "default": "1",
       "min": 0.5,
       "max": 2,
       "step": 0.05,
-      "placeholder": "1 (default)",
       "errorMessage": "Speed must be between 0.5 and 2."
     },
     {
       "key": "speak.stability",
       "label": "Stability",
-      "type": "number",
+      "type": "slider",
       "required": false,
+      "default": "50",
       "min": 0,
       "max": 100,
       "step": 1,
-      "placeholder": "50 (default)",
       "errorMessage": "Stability must be between 0 and 100."
     },
     {
       "key": "speak.similarity",
       "label": "Similarity",
-      "type": "number",
+      "type": "slider",
       "required": false,
+      "default": "75",
       "min": 0,
       "max": 100,
       "step": 1,
-      "placeholder": "75 (default)",
       "errorMessage": "Similarity must be between 0 and 100."
     }
   ]

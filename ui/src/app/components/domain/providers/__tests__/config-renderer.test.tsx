@@ -793,7 +793,7 @@ describe('ConfigRenderer', () => {
       expect(screen.getByDisplayValue('2048')).toBeInTheDocument();
     });
 
-    it('renders 60dB tuning as number inputs without sliders', () => {
+    it('renders 60dB tuning as sliders with provider defaults', () => {
       render(
         <ConfigRenderer
           provider="60db"
@@ -804,12 +804,39 @@ describe('ConfigRenderer', () => {
         />,
       );
 
-      expect(screen.getByRole('textbox', { name: 'Voice' })).toBeInTheDocument();
-      expect(screen.getAllByRole('spinbutton')).toHaveLength(3);
-      expect(screen.getByPlaceholderText('1 (default)')).toBeInTheDocument();
-      expect(screen.getByPlaceholderText('50 (default)')).toBeInTheDocument();
-      expect(screen.getByPlaceholderText('75 (default)')).toBeInTheDocument();
-      expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('textbox', { name: 'Voice' }),
+      ).toBeInTheDocument();
+      const speed = screen.getByRole('slider', { name: 'Speed' });
+      expect(speed).toHaveValue('1');
+      expect(
+        sixtyDBTTSConfig.parameters.find(
+          parameter => parameter.key === 'speak.speed',
+        ),
+      ).toMatchObject({
+        type: 'slider',
+        default: '1',
+        min: 0.5,
+        max: 2,
+        step: 0.05,
+      });
+
+      const stability = screen.getByRole('slider', { name: 'Stability' });
+      expect(stability).toHaveValue('50');
+      expect(
+        sixtyDBTTSConfig.parameters.find(
+          parameter => parameter.key === 'speak.stability',
+        ),
+      ).toMatchObject({
+        type: 'slider',
+        default: '50',
+        min: 0,
+        max: 100,
+        step: 1,
+      });
+      const similarity = screen.getByRole('slider', { name: 'Similarity' });
+      expect(similarity).toHaveValue('75');
+      expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
     });
   });
 

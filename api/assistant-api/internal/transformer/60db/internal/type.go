@@ -12,6 +12,7 @@ type TextToSpeechInput struct {
 	CreateContext *CreateContext `json:"create_context,omitempty"`
 	SendText      *SendText      `json:"send_text,omitempty"`
 	FlushContext  *Context       `json:"flush_context,omitempty"`
+	CloseContext  *Context       `json:"close_context,omitempty"`
 }
 
 // CreateContext configures a provider synthesis context.
@@ -20,8 +21,8 @@ type CreateContext struct {
 	VoiceID    string      `json:"voice_id"`
 	Audio      AudioConfig `json:"audio_config"`
 	Speed      float64     `json:"speed"`
-	Stability  int         `json:"stability"`
-	Similarity int         `json:"similarity"`
+	Stability  float64     `json:"stability"`
+	Similarity float64     `json:"similarity"`
 }
 
 // AudioConfig configures the provider output audio.

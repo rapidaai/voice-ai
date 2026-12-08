@@ -30,6 +30,9 @@ func TestTextToSpeechWebSocketTypes(t *testing.T) {
 			"similarity": 75
 		}
 	}`, string(request))
+	closeRequest, err := json.Marshal(TextToSpeechInput{CloseContext: &Context{ContextID: "message-1"}})
+	require.NoError(t, err)
+	require.JSONEq(t, `{"close_context":{"context_id":"message-1"}}`, string(closeRequest))
 
 	var output TextToSpeechOutput
 	require.NoError(t, json.Unmarshal([]byte(`{"audio_chunk":{"context_id":"message-1","audioContent":"AQID"}}`), &output))

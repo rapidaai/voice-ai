@@ -27,8 +27,8 @@ func TestNewSixtyDBOption(t *testing.T) {
 	require.Equal(t, defaultEndpoint, config.endpoint)
 	require.Equal(t, "voice-1", config.voiceID)
 	require.Equal(t, 1.0, config.speed)
-	require.Equal(t, 50, config.stability)
-	require.Equal(t, 75, config.similarity)
+	require.Equal(t, 50.0, config.stability)
+	require.Equal(t, 75.0, config.similarity)
 }
 
 func TestNewSixtyDBOptionEndpoint(t *testing.T) {
@@ -64,15 +64,38 @@ func TestNewSixtyDBOptionOverrides(t *testing.T) {
 		sixtyDBCredential(t, map[string]any{"api_key": "secret"}),
 		utils.Option{
 			"speak.voice.id":   "voice-1",
-			"speak.speed":      "1.25",
-			"speak.stability":  "40",
-			"speak.similarity": "80",
+			"speak.speed":      "2",
+			"speak.stability":  "50",
+			"speak.similarity": "75",
 		},
 	)
 	require.NoError(t, err)
-	require.Equal(t, 1.25, config.speed)
-	require.Equal(t, 40, config.stability)
-	require.Equal(t, 80, config.similarity)
+	require.Equal(t, 2.0, config.speed)
+	require.Equal(t, 50.0, config.stability)
+	require.Equal(t, 75.0, config.similarity)
+}
+
+func TestNewSixtyDBOptionAcceptsDocumentedRanges(t *testing.T) {
+	config, err := NewSixtyDBOption(
+		sixtyDBCredential(t, map[string]any{"api_key": "secret"}),
+		utils.Option{
+			"speak.voice.id":   "voice-1",
+			"speak.speed":      "2",
+			"speak.stability":  "50",
+			"speak.similarity": "75",
+		},
+	)
+	require.NoError(t, err)
+	require.Equal(t, 2.0, config.speed)
+	require.Equal(t, 50.0, config.stability)
+	require.Equal(t, 75.0, config.similarity)
+
+	config, err = NewSixtyDBOption(
+		sixtyDBCredential(t, map[string]any{"api_key": "secret"}),
+		utils.Option{"speak.voice.id": "voice-1", "speak.stability": "0"},
+	)
+	require.NoError(t, err)
+	require.Equal(t, 0.0, config.stability)
 }
 
 func TestNewSixtyDBOptionRejectsInvalidInput(t *testing.T) {
@@ -92,6 +115,8 @@ func TestNewSixtyDBOptionRejectsInvalidInput(t *testing.T) {
 		{name: "invalid speed", credential: sixtyDBCredential(t, map[string]any{"api_key": "secret"}), options: utils.Option{"speak.voice.id": "voice-1", "speak.speed": "3"}, wantError: "60db-tts: speak.speed must be between 0.5 and 2"},
 		{name: "non-finite speed", credential: sixtyDBCredential(t, map[string]any{"api_key": "secret"}), options: utils.Option{"speak.voice.id": "voice-1", "speak.speed": "NaN"}, wantError: "60db-tts: speak.speed must be between 0.5 and 2"},
 		{name: "malformed speed", credential: sixtyDBCredential(t, map[string]any{"api_key": "secret"}), options: utils.Option{"speak.voice.id": "voice-1", "speak.speed": "fast"}, wantError: "60db-tts: speak.speed must be a number: strconv.ParseFloat: parsing \"fast\": invalid syntax"},
+		{name: "invalid stability", credential: sixtyDBCredential(t, map[string]any{"api_key": "secret"}), options: utils.Option{"speak.voice.id": "voice-1", "speak.stability": "101"}, wantError: "60db-tts: speak.stability must be between 0 and 100"},
+		{name: "invalid similarity", credential: sixtyDBCredential(t, map[string]any{"api_key": "secret"}), options: utils.Option{"speak.voice.id": "voice-1", "speak.similarity": "101"}, wantError: "60db-tts: speak.similarity must be between 0 and 100"},
 	}
 
 	for _, test := range tests {
