@@ -415,17 +415,25 @@ func (tts *sixtyDBTTS) publishCompletion(contextID string) {
 }
 
 func (tts *sixtyDBTTS) handleProviderInterruption(connection *websocket.Conn, contextID string) {
+	tts.writeMu.Lock()
 	tts.stateMu.Lock()
-	if tts.connection != connection || contextID == "" || contextID != tts.contextID {
+	if tts.connection != connection || contextID == "" || contextID != tts.contextID || !tts.flushInFlight {
 		tts.stateMu.Unlock()
+		tts.writeMu.Unlock()
 		return
 	}
-	tts.retired[contextID] = struct{}{}
-	tts.contextID = ""
-	tts.flushInFlight = false
-	tts.closeInFlight = false
-	tts.discardPendingTextLocked()
 	tts.stateMu.Unlock()
+	active, writeErr := tts.writeMessage(tts.ctx, connection, contextID, sixtydb_internal.TextToSpeechInput{
+		FlushContext: &sixtydb_internal.Context{ContextID: contextID},
+	})
+	tts.writeMu.Unlock()
+	if writeErr != nil {
+		_ = tts.handleWriteError(tts.ctx, connection, contextID, writeErr)
+		return
+	}
+	if !active {
+		return
+	}
 	if err := tts.onPacket(internal_type.ObservabilityEventRecordPacket{
 		ContextID: contextID,
 		Scope:     internal_type.ObservabilityRecordScopeAssistantMessage,
@@ -450,6 +458,21 @@ func (tts *sixtyDBTTS) handleProviderError(connection *websocket.Conn, providerE
 	message := strings.TrimSpace(providerError.Message)
 	if message == "" {
 		message = "provider returned an unspecified error"
+	}
+	if strings.EqualFold(strings.TrimSpace(providerError.Code), "empty_audio") || message == "Synthesis produced no audio." {
+		tts.stateMu.Lock()
+		isActive := tts.connection == connection && contextID != "" && contextID == tts.contextID
+		isEmptyClose := isActive && tts.textClosed && tts.closeInFlight && !tts.flushInFlight && len(tts.pendingText) == 0
+		isEmptyFlush := isActive && tts.flushInFlight && !tts.closeInFlight
+		tts.stateMu.Unlock()
+		if isEmptyClose {
+			tts.handleContextClosed(connection, contextID)
+			return
+		}
+		if isEmptyFlush {
+			tts.handleFlushCompleted(connection, contextID)
+			return
+		}
 	}
 	tts.failContext(connection, contextID, internal_type.TTSInvalidInput, fmt.Errorf("60db-tts: %s", message))
 }
@@ -735,8 +758,9 @@ func (tts *sixtyDBTTS) createProviderContext(ctx context.Context, connection *we
 				Encoding:   "LINEAR16",
 				SampleRate: 16000,
 			},
-			SpeakingRate: tts.speakingRate,
-			Stability:    tts.stability,
+			Speed:      tts.speed,
+			Stability:  tts.stability,
+			Similarity: tts.similarity,
 		},
 	})
 	if writeErr != nil || !active {
