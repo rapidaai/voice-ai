@@ -585,12 +585,12 @@ func TestTextToSpeechProviderError(t *testing.T) {
 		if err := authenticateSixtyDBConnection(connection); err != nil {
 			return err
 		}
-		create, readErr := readSixtyDBInput(connection)
+		_, readErr := readSixtyDBInput(connection)
 		if readErr != nil {
 			return readErr
 		}
 		return connection.WriteJSON(map[string]any{
-			"error": map[string]any{sixtyDBContextIDKey: create.CreateContext.ContextID, "message": "Invalid voice_id"},
+			"error": map[string]any{"message": "Invalid voice_id"},
 		})
 	})
 	tts, collector := newSixtyDBTestTTS(t, server.endpoint, nil)
@@ -601,8 +601,10 @@ func TestTextToSpeechProviderError(t *testing.T) {
 	})
 	server.wait(t)
 
-	require.EqualError(t, sixtyDBErrorPackets(collector.GetPackets())[0].Error, "60db-tts: Invalid voice_id")
-	require.Equal(t, internal_type.TTSInvalidInput, sixtyDBErrorPackets(collector.GetPackets())[0].Type)
+	errorPacket := sixtyDBErrorPackets(collector.GetPackets())[0]
+	require.Equal(t, sixtyDBTestContextID, errorPacket.ContextID)
+	require.EqualError(t, errorPacket.Error, "60db-tts: Invalid voice_id")
+	require.Equal(t, internal_type.TTSInvalidInput, errorPacket.Type)
 	require.Empty(t, collector.EndPackets())
 }
 

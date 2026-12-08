@@ -449,10 +449,9 @@ func (tts *sixtyDBTTS) handleProviderInterruption(connection *websocket.Conn, co
 }
 
 func (tts *sixtyDBTTS) handleProviderError(connection *websocket.Conn, providerError sixtydb_internal.ProviderMessage) {
-	contextID := providerError.ContextID
-	if contextID == "" {
+	if providerError.ContextID == "" {
 		tts.stateMu.Lock()
-		contextID = tts.contextID
+		providerError.ContextID = tts.contextID
 		tts.stateMu.Unlock()
 	}
 	message := strings.TrimSpace(providerError.Message)
@@ -461,23 +460,23 @@ func (tts *sixtyDBTTS) handleProviderError(connection *websocket.Conn, providerE
 	}
 	if strings.EqualFold(strings.TrimSpace(providerError.Code), "empty_audio") || message == "Synthesis produced no audio." {
 		tts.stateMu.Lock()
-		isActive := tts.connection == connection && contextID != "" && contextID == tts.contextID
+		isActive := tts.connection == connection && providerError.ContextID != "" && providerError.ContextID == tts.contextID
 		isEmptyClose := isActive && tts.textClosed && tts.closeInFlight && !tts.flushInFlight && len(tts.pendingText) == 0
 		isEmptyFlush := isActive && tts.flushInFlight && !tts.closeInFlight
 		tts.stateMu.Unlock()
 		if isEmptyClose {
-			tts.handleContextClosed(connection, contextID)
+			tts.handleContextClosed(connection, providerError.ContextID)
 			return
 		}
 		if isEmptyFlush {
-			tts.handleFlushCompleted(connection, contextID)
+			tts.handleFlushCompleted(connection, providerError.ContextID)
 			return
 		}
 	}
-	tts.failContext(connection, contextID, internal_type.TTSInvalidInput, fmt.Errorf("60db-tts: %s", message))
+	tts.failContext(connection, providerError.ContextID, internal_type.TTSInvalidInput, fmt.Errorf("60db-tts: %s", message))
 }
 
-func (tts *sixtyDBTTS) failContext(connection *websocket.Conn, contextID string, errorType internal_type.TTSErrorType, failure error) {
+func (tts *sixtyDBTTS) failContext(connection *websocket.Conn, contextID string, errorType internal_type.TTSErrorType, ttsErr error) {
 	tts.stateMu.Lock()
 	if tts.connection != connection || contextID == "" || contextID != tts.contextID {
 		tts.stateMu.Unlock()
@@ -492,12 +491,12 @@ func (tts *sixtyDBTTS) failContext(connection *websocket.Conn, contextID string,
 	tts.contextReady = nil
 	tts.stateMu.Unlock()
 	if ready != nil {
-		ready <- failure
+		ready <- ttsErr
 	}
-	tts.publishError(contextID, errorType, failure)
+	tts.publishError(contextID, errorType, ttsErr)
 }
 
-func (tts *sixtyDBTTS) publishError(contextID string, errorType internal_type.TTSErrorType, failure error) {
+func (tts *sixtyDBTTS) publishError(contextID string, errorType internal_type.TTSErrorType, ttsErr error) {
 	tts.stateMu.Lock()
 	if tts.closed {
 		tts.stateMu.Unlock()
@@ -507,7 +506,7 @@ func (tts *sixtyDBTTS) publishError(contextID string, errorType internal_type.TT
 	tts.stateMu.Unlock()
 	go func() {
 		defer tts.callbacks.Done()
-		if err := tts.onPacket(internal_type.TextToSpeechErrorPacket{ContextID: contextID, Error: failure, Type: errorType}); err != nil {
+		if err := tts.onPacket(internal_type.TextToSpeechErrorPacket{ContextID: contextID, Error: ttsErr, Type: errorType}); err != nil {
 			tts.logger.Errorf("60db-tts: publish synthesis error: %v", err)
 		}
 	}()
@@ -805,13 +804,11 @@ func (tts *sixtyDBTTS) createProviderContext(ctx context.Context, connection *we
 			return true, nil
 		}
 		if pending {
-			failure := fmt.Errorf("60db-tts: context creation timed out")
 			tts.closeConnection(connection)
-			tts.publishError(contextID, internal_type.TTSNetworkTimeout, failure)
+			tts.publishError(contextID, internal_type.TTSNetworkTimeout, fmt.Errorf("60db-tts: context creation timed out"))
 		}
 		return false, nil
 	case <-ctx.Done():
-		failure := ctx.Err()
 		tts.stateMu.Lock()
 		active := tts.connection == connection && tts.contextID == contextID
 		if active {
@@ -824,9 +821,8 @@ func (tts *sixtyDBTTS) createProviderContext(ctx context.Context, connection *we
 		if active {
 			tts.closeConnection(connection)
 		}
-		return false, failure
+		return false, ctx.Err()
 	case <-tts.ctx.Done():
-		failure := tts.ctx.Err()
 		tts.stateMu.Lock()
 		active := tts.connection == connection && tts.contextID == contextID
 		if active {
@@ -839,7 +835,7 @@ func (tts *sixtyDBTTS) createProviderContext(ctx context.Context, connection *we
 		if active {
 			tts.closeConnection(connection)
 		}
-		return false, failure
+		return false, tts.ctx.Err()
 	}
 }
 
