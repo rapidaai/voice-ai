@@ -9,6 +9,7 @@ package internal_transformer_sixtydb
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -179,7 +180,7 @@ func (tts *sixtyDBTTS) connect(ctx context.Context) (internal_type.TTSErrorType,
 	tts.stateMu.Unlock()
 	tts.readers.Go(func() { tts.readLoop(connection) })
 
-	return internal_type.TTSUnknownError, tts.onPacket(
+	tts.onPacket(
 		internal_type.ObservabilityMetricRecordPacket{
 			Scope: internal_type.ObservabilityRecordScopeConversation,
 			Record: observability.RecordMetric{
@@ -201,6 +202,7 @@ func (tts *sixtyDBTTS) connect(ctx context.Context) (internal_type.TTSErrorType,
 			},
 		},
 	)
+	return internal_type.TTSUnknownError, nil
 }
 
 func (tts *sixtyDBTTS) closeConnection(connection *websocket.Conn) {
@@ -218,8 +220,8 @@ func (tts *sixtyDBTTS) readLoop(connection *websocket.Conn) {
 	defer stop()
 	defer tts.closeConnection(connection)
 	for {
-		var output sixtydb_internal.TextToSpeechOutput
-		if err := connection.ReadJSON(&output); err != nil {
+		messageType, message, readErr := connection.ReadMessage()
+		if readErr != nil {
 			tts.emissionMu.Lock()
 			tts.stateMu.Lock()
 			if tts.connection != connection {
@@ -237,20 +239,27 @@ func (tts *sixtyDBTTS) readLoop(connection *websocket.Conn) {
 			}
 			tts.stateMu.Unlock()
 			if ready != nil {
-				ready <- err
+				ready <- readErr
 			}
 			if contextID != "" && tts.ctx.Err() == nil {
-				failure := fmt.Errorf("60db-tts: connection lost: %w", err)
-				if publishErr := tts.onPacket(internal_type.TextToSpeechErrorPacket{
+				failure := fmt.Errorf("60db-tts: connection lost: %w", readErr)
+				tts.onPacket(internal_type.TextToSpeechErrorPacket{
 					ContextID: contextID,
 					Error:     failure,
 					Type:      internal_type.TTSNetworkTimeout,
-				}); publishErr != nil {
-					tts.logger.Errorf("60db-tts: publish synthesis error: %v", publishErr)
-				}
+				})
 			}
 			tts.emissionMu.Unlock()
 			return
+		}
+		if messageType != websocket.TextMessage {
+			tts.logger.Warnf("60db-tts: ignoring unexpected WebSocket message type %d", messageType)
+			continue
+		}
+		var output sixtydb_internal.TextToSpeechOutput
+		if err := json.Unmarshal(message, &output); err != nil {
+			tts.logger.Warnf("60db-tts: ignoring invalid provider response: %v", err)
+			continue
 		}
 
 		if output.ContextCreated != nil {
@@ -293,23 +302,24 @@ func (tts *sixtyDBTTS) readLoop(connection *websocket.Conn) {
 				tts.emissionMu.Unlock()
 				continue
 			}
-			packets := make([]internal_type.Packet, 0, 2)
 			if !startedAt.IsZero() {
-				packets = append(packets, internal_type.ObservabilityMetricRecordPacket{
+				tts.onPacket(internal_type.ObservabilityMetricRecordPacket{
 					ContextID: contextID,
 					Scope:     internal_type.ObservabilityRecordScopeAssistantMessage,
 					Record:    observability.NewMetricTTSLatencyMs(time.Since(startedAt), observability.Attributes{"provider": tts.Name()}),
 				})
 			}
-			packets = append(packets, internal_type.TextToSpeechAudioPacket{ContextID: contextID, AudioChunk: audio})
-			if err := tts.onPacket(packets...); err != nil {
-				failure = fmt.Errorf("60db-tts: publish audio: %w", err)
-			}
+			tts.onPacket(internal_type.TextToSpeechAudioPacket{ContextID: contextID, AudioChunk: audio})
 		case output.FlushCompleted != nil:
 			contextID = output.FlushCompleted.ContextID
 			isCompletion = true
-		case output.Warning != nil && output.Warning.Code == "synthesis_interrupted":
+		case output.Warning != nil:
 			contextID = output.Warning.ContextID
+			if output.Warning.Code != "synthesis_interrupted" {
+				tts.logger.Warnf("60db-tts: provider warning: code=%s message=%s", output.Warning.Code, output.Warning.Message)
+				tts.emissionMu.Unlock()
+				continue
+			}
 			isInterruption = true
 		case output.Error != nil:
 			contextID = output.Error.ContextID
@@ -321,18 +331,6 @@ func (tts *sixtyDBTTS) readLoop(connection *websocket.Conn) {
 			message := strings.TrimSpace(output.Error.Message)
 			if message == "" {
 				message = "provider returned an unspecified error"
-			}
-			isEmptyAudio := strings.EqualFold(strings.TrimSpace(output.Error.Code), "empty_audio") ||
-				strings.EqualFold(message, "Synthesis produced no audio.")
-			if isEmptyAudio {
-				tts.stateMu.Lock()
-				isCompletion = tts.connection == connection && contextID != "" &&
-					contextID == tts.contextID && tts.textClosed
-				tts.stateMu.Unlock()
-			}
-			if isCompletion {
-				tts.logger.Debugf("60db-tts: treating empty audio error as final flush completion for context %s", contextID)
-				break
 			}
 			errorType = internal_type.TTSInvalidInput
 			failure = fmt.Errorf("60db-tts: %s", message)
@@ -355,7 +353,7 @@ func (tts *sixtyDBTTS) readLoop(connection *websocket.Conn) {
 			}
 			tts.stateMu.Unlock()
 			if active {
-				if err := tts.onPacket(
+				tts.onPacket(
 					internal_type.TextToSpeechEndPacket{ContextID: contextID},
 					internal_type.ObservabilityEventRecordPacket{
 						ContextID: contextID,
@@ -367,9 +365,7 @@ func (tts *sixtyDBTTS) readLoop(connection *websocket.Conn) {
 							OccurredAt: time.Now(),
 						},
 					},
-				); err != nil {
-					tts.logger.Errorf("60db-tts: publish synthesis completion: %v", err)
-				}
+				)
 			}
 			tts.emissionMu.Unlock()
 			continue
@@ -384,7 +380,7 @@ func (tts *sixtyDBTTS) readLoop(connection *websocket.Conn) {
 			}
 			tts.stateMu.Unlock()
 			if active {
-				if err := tts.onPacket(internal_type.ObservabilityEventRecordPacket{
+				tts.onPacket(internal_type.ObservabilityEventRecordPacket{
 					ContextID: contextID,
 					Scope:     internal_type.ObservabilityRecordScopeAssistantMessage,
 					Record: observability.RecordEvent{
@@ -393,9 +389,7 @@ func (tts *sixtyDBTTS) readLoop(connection *websocket.Conn) {
 						Attributes: observability.Attributes{sixtyDBAttributeType: "interrupted"},
 						OccurredAt: time.Now(),
 					},
-				}); err != nil {
-					tts.logger.Errorf("60db-tts: publish interruption: %v", err)
-				}
+				})
 			}
 			tts.emissionMu.Unlock()
 			continue
@@ -416,13 +410,11 @@ func (tts *sixtyDBTTS) readLoop(connection *websocket.Conn) {
 				ready <- failure
 			}
 			if active {
-				if err := tts.onPacket(internal_type.TextToSpeechErrorPacket{
+				tts.onPacket(internal_type.TextToSpeechErrorPacket{
 					ContextID: contextID,
 					Error:     failure,
 					Type:      errorType,
-				}); err != nil {
-					tts.logger.Errorf("60db-tts: publish synthesis error: %v", err)
-				}
+				})
 			}
 		}
 		tts.emissionMu.Unlock()
@@ -457,7 +449,7 @@ func (tts *sixtyDBTTS) Transform(ctx context.Context, packet internal_type.Packe
 			ready <- errSixtyDBContextRetired
 		}
 		tts.closeConnection(connection)
-		return tts.onPacket(internal_type.ObservabilityEventRecordPacket{
+		tts.onPacket(internal_type.ObservabilityEventRecordPacket{
 			ContextID: input.ContextID,
 			Scope:     internal_type.ObservabilityRecordScopeAssistantMessage,
 			Record: observability.RecordEvent{
@@ -467,6 +459,7 @@ func (tts *sixtyDBTTS) Transform(ctx context.Context, packet internal_type.Packe
 				OccurredAt: time.Now(),
 			},
 		})
+		return nil
 	}
 
 	tts.writeMu.Lock()
@@ -537,13 +530,11 @@ func (tts *sixtyDBTTS) Transform(ctx context.Context, packet internal_type.Packe
 				tts.closeConnection(connection)
 			}
 			if active && !canceled {
-				if err := tts.onPacket(internal_type.TextToSpeechErrorPacket{
+				tts.onPacket(internal_type.TextToSpeechErrorPacket{
 					ContextID: input.ContextID,
 					Error:     connectErr,
 					Type:      errorType,
-				}); err != nil {
-					tts.logger.Errorf("60db-tts: publish synthesis error: %v", err)
-				}
+				})
 			}
 			tts.emissionMu.Unlock()
 			if canceled {
@@ -652,13 +643,11 @@ func (tts *sixtyDBTTS) Transform(ctx context.Context, packet internal_type.Packe
 			}
 			tts.closeConnection(connection)
 			if active {
-				if err := tts.onPacket(internal_type.TextToSpeechErrorPacket{
+				tts.onPacket(internal_type.TextToSpeechErrorPacket{
 					ContextID: contextID,
 					Error:     failure,
 					Type:      internal_type.TTSNetworkTimeout,
-				}); err != nil {
-					tts.logger.Errorf("60db-tts: publish synthesis error: %v", err)
-				}
+				})
 			}
 			tts.emissionMu.Unlock()
 			return nil
@@ -711,13 +700,11 @@ func (tts *sixtyDBTTS) Transform(ctx context.Context, packet internal_type.Packe
 				if pending {
 					failure := fmt.Errorf("60db-tts: context creation timed out")
 					tts.closeConnection(connection)
-					if err := tts.onPacket(internal_type.TextToSpeechErrorPacket{
+					tts.onPacket(internal_type.TextToSpeechErrorPacket{
 						ContextID: contextID,
 						Error:     failure,
 						Type:      internal_type.TTSNetworkTimeout,
-					}); err != nil {
-						tts.logger.Errorf("60db-tts: publish synthesis error: %v", err)
-					}
+					})
 				}
 				tts.emissionMu.Unlock()
 				return nil
@@ -781,7 +768,7 @@ func (tts *sixtyDBTTS) Transform(ctx context.Context, packet internal_type.Packe
 			active = tts.connection == connection && tts.contextID == contextID
 			tts.stateMu.Unlock()
 			if active {
-				if err := tts.onPacket(internal_type.ObservabilityEventRecordPacket{
+				tts.onPacket(internal_type.ObservabilityEventRecordPacket{
 					ContextID: contextID,
 					Scope:     internal_type.ObservabilityRecordScopeAssistantMessage,
 					Record: observability.RecordEvent{
@@ -790,10 +777,7 @@ func (tts *sixtyDBTTS) Transform(ctx context.Context, packet internal_type.Packe
 						Attributes: observability.Attributes{sixtyDBAttributeType: "speaking", "text": input.Text},
 						OccurredAt: time.Now(),
 					},
-				}); err != nil {
-					tts.emissionMu.Unlock()
-					return err
-				}
+				})
 			}
 			tts.emissionMu.Unlock()
 		}
@@ -835,10 +819,9 @@ func (tts *sixtyDBTTS) Close(context.Context) error {
 	tts.writeMu.Unlock()
 	tts.readers.Wait()
 
-	packets := make([]internal_type.Packet, 0, 3)
 	if !connectedAt.IsZero() {
 		duration := time.Since(connectedAt)
-		packets = append(packets,
+		tts.onPacket(
 			internal_type.ObservabilityMetricRecordPacket{
 				Scope:  internal_type.ObservabilityRecordScopeConversation,
 				Record: observability.NewMetricTTSDuration(duration, observability.Attributes{"provider": tts.Name()}),
@@ -849,7 +832,7 @@ func (tts *sixtyDBTTS) Close(context.Context) error {
 			},
 		)
 	}
-	packets = append(packets, internal_type.ObservabilityEventRecordPacket{
+	tts.onPacket(internal_type.ObservabilityEventRecordPacket{
 		Scope: internal_type.ObservabilityRecordScopeConversation,
 		Record: observability.RecordEvent{
 			Component:  observability.ComponentTTS,
@@ -858,5 +841,5 @@ func (tts *sixtyDBTTS) Close(context.Context) error {
 			OccurredAt: time.Now(),
 		},
 	})
-	return tts.onPacket(packets...)
+	return nil
 }
