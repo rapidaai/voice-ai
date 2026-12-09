@@ -1,4 +1,7 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from helpers import run_provider_scope_checks
 
@@ -14,7 +17,11 @@ class TestLLMProviderScope(unittest.TestCase):
             "ui/src/app/components/domain/providers/__tests__/text-provider-runtime.test.ts",
         ]
         rejected = "api/integration-api/internal/caller/custom_llm/openai_responses/shared.go"
-        checks = run_provider_scope_checks("llm-integration", accepted, rejected)
+        with TemporaryDirectory() as hook_dir:
+            caller = Path(hook_dir)
+            with patch.dict("os.environ", GIT_DIR=str(caller / "repo"), GIT_INDEX_FILE=str(caller / "index")):
+                checks = list(run_provider_scope_checks("llm-integration", accepted, rejected))
+            self.assertEqual(list(caller.iterdir()), [], "the fixture modified the invoking repository")
         for engine, phase, result in checks:
             with self.subTest(engine=engine, phase=phase):
                 if phase == "allowed":

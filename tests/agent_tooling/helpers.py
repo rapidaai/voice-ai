@@ -45,16 +45,18 @@ def run_provider_scope_checks(
     skill: str, accepted: list[str], rejected: str,
 ) -> Iterator[tuple[str, str, subprocess.CompletedProcess[str]]]:
     """Run both real validators with an allowed diff, then add an unrelated file."""
+    # A Git hook exports repository paths that take precedence over the child's cwd.
+    environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     with TemporaryDirectory() as tmp:
         repo = Path(tmp)
         for engine in (".claude", ".codex"):
             directory = Path(engine, "skills", skill)
             shutil.copytree(ROOT / directory, repo / directory)
-        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(["git", "init", "-q"], cwd=repo, env=environment, check=True)
+        subprocess.run(["git", "add", "."], cwd=repo, env=environment, check=True)
         subprocess.run(
             ["git", "-c", "user.name=Scope Test", "-c", "user.email=scope@example.invalid",
-             "commit", "-qm", "fixture"], cwd=repo, check=True,
+             "commit", "-qm", "fixture"], cwd=repo, env=environment, check=True,
         )
         for path in accepted:
             target = repo / path
@@ -69,6 +71,6 @@ def run_provider_scope_checks(
                 script = repo / engine / "skills" / skill / "scripts/validate.sh"
                 result = subprocess.run(
                     ["bash", str(script), "--check-diff", "--provider", "example"],
-                    cwd=repo, capture_output=True, text=True, check=False,
+                    cwd=repo, env=environment, capture_output=True, text=True, check=False,
                 )
                 yield engine, phase, result
