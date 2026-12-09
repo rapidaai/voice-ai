@@ -3,9 +3,12 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import ModuleType
 from importlib.machinery import SourceFileLoader
 
@@ -36,3 +39,36 @@ def run_hook(relative_path: str, command: str, **extra: object) -> subprocess.Co
         text=True,
         env=environment,
     )
+
+
+def run_provider_scope_checks(
+    skill: str, accepted: list[str], rejected: str,
+) -> Iterator[tuple[str, str, subprocess.CompletedProcess[str]]]:
+    """Run both real validators with an allowed diff, then add an unrelated file."""
+    with TemporaryDirectory() as tmp:
+        repo = Path(tmp)
+        for engine in (".claude", ".codex"):
+            directory = Path(engine, "skills", skill)
+            shutil.copytree(ROOT / directory, repo / directory)
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=Scope Test", "-c", "user.email=scope@example.invalid",
+             "commit", "-qm", "fixture"], cwd=repo, check=True,
+        )
+        for path in accepted:
+            target = repo / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.touch()
+        for phase in ("allowed", "unrelated"):
+            if phase == "unrelated":
+                target = repo / rejected
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.touch()
+            for engine in (".claude", ".codex"):
+                script = repo / engine / "skills" / skill / "scripts/validate.sh"
+                result = subprocess.run(
+                    ["bash", str(script), "--check-diff", "--provider", "example"],
+                    cwd=repo, capture_output=True, text=True, check=False,
+                )
+                yield engine, phase, result

@@ -457,3 +457,24 @@ func BenchmarkNewSpeechToText(b *testing.B) {
 		)
 	}
 }
+
+func TestGnaniSpeechToTextFactory(t *testing.T) {
+	newProvider := func(credential *protos.VaultCredential) (internal_type.SpeechToTextTransformer, error) {
+		return NewSpeechToText(WithContext(t.Context()), WithProvider("gnani"), WithCredential(credential),
+			WithOnPacket(func(...internal_type.Packet) error { return nil }))
+	}
+	value, err := structpb.NewStruct(map[string]interface{}{"key": "test-key"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stt, err := newProvider(&protos.VaultCredential{Value: value})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assert.Equal(t, "gnani-stt", stt.Name())
+	assert.NoError(t, stt.Close(t.Context()))
+
+	stt, err = newProvider(&protos.VaultCredential{})
+	assert.ErrorContains(t, err, "API key")
+	assert.Nil(t, stt)
+}
