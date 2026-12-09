@@ -652,6 +652,24 @@
         "website": "https://www.assemblyai.com"
     },
     {
+        "code": "gnani",
+        "name": "Gnani AI",
+        "description": "Speech and language models for multilingual voice agents.",
+        "image": "https://cdn.prod.website-files.com/6848bfb15c1067d1b767ceb1/6a34182bf43475e729540340_fav%20icon.png",
+        "featureList": [
+            "tts",
+            "external"
+        ],
+        "configurations": [
+            {
+                "name": "key",
+                "type": "string",
+                "label": "API Key"
+            }
+        ],
+        "website": "https://www.gnani.ai/"
+    },
+    {
         "code": "sarvamai",
         "name": "Sarvam Ai",
         "description": "Sarvam AI is an Indian startup that develops large language models (LLMs) and AI platforms specifically for India.",

@@ -1,0 +1,320 @@
+package gnani
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/rapidaai/api/assistant-api/internal/observability"
+	testutil "github.com/rapidaai/api/assistant-api/internal/transformer/tests/testutil"
+	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
+	"github.com/rapidaai/pkg/utils"
+)
+
+func newTestTimbre(t *testing.T, handler http.HandlerFunc, opts utils.Option) (*timbreTTS, *testutil.PacketCollector) {
+	t.Helper()
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	collector := testutil.NewPacketCollector()
+	provider, err := NewTextToSpeech(t.Context(), testutil.NewTestLogger(), testutil.BuildCredential(map[string]string{"key": "test-key"}), collector.OnPacket, opts)
+	require.NoError(t, err)
+	tts, ok := provider.(*timbreTTS)
+	require.True(t, ok)
+	tts.endpoint = server.URL
+	t.Cleanup(func() { assert.NoError(t, tts.Close(context.Background())) })
+	require.NoError(t, tts.Initialize())
+	return tts, collector
+}
+
+func TestTimbreStreamsBeforeDoneAndCompletesOnce(t *testing.T) {
+	for _, tc := range []struct {
+		model, voice, language string
+		opts                   utils.Option
+	}{
+		{"timbre-v2.5", "Nalini", "en-IN", utils.Option{"speak.model": timbreV25}},
+		{"timbre-v3.0", "Shivani", "en-IN", nil},
+		{"timbre-v3.0", "Rekha", "hi-IN", utils.Option{"speak.voice.id": "Rekha", "speak.language": "hi-IN"}},
+	} {
+		t.Run(tc.model+"/"+tc.voice, func(t *testing.T) {
+			const contextID = "turn"
+			texts := make(chan string, 2)
+			tts, packets := newTestTimbre(t, func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, http.MethodPost, r.Method)
+				assert.Equal(t, "test-key", r.Header.Get("X-API-Key-ID"))
+				var req struct {
+					Text, Model, Voice, Language string
+					Audio                        struct {
+						Container  string
+						SampleRate int `json:"sample_rate"`
+					} `json:"audio_config"`
+				}
+				if !assert.NoError(t, json.NewDecoder(r.Body).Decode(&req)) {
+					return
+				}
+				assert.Equal(t, tc.model, req.Model)
+				assert.Equal(t, tc.voice, req.Voice)
+				assert.Equal(t, tc.language, req.Language)
+				assert.Equal(t, "raw", req.Audio.Container)
+				assert.Equal(t, 16000, req.Audio.SampleRate)
+				texts <- req.Text
+				w.Header().Set("Content-Type", "text/event-stream")
+				_, writeErr := fmt.Fprint(w, "event: chunk\ndata: {\"audio\":\"AQID\"}\n\nevent: complete\ndata: {\"audio\":\"BA==\",\"is_final\":true}\n\n")
+				assert.NoError(t, writeErr)
+			}, tc.opts)
+			send := func(text string) {
+				require.NoError(t, tts.Transform(t.Context(), internal_type.TextToSpeechTextPacket{ContextID: contextID, Text: text}))
+			}
+			done := internal_type.TextToSpeechDonePacket{ContextID: contextID, Text: "First. Second."}
+			send("First.")
+			require.Eventually(t, func() bool { return len(packets.AudioPackets()) == 2 }, 3*time.Second, time.Millisecond)
+			require.Empty(t, packets.EndPackets())
+			send("Second.")
+			require.NoError(t, tts.Transform(t.Context(), done))
+			require.NoError(t, tts.Transform(t.Context(), done))
+			packets.WaitForTTSEnd(t, 3*time.Second)
+			require.Equal(t, "First.", <-texts)
+			require.Equal(t, "Second.", <-texts)
+			require.Equal(t, []internal_type.TextToSpeechAudioPacket{
+				{ContextID: contextID, AudioChunk: []byte{1, 2}}, {ContextID: contextID, AudioChunk: []byte{3, 4}},
+				{ContextID: contextID, AudioChunk: []byte{1, 2}}, {ContextID: contextID, AudioChunk: []byte{3, 4}},
+			}, packets.AudioPackets())
+			require.Equal(t, []internal_type.TextToSpeechEndPacket{{ContextID: contextID}}, packets.EndPackets())
+			var metrics, completions int
+			for _, p := range packets.GetPackets() {
+				switch p := p.(type) {
+				case internal_type.ObservabilityMetricRecordPacket:
+					for _, m := range p.Record.Metrics {
+						if m.GetName() == observability.MetricTTSLatencyMs {
+							metrics++
+						}
+					}
+				case internal_type.ObservabilityEventRecordPacket:
+					if p.Record.Event == observability.TTSCompleted {
+						completions++
+					}
+				}
+			}
+			require.Equal(t, 1, metrics)
+			require.Equal(t, 1, completions)
+		})
+	}
+}
+
+func TestTimbreProviderFailuresDoNotCompleteTurn(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+		kind   internal_type.TTSErrorType
+	}{
+		{"credentials", http.StatusUnauthorized, "", internal_type.TTSAuthentication},
+		{"rate limit", http.StatusTooManyRequests, "", internal_type.TTSRateLimit},
+		{"invalid voice", http.StatusBadRequest, "", internal_type.TTSInvalidInput},
+		{"invalid audio", http.StatusOK, "event: chunk\ndata: {\"audio\":\"!xx!\"}\n\n", internal_type.TTSUnknownError},
+		{"incomplete sample", http.StatusOK, "event: complete\ndata: {\"audio\":\"Aw==\",\"is_final\":true}\n\n", internal_type.TTSUnknownError},
+		{"only silence metadata", http.StatusOK, "event: complete\ndata: {\"is_final\":true}\n\n", internal_type.TTSUnknownError},
+		{"truncated stream", http.StatusOK, "event: chunk\ndata: {\"audio\":\"AQI=\"}\n\n", internal_type.TTSNetworkTimeout},
+		{"provider stream error", http.StatusOK, "event: error\ndata: {\"message\":\"synthesis failed\"}\n\n", internal_type.TTSUnknownError},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tts, packets := newTestTimbre(t, func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tc.status)
+				_, writeErr := fmt.Fprint(w, tc.body)
+				assert.NoError(t, writeErr)
+			}, nil)
+			require.NoError(t, tts.Transform(t.Context(), internal_type.TextToSpeechTextPacket{ContextID: "failed", Text: "Hello."}))
+			require.NoError(t, tts.Transform(t.Context(), internal_type.TextToSpeechDonePacket{ContextID: "failed"}))
+			var failures []internal_type.TextToSpeechErrorPacket
+			require.Eventually(t, func() bool {
+				for _, p := range packets.GetPackets() {
+					if e, ok := p.(internal_type.TextToSpeechErrorPacket); ok {
+						failures = append(failures, e)
+					}
+				}
+				return len(failures) > 0
+			}, 3*time.Second, time.Millisecond)
+			require.Len(t, failures, 1)
+			require.Equal(t, "failed", failures[0].ContextID)
+			require.Equal(t, tc.kind, failures[0].Type)
+			require.Empty(t, packets.EndPackets())
+		})
+	}
+}
+
+func TestTimbreCancelsQueuedAudio(t *testing.T) {
+	const closeAction, replaceAction = "close", "replace"
+	const newID, oldID, fresh = "new", "old", "Fresh."
+	for _, action := range []string{"interrupt", replaceAction, closeAction, "caller cancel"} {
+		t.Run(action, func(t *testing.T) {
+			arrived, canceled := make(chan struct{}), make(chan struct{})
+			tts, packets := newTestTimbre(t, func(w http.ResponseWriter, r *http.Request) {
+				var req struct{ Text string }
+				if !assert.NoError(t, json.NewDecoder(r.Body).Decode(&req)) {
+					return
+				}
+				switch req.Text {
+				case "Old.":
+					close(arrived)
+					<-r.Context().Done()
+					close(canceled)
+				case fresh:
+					_, writeErr := fmt.Fprint(w, "event: complete\ndata: {\"audio\":\"Bwg=\",\"is_final\":true}\n\n")
+					assert.NoError(t, writeErr)
+				default:
+					t.Errorf("unexpected synthesis of %q", req.Text)
+				}
+			}, nil)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			require.NoError(t, tts.Transform(ctx, internal_type.TextToSpeechTextPacket{ContextID: oldID, Text: "Old."}))
+			select {
+			case <-arrived:
+			case <-time.After(3 * time.Second):
+				t.Fatal("old request did not arrive")
+			}
+			require.NoError(t, tts.Transform(ctx, internal_type.TextToSpeechTextPacket{ContextID: oldID, Text: "Never speak me."}))
+			require.NoError(t, tts.Transform(ctx, internal_type.TextToSpeechDonePacket{ContextID: oldID}))
+			sendFresh := func() {
+				require.NoError(t, tts.Transform(t.Context(), internal_type.TextToSpeechTextPacket{ContextID: newID, Text: fresh}))
+				require.NoError(t, tts.Transform(t.Context(), internal_type.TextToSpeechDonePacket{ContextID: newID}))
+			}
+			switch action {
+			case "interrupt":
+				require.NoError(t, tts.Transform(t.Context(), internal_type.TextToSpeechInterruptPacket{ContextID: oldID}))
+			case replaceAction:
+				sendFresh()
+			case closeAction:
+				require.NoError(t, tts.Close(context.Background()))
+			case "caller cancel":
+				cancel()
+			}
+			select {
+			case <-canceled:
+			case <-time.After(3 * time.Second):
+				t.Fatal("HTTP request outlived " + action)
+			}
+			if action == closeAction {
+				require.ErrorIs(t, tts.Transform(t.Context(), internal_type.TextToSpeechTextPacket{ContextID: newID, Text: fresh}), context.Canceled)
+				require.Empty(t, packets.EndPackets())
+				require.Empty(t, packets.AudioPackets())
+			} else {
+				if action != replaceAction {
+					sendFresh()
+				}
+				packets.WaitForTTSEnd(t, 3*time.Second)
+				require.Equal(t, []internal_type.TextToSpeechAudioPacket{{ContextID: newID, AudioChunk: []byte{7, 8}}}, packets.AudioPackets())
+				require.Equal(t, []internal_type.TextToSpeechEndPacket{{ContextID: newID}}, packets.EndPackets())
+			}
+			for _, p := range packets.GetPackets() {
+				_, failed := p.(internal_type.TextToSpeechErrorPacket)
+				require.False(t, failed, "unexpected provider failure: %v", p)
+			}
+		})
+	}
+}
+
+func TestTimbreIgnoresTextForRetiredTurns(t *testing.T) {
+	const oldID, currentID = "retired-turn", "current-turn"
+	for _, state := range []string{"interrupted before first text", "interrupted during another turn", "replaced by another turn"} {
+		t.Run(state, func(t *testing.T) {
+			requests := make(chan string, 4)
+			resume := make(chan struct{})
+			tts, packets := newTestTimbre(t, func(w http.ResponseWriter, r *http.Request) {
+				var request timbreRequest
+				if !assert.NoError(t, json.NewDecoder(r.Body).Decode(&request)) {
+					return
+				}
+				requests <- request.Text
+				switch request.Text {
+				case "Original.":
+					<-r.Context().Done()
+					return
+				case "Current.":
+					select {
+					case <-r.Context().Done():
+						return
+					case <-resume:
+					}
+				}
+				_, err := fmt.Fprint(w, "event: complete\ndata: {\"audio\":\"Bwg=\",\"is_final\":true}\n\n")
+				assert.NoError(t, err)
+			}, nil)
+			send := func(packet internal_type.Packet) { require.NoError(t, tts.Transform(t.Context(), packet)) }
+			waitRequest := func(want string) {
+				t.Helper()
+				select {
+				case text := <-requests:
+					require.Equal(t, want, text)
+				case <-time.After(3 * time.Second):
+					t.Fatal("missing synthesis request for", want)
+				}
+			}
+			late := func() {
+				send(internal_type.TextToSpeechTextPacket{ContextID: oldID, Text: "Late."})
+				send(internal_type.TextToSpeechDonePacket{ContextID: oldID})
+			}
+			interrupt := internal_type.TextToSpeechInterruptPacket{ContextID: oldID}
+			switch state {
+			case "interrupted before first text":
+				send(interrupt)
+				late()
+				tts.workers.Wait()
+				require.Empty(t, requests)
+			case "replaced by another turn":
+				send(internal_type.TextToSpeechTextPacket{ContextID: oldID, Text: "Original."})
+				waitRequest("Original.")
+			}
+			send(internal_type.TextToSpeechTextPacket{ContextID: currentID, Text: "Current."})
+			waitRequest("Current.")
+			if state == "interrupted during another turn" {
+				send(interrupt)
+			}
+			late()
+			send(internal_type.TextToSpeechDonePacket{ContextID: currentID})
+			close(resume)
+			tts.workers.Wait()
+			require.Empty(t, requests)
+			require.Equal(t, []internal_type.TextToSpeechAudioPacket{{ContextID: currentID, AudioChunk: []byte{7, 8}}}, packets.AudioPackets())
+			require.Equal(t, []internal_type.TextToSpeechEndPacket{{ContextID: currentID}}, packets.EndPackets())
+		})
+	}
+}
+
+func TestTimbreSplitsLongSentencesAtWordBoundaries(t *testing.T) {
+	text := strings.Repeat("क", 2046) + " देर है।"
+	first, rest := timbreSentence(text)
+	require.Equal(t, strings.Repeat("क", 2046), first)
+	require.Equal(t, " देर है।", rest)
+	first, rest = timbreSentence(strings.Repeat("अ", 2050))
+	require.Equal(t, strings.Repeat("अ", 2048), first)
+	require.Equal(t, "अअ", rest)
+}
+
+func TestTimbreRejectsRedirect(t *testing.T) {
+	destination := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("Gnani credentials followed a redirect")
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(destination.Close)
+	tts, packets := newTestTimbre(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, destination.URL, http.StatusTemporaryRedirect)
+	}, nil)
+	require.NoError(t, tts.Transform(t.Context(), internal_type.TextToSpeechTextPacket{ContextID: "redirect", Text: "Hello."}))
+	packets.WaitFor(t, 3*time.Second, "redirect refusal", func() bool {
+		for _, p := range packets.GetPackets() {
+			if e, ok := p.(internal_type.TextToSpeechErrorPacket); ok {
+				return strings.Contains(e.Error.Error(), "HTTP 307")
+			}
+		}
+		return false
+	})
+	require.Empty(t, packets.AudioPackets())
+}

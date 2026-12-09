@@ -28,6 +28,7 @@ The package supports the following providers:
 - **RevAI** - TTS with voice customization
 - **Sarvam AI** - Indian language voice synthesis
 - **ElevenLabs** - AI-powered realistic voices
+- **[Gnani AI](https://docs.gnani.ai/api/TTS/available-voices)** streams speech with Timbre v3.0 and v2.5. Add a Gnani API key to the credential vault, select Gnani AI for text to speech, and choose a model before selecting its voice. The defaults are Shivani for v3.0 and Nalini for v2.5.
 - **AWS Polly** - (Placeholder for future implementation)
 
 ---
