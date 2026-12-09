@@ -38,4 +38,7 @@ func TestTextToSpeechWebSocketTypes(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(`{"audio_chunk":{"context_id":"message-1","audioContent":"AQID"}}`), &output))
 	require.Equal(t, "message-1", output.AudioChunk.ContextID)
 	require.Equal(t, "AQID", output.AudioChunk.AudioContent)
+
+	require.NoError(t, json.Unmarshal([]byte(`{"error":{"code":204,"message":"Synthesis produced no audio."}}`), &output))
+	require.EqualValues(t, 204, output.Error.Code)
 }
