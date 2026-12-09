@@ -17,8 +17,9 @@ import (
 )
 
 type chatCaller struct {
-	logger commons.Logger
-	client *openai.Client
+	logger      commons.Logger
+	completions *openai.ChatCompletionService
+	prepare     func(*openai.ChatCompletionNewParams)
 }
 
 func NewChat(logger commons.Logger, credential *protos.Credential) (internal_callers.Chat, error) {
@@ -27,7 +28,7 @@ func NewChat(logger commons.Logger, credential *protos.Credential) (internal_cal
 		logger.Errorf("custom-llm openai_compatible: failed to create chat client: %v", err)
 		return nil, err
 	}
-	return &chatCaller{logger: logger, client: client}, nil
+	return &chatCaller{logger: logger, completions: &client.Chat.Completions}, nil
 }
 
 func (c *chatCaller) ChatComplete(
@@ -39,12 +40,12 @@ func (c *chatCaller) ChatComplete(
 	metrics.OnStart()
 
 	llmRequest := newChatCompletionParams(c.logger, options, false)
-	llmRequest.Messages = buildHistory(allMessages)
+	prepareChatRequest(&llmRequest, allMessages, c.prepare)
 	if options.PreHook != nil {
 		options.PreHook(utils.ToJson(llmRequest))
 	}
 
-	resp, err := c.client.Chat.Completions.New(ctx, llmRequest)
+	resp, err := c.completions.New(ctx, llmRequest)
 	if err != nil {
 		c.logger.Errorf("custom-llm openai_compatible: request failed: %v", err)
 		failure := metrics.OnFailure().Build()

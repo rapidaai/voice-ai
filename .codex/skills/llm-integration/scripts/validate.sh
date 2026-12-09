@@ -178,6 +178,12 @@ if [[ $check_diff -eq 1 ]]; then
         ;;
       llm-integration)
         allowed_patterns+=(
+          '^\.(claude|codex)/skills/'"$skill_name"'/scripts/validate\.sh$'
+          '^tests/agent_tooling/helpers\.py$'
+          '^tests/agent_tooling/test_llm_provider_scope\.py$'
+          '^ui/src/app/components/domain/providers/__tests__/text-provider-runtime\.test\.ts$'
+          '^api/integration-api/internal/caller/'"$provider_re"'_test\.go$'
+          '^api/integration-api/internal/caller/custom_llm/openai_compatible/(chat|stream|shared)(_test)?\.go$'
           '^api/integration-api/internal/caller/caller.go$'
           '^api/integration-api/internal/type/callers.go$'
           '^api/integration-api/api/unified_provider.go$'
@@ -188,7 +194,7 @@ if [[ $check_diff -eq 1 ]]; then
           '^ui/src/providers/'"$provider_re"'/text-models.json$'
           '^ui/src/providers/'"$provider_re"'/models.json$'
           '^ui/src/providers/'"$provider_re"'/text-embedding-models.json$'
-          '^ui/src/app/components/providers/text/'
+          '^ui/src/app/components/domain/providers/text/'
         )
         ;;
       telemetry-integration)

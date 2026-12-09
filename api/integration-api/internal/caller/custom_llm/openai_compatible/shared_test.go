@@ -2,14 +2,24 @@ package internal_custom_llm_openai_compatible
 
 import (
 	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
-	internal_callers "github.com/rapidaai/api/integration-api/internal/type"
-	"github.com/rapidaai/pkg/commons"
+	openai "github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3/option"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/structpb"
+
+	testutil "github.com/rapidaai/api/integration-api/internal/caller/internal/testutil"
+	internal_callers "github.com/rapidaai/api/integration-api/internal/type"
+	"github.com/rapidaai/pkg/commons"
+	"github.com/rapidaai/protos"
 )
 
 func testLogger() commons.Logger {
@@ -30,7 +40,7 @@ func TestNewChatCompletionParams_UsesSetExtraFieldsForCompatibilityOptions(t *te
 	options := &internal_callers.ChatCompletionOptions{
 		AIOptions: internal_callers.AIOptions{
 			ModelParameter: map[string]*anypb.Any{
-				"model.name": testAny(t, "llama3.1"),
+				modelNameOption: testAny(t, "llama3.1"),
 				"model.parameters": testAny(t, map[string]interface{}{
 					"temperature": 0.6,
 					"top_k":       20,
@@ -54,4 +64,55 @@ func TestNewChatCompletionParams_UsesSetExtraFieldsForCompatibilityOptions(t *te
 	chatTemplateKwargs, ok := payload["chat_template_kwargs"].(map[string]interface{})
 	require.True(t, ok)
 	assert.Equal(t, false, chatTemplateKwargs["enable_thinking"])
+}
+
+func TestConfiguredAndCustomStreamsReconnect(t *testing.T) {
+	for _, configured := range []bool{false, true} {
+		t.Run(fmt.Sprintf("configured=%t", configured), func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, "/v1/chat/completions", r.URL.Path)
+				var body map[string]any
+				if !assert.NoError(t, json.NewDecoder(r.Body).Decode(&body)) {
+					return
+				}
+				expectedModel := "custom-model"
+				if configured {
+					expectedModel = "provider-model"
+				}
+				assert.Equal(t, expectedModel, body["model"])
+				w.Header().Set("Content-Type", "text/event-stream")
+				_, err := io.WriteString(w, `data: {"id":"turn","choices":[{"index":0,"delta":{"role":"assistant","content":"Hello"}}]}
+
+data: {"id":"turn","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: [DONE]
+
+`)
+				assert.NoError(t, err)
+			}))
+			defer server.Close()
+			cred := testutil.BuildCredential(map[string]string{"base_url": server.URL + "/v1"})
+			var stream internal_callers.ChatStream
+			if configured {
+				svc := openai.NewChatCompletionService(option.WithBaseURL(server.URL + "/v1"))
+				stream = NewCaller(testLogger(), cred, svc, func(p *openai.ChatCompletionNewParams) { p.Model = "provider-model" })
+			} else {
+				var err error
+				stream, err = NewStream(testLogger(), cred)
+				require.NoError(t, err)
+			}
+			opts := testutil.BuildChatStreamOptions(testutil.ProviderConfig{Options: map[string]any{modelNameOption: "custom-model"}})
+			for range 2 {
+				require.NoError(t, stream.Connect(t.Context(), nil))
+				var text string
+				err := stream.Chat(t.Context(), testutil.SimpleMessages(), opts, nil, func(_ string, msg *protos.Message, _ []*protos.Metric) error {
+					text = strings.Join(msg.GetAssistant().GetContents(), "")
+					return nil
+				}, nil)
+				require.NoError(t, err)
+				assert.Equal(t, "Hello", text)
+				require.NoError(t, stream.Close(t.Context()))
+			}
+		})
+	}
 }

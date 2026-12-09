@@ -6,6 +6,7 @@ package internal_custom_llm_openai_compatible
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -21,10 +22,12 @@ import (
 )
 
 type streamCaller struct {
-	logger     commons.Logger
-	credential *protos.Credential
-	client     *openai.Client
-	httpClient *http.Client
+	requireFinish bool
+	logger        commons.Logger
+	credential    *protos.Credential
+	completions   *openai.ChatCompletionService
+	prepare       func(*openai.ChatCompletionNewParams)
+	httpClient    *http.Client
 }
 
 func NewStream(logger commons.Logger, credential *protos.Credential) (internal_callers.ChatStream, error) {
@@ -42,7 +45,7 @@ func (s *streamCaller) GetCredential() *protos.Credential {
 func (s *streamCaller) Connect(ctx context.Context, configuration *protos.StreamChatConfiguration) error {
 	_ = ctx
 	_ = configuration
-	if s.client != nil {
+	if s.completions != nil {
 		return nil
 	}
 	client, httpClient, err := newStreamClient(s.logger, s.credential)
@@ -50,7 +53,7 @@ func (s *streamCaller) Connect(ctx context.Context, configuration *protos.Stream
 		s.logger.Errorf("custom-llm openai_compatible: failed to create stream client: %v", err)
 		return err
 	}
-	s.client = client
+	s.completions = &client.Chat.Completions
 	s.httpClient = httpClient
 	return nil
 }
@@ -59,9 +62,9 @@ func (s *streamCaller) Close(ctx context.Context) error {
 	_ = ctx
 	if s.httpClient != nil {
 		s.httpClient.CloseIdleConnections()
+		s.httpClient = nil
+		s.completions = nil
 	}
-	s.client = nil
-	s.httpClient = nil
 	return nil
 }
 
@@ -77,7 +80,7 @@ func (s *streamCaller) Chat(
 		onError(options.Request.GetRequestId(), err)
 		return err
 	}
-	if s.client == nil {
+	if s.completions == nil {
 		err := fmt.Errorf("stream client not connected")
 		onError(options.Request.GetRequestId(), err)
 		return err
@@ -97,12 +100,12 @@ func (s *streamCaller) Chat(
 		AIOptions:       options.AIOptions,
 		ToolDefinitions: options.ToolDefinitions,
 	}, true)
-	completionsOptions.Messages = buildHistory(allMessages)
+	prepareChatRequest(&completionsOptions, allMessages, s.prepare)
 	if options.PreHook != nil {
 		options.PreHook(utils.ToJson(completionsOptions))
 	}
 
-	resp := s.client.Chat.Completions.NewStreaming(ctx, completionsOptions)
+	resp := s.completions.NewStreaming(ctx, completionsOptions)
 	if resp.Err() != nil {
 		err := resp.Err()
 		s.logger.Errorf("custom-llm openai_compatible: stream init failed: %v", err)
@@ -178,8 +181,7 @@ func (s *streamCaller) Chat(
 		}
 	}
 
-	if resp.Err() != nil {
-		err := resp.Err()
+	if err := s.completionError(resp.Err(), &accumulate); err != nil {
 		s.logger.Errorf("custom-llm openai_compatible: stream read failed: %v", err)
 		failure := metrics.OnFailure().Build()
 		if options.PostHook != nil {
@@ -215,6 +217,16 @@ func (s *streamCaller) Chat(
 	}
 	if options.PostHook != nil {
 		options.PostHook(map[string]interface{}{"result": utils.ToJson(accumulate)}, success)
+	}
+	return nil
+}
+
+func (s *streamCaller) completionError(streamErr error, completion *openai.ChatCompletionAccumulator) error {
+	if streamErr != nil || !s.requireFinish {
+		return streamErr
+	}
+	if len(completion.Choices) == 0 || completion.Choices[0].FinishReason == "" {
+		return fmt.Errorf("chat stream ended before finish_reason: %w", io.ErrUnexpectedEOF)
 	}
 	return nil
 }
