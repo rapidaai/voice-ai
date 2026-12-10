@@ -49,6 +49,7 @@ type timbreTurn struct {
 	queue    chan timbreText
 	cancel   context.CancelFunc
 	stopDone func() bool
+	done     chan struct{}
 	closed   bool
 }
 
@@ -64,12 +65,13 @@ type timbreTTS struct {
 	cancel        context.CancelFunc
 	logger        commons.Logger
 	onPacket      func(...internal_type.Packet) error
+	client        *http.Client
 	key, endpoint string
 	request       timbreRequest
 
 	mu      sync.Mutex
 	turn    *timbreTurn
-	retired map[string]struct{} // Ignore late packets for these turns until the conversation closes.
+	turns   map[string]*timbreTurn // A nil entry marks a finished or interrupted turn.
 	started time.Time
 	workers sync.WaitGroup
 }
@@ -101,8 +103,8 @@ func NewTextToSpeech(ctx context.Context, logger commons.Logger, credential *pro
 	}
 	lifetime, cancel := context.WithCancel(ctx)
 	return &timbreTTS{
-		ctx: lifetime, cancel: cancel, logger: logger, onPacket: onPacket, key: key, endpoint: timbreEndpoint,
-		retired: make(map[string]struct{}),
+		ctx: lifetime, cancel: cancel, logger: logger, onPacket: onPacket, key: key, endpoint: timbreEndpoint, client: timbreClient,
+		turns: make(map[string]*timbreTurn),
 		request: timbreRequest{
 			Model:       model,
 			Voice:       option(internal_options.SpeakOptionVoiceID, defaultVoice),
@@ -131,69 +133,107 @@ func (t *timbreTTS) Transform(ctx context.Context, packet internal_type.Packet) 
 		return err
 	}
 	t.mu.Lock()
-	defer t.mu.Unlock()
-	if err := t.ctx.Err(); err != nil {
-		return err
+	retired, err := t.accept(ctx, packet)
+	t.mu.Unlock()
+	if retired != nil {
+		<-retired.done
 	}
-	id := packet.ContextId()
-	turn := t.turn
-	switch p := packet.(type) {
-	case internal_type.TextToSpeechTextPacket:
-		return t.queueSentence(ctx, id, p.Text)
-	case internal_type.TextToSpeechDonePacket:
-		if turn != nil && turn.id == id && !turn.closed {
-			turn.stopDone = context.AfterFunc(ctx, turn.cancel)
-			turn.closeInput()
-		}
-	case internal_type.TextToSpeechInterruptPacket:
-		if id != "" {
-			t.retired[id] = struct{}{}
-		}
-		if turn != nil && turn.id == id {
-			turn.cancel()
-			turn.closeInput()
-		}
-	case internal_type.TurnChangePacket:
-	default:
-		return fmt.Errorf("gnani-tts: unsupported packet %T", packet)
-	}
-	return nil
+	return err
 }
 
-// queueSentence is called with mu held, so Close cannot race worker admission.
-func (t *timbreTTS) queueSentence(ctx context.Context, id, text string) error {
-	turn := t.turn
-	if _, retired := t.retired[id]; retired || id == "" || strings.TrimSpace(text) == "" {
-		return nil
+// accept runs under mu. The caller joins a retired worker after releasing mu.
+func (t *timbreTTS) accept(ctx context.Context, packet internal_type.Packet) (*timbreTurn, error) {
+	if err := t.ctx.Err(); err != nil {
+		return nil, err
 	}
-	if turn == nil || turn.id != id {
-		if turn != nil {
-			t.retired[turn.id] = struct{}{}
-			turn.cancel()
-			turn.closeInput()
+	id := packet.ContextId()
+	var text string
+	switch p := packet.(type) {
+	case internal_type.TextToSpeechTextPacket:
+		text = p.Text
+		if strings.TrimSpace(text) == "" {
+			return nil, nil
 		}
-		turnCtx, cancel := context.WithCancel(t.ctx)
-		turn = &timbreTurn{id: id, cancel: cancel, queue: make(chan timbreText, 32)}
-		t.turn = turn
-		start := time.Now()
-		t.workers.Go(func() { t.run(turnCtx, turn, start) })
+	case internal_type.TextToSpeechDonePacket:
+	case internal_type.TextToSpeechInterruptPacket:
+		return t.interrupt(id), nil
+	case internal_type.TurnChangePacket:
+		return nil, nil
+	default:
+		return nil, fmt.Errorf("gnani-tts: unsupported packet %T", packet)
 	}
-	if turn.closed {
-		return nil
+	if id == "" {
+		return nil, nil
 	}
+	turn, known := t.turns[id]
+	if known && (turn == nil || turn.closed) {
+		return nil, nil
+	}
+	var previous *timbreTurn
+	if !known {
+		previous = t.turn
+		turn = t.startTurn(id, previous)
+	}
+	if text == "" {
+		turn.stopDone = context.AfterFunc(ctx, turn.cancel)
+		turn.closeInput()
+	} else if err := turn.queueSentence(ctx, text); err != nil {
+		return turn, err
+	}
+	return previous, nil
+}
+
+func (t *timbreTTS) interrupt(id string) *timbreTurn {
+	turn := t.turns[id]
+	if turn != nil {
+		turn.cancel()
+		turn.closeInput()
+	} else if id != "" {
+		t.turns[id] = nil
+	}
+	return turn
+}
+
+func (t *timbreTTS) startTurn(id string, previous *timbreTurn) *timbreTurn {
+	if previous != nil {
+		previous.cancel()
+		previous.closeInput()
+	}
+	ctx, cancel := context.WithCancel(t.ctx)
+	turn := &timbreTurn{id: id, cancel: cancel, queue: make(chan timbreText, 32), done: make(chan struct{})}
+	t.turn, t.turns[id] = turn, turn
+	start := time.Now()
+	t.workers.Go(func() {
+		if previous != nil {
+			<-previous.done
+		}
+		t.run(ctx, turn, start)
+		t.mu.Lock()
+		if t.turn == turn {
+			t.turn = nil
+		}
+		t.turns[id] = nil
+		close(turn.done)
+		t.mu.Unlock()
+	})
+	return turn
+}
+
+func (turn *timbreTurn) queueSentence(ctx context.Context, text string) error {
 	job := timbreText{text: text, stopCancel: context.AfterFunc(ctx, turn.cancel)}
 	select {
 	case turn.queue <- job:
+		return nil
 	default:
 		job.stopCancel()
 		turn.cancel()
 		turn.closeInput()
 		return errors.New("gnani-tts: pending sentence queue is full")
 	}
-	return nil
 }
 
 func (t *timbreTTS) run(ctx context.Context, turn *timbreTurn, started time.Time) {
+	defer turn.cancel()
 	emit := func(audio []byte) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -211,8 +251,6 @@ func (t *timbreTTS) run(ctx context.Context, turn *timbreTurn, started time.Time
 	}
 	kind, failure := t.speakTurn(ctx, turn, emit)
 	t.mu.Lock()
-	publish := ctx.Err() == nil && t.ctx.Err() == nil && t.turn == turn
-	turn.cancel()
 	turn.closeInput()
 	stopDone := turn.stopDone
 	turn.stopDone = nil
@@ -221,9 +259,9 @@ func (t *timbreTTS) run(ctx context.Context, turn *timbreTurn, started time.Time
 		pending.stopCancel()
 	}
 	if stopDone != nil {
-		stopDone()
+		defer stopDone()
 	}
-	if !publish {
+	if ctx.Err() != nil {
 		return
 	}
 	var err error
@@ -235,7 +273,7 @@ func (t *timbreTTS) run(ctx context.Context, turn *timbreTurn, started time.Time
 			Record: observability.RecordEvent{Component: observability.ComponentTTS, Event: observability.TTSCompleted, OccurredAt: time.Now()},
 		})
 	}
-	if err != nil && t.logger != nil {
+	if err != nil && ctx.Err() == nil && t.logger != nil {
 		t.logger.Warnf("gnani-tts: deliver terminal packet: %v", err)
 	}
 }
@@ -301,7 +339,7 @@ func (t *timbreTTS) stream(ctx context.Context, text string, emit func([]byte) e
 	req.Header.Set("X-API-Key-ID", t.key)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
-	res, err := timbreClient.Do(req)
+	res, err := t.client.Do(req)
 	if err != nil {
 		return internal_type.TTSNetworkTimeout, fmt.Errorf("gnani-tts: request failed: %w", err)
 	}
@@ -375,9 +413,11 @@ func (t *timbreTTS) Close(context.Context) error {
 	}
 	started := t.started
 	t.started = time.Time{}
-	t.retired = nil
 	t.mu.Unlock()
 	t.workers.Wait()
+	t.mu.Lock()
+	t.turns = nil
+	t.mu.Unlock()
 	if !started.IsZero() {
 		duration := time.Since(started)
 		return t.onPacket(internal_type.ObservabilityMetricRecordPacket{

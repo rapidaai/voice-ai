@@ -151,6 +151,9 @@ if [[ $check_diff -eq 1 ]]; then
         allowed_patterns+=(
           '^\.(claude|codex)/skills/'"$skill_name"'/scripts/validate\.sh$'
           '^tests/agent_tooling/helpers\.py$'
+          '^tests/agent_tooling/test_provider_scope_fixture\.py$'
+          '^bin/run-transformer-integration-tests\.sh$'
+          '^api/assistant-api/internal/transformer/tests/integration/tts_(contract|scenarios)_test\.go$'
           '^tests/agent_tooling/test_tts_provider_scope\.py$'
           '^ui/src/app/components/domain/providers/__tests__/text-to-speech-provider-runtime\.test\.ts$'
           '^api/assistant-api/internal/transformer/tests/integration/tts_integration_test\.go$'

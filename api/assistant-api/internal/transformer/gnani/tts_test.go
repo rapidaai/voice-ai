@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -199,7 +201,7 @@ func TestTimbreCancelsQueuedAudio(t *testing.T) {
 			select {
 			case <-canceled:
 			case <-time.After(3 * time.Second):
-				t.Fatal("HTTP request outlived " + action)
+				t.Fatal("HTTP request outlived", action)
 			}
 			if action == closeAction {
 				require.ErrorIs(t, tts.Transform(t.Context(), internal_type.TextToSpeechTextPacket{ContextID: newID, Text: fresh}), context.Canceled)
@@ -285,6 +287,98 @@ func TestTimbreIgnoresTextForRetiredTurns(t *testing.T) {
 			require.Equal(t, []internal_type.TextToSpeechAudioPacket{{ContextID: currentID, AudioChunk: []byte{7, 8}}}, packets.AudioPackets())
 			require.Equal(t, []internal_type.TextToSpeechEndPacket{{ContextID: currentID}}, packets.EndPackets())
 		})
+	}
+}
+
+func TestTimbreCompletesEmptyTurnOnce(t *testing.T) {
+	tts, packets := newTestTimbre(t, func(http.ResponseWriter, *http.Request) {
+		t.Error("an empty or retired turn requested synthesis")
+	}, nil)
+	const empty = "empty"
+	send := func(p internal_type.Packet) { require.NoError(t, tts.Transform(t.Context(), p)) }
+	send(internal_type.TextToSpeechTextPacket{ContextID: empty, Text: "  "})
+	send(internal_type.TextToSpeechDonePacket{ContextID: empty})
+	send(internal_type.TextToSpeechDonePacket{ContextID: empty})
+	tts.workers.Wait()
+	require.Equal(t, []internal_type.TextToSpeechEndPacket{{ContextID: empty}}, packets.EndPackets())
+	send(internal_type.TextToSpeechTextPacket{ContextID: empty, Text: "Late."})
+	send(internal_type.TextToSpeechDonePacket{ContextID: empty})
+	send(internal_type.TextToSpeechInterruptPacket{ContextID: "retired"})
+	send(internal_type.TextToSpeechDonePacket{ContextID: "retired"})
+	send(internal_type.TextToSpeechDonePacket{})
+	tts.workers.Wait()
+	require.Equal(t, []internal_type.TextToSpeechEndPacket{{ContextID: empty}}, packets.EndPackets())
+	require.Empty(t, packets.AudioPackets())
+	require.Len(t, packets.EventPackets(), 1)
+	require.Equal(t, observability.TTSCompleted, packets.EventPackets()[0].Record.Event)
+}
+
+type timbreResponse struct{ status int }
+
+func (r timbreResponse) RoundTrip(*http.Request) (*http.Response, error) {
+	const final = "event: chunk\ndata: {\"audio\":\"AQI=\"}\n\nevent: complete\ndata: {\"audio\":\"Bwg=\",\"is_final\":true}\n\n"
+	return &http.Response{StatusCode: r.status, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(final))}, nil
+}
+
+func TestTimbreRetirementWaitsForDelivery(t *testing.T) {
+	for _, kind := range []internal_type.PacketName{
+		internal_type.PacketNameTextToSpeechAudio, internal_type.PacketNameTextToSpeechEnd, internal_type.PacketNameTextToSpeechError,
+	} {
+		for _, action := range []string{"interrupt during callback", "replace during callback"} {
+			t.Run(string(kind)+"/"+action, func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					status := http.StatusOK
+					if kind == internal_type.PacketNameTextToSpeechError {
+						status = http.StatusBadRequest
+					}
+					entered, release := make(chan struct{}), make(chan struct{})
+					packets := testutil.NewPacketCollector()
+					const oldID = "retiring-turn"
+					provider, err := NewTextToSpeech(t.Context(), nil, testutil.BuildCredential(map[string]string{"key": "test-key"}), func(pkts ...internal_type.Packet) error {
+						for _, p := range pkts {
+							if p.ContextId() == oldID && p.PacketName() == kind {
+								close(entered)
+								<-release
+							}
+						}
+						return packets.OnPacket(pkts...)
+					}, nil)
+					require.NoError(t, err)
+					tts, ok := provider.(*timbreTTS)
+					require.True(t, ok)
+					tts.client = &http.Client{Transport: timbreResponse{status: status}}
+					require.NoError(t, tts.Transform(t.Context(), internal_type.TextToSpeechTextPacket{ContextID: oldID, Text: "Previous."}))
+					require.NoError(t, tts.Transform(t.Context(), internal_type.TextToSpeechDonePacket{ContextID: oldID}))
+					<-entered
+					retired := make(chan error, 2)
+					retire := func(p internal_type.Packet) {
+						go func() { retired <- tts.Transform(t.Context(), p) }()
+					}
+					interrupt := internal_type.TextToSpeechInterruptPacket{ContextID: oldID}
+					if action == "replace during callback" {
+						retire(internal_type.TextToSpeechTextPacket{ContextID: "replacement", Text: "Next."})
+					} else {
+						retire(interrupt)
+					}
+					synctest.Wait()
+					// A second interrupt must also join the old turn after a replacement.
+					retire(interrupt)
+					synctest.Wait()
+					assert.Empty(t, retired, "retirement returned before the in-flight packet was delivered")
+					close(release)
+					require.NoError(t, <-retired)
+					require.NoError(t, <-retired)
+					require.NoError(t, tts.Close(t.Context()))
+					count := 0
+					for _, p := range packets.GetPackets() {
+						if p.ContextId() == oldID && p.PacketName() == kind {
+							count++
+						}
+					}
+					require.Equal(t, 1, count, "the already admitted packet must finish delivery")
+				})
+			})
+		}
 	}
 }
 

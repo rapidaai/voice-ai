@@ -20,6 +20,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+const interruptionScenario = "interruption"
+
 // ttsTestFactory keeps provider setup outside the shared behavioral scenarios.
 type ttsTestFactory func(context.Context, func(...internal_type.Packet) error) (internal_type.TextToSpeechTransformer, error)
 
@@ -193,6 +195,11 @@ func testTTSMultiChunk(t *testing.T, newTransformer ttsTestFactory) {
 
 // testTTSInterruption interrupts active output and verifies the next message can finish.
 func testTTSInterruption(t *testing.T, newTransformer ttsTestFactory) {
+	testTTSActiveInterruption(t, newTransformer, false)
+}
+
+// Streaming providers can keep the utterance open by withholding Done until after interruption.
+func testTTSActiveInterruption(t *testing.T, newTransformer ttsTestFactory, interruptBeforeDone bool) {
 	collector := testutil.NewPacketCollector()
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
@@ -204,9 +211,12 @@ func testTTSInterruption(t *testing.T, newTransformer ttsTestFactory) {
 				return err
 			}
 			if audio, ok := packet.(internal_type.TextToSpeechAudioPacket); ok && audio.ContextID == "test-tts-interrupt" {
-				// Hold active synthesis so interruption cannot race an already completed message.
+				// A buffered provider may finish as soon as its callback returns.
 				firstAudio.Do(func() {
 					close(audioStarted)
+					if interruptBeforeDone {
+						return
+					}
 					select {
 					case <-releaseAudio:
 					case <-ctx.Done():
@@ -234,7 +244,7 @@ func testTTSInterruption(t *testing.T, newTransformer ttsTestFactory) {
 			ContextID: "test-tts-interrupt",
 			Text:      "This sentence should be interrupted while audio is still being generated for the current message.",
 		})
-		if producerError == nil {
+		if producerError == nil && !interruptBeforeDone {
 			producerError = tts.Transform(ctx, internal_type.TextToSpeechDonePacket{ContextID: "test-tts-interrupt"})
 		}
 	}()
@@ -254,10 +264,17 @@ func testTTSInterruption(t *testing.T, newTransformer ttsTestFactory) {
 	require.Empty(t, collector.EndPackets(), "synthesis must still be active")
 	audioCount := len(collector.AudioPackets())
 	require.NoError(t, tts.Transform(ctx, internal_type.TextToSpeechInterruptPacket{ContextID: "test-tts-interrupt"}))
+	if interruptBeforeDone {
+		// The streaming callback stays unblocked until interruption returns.
+		audioCount = len(collector.AudioPackets())
+	}
 	close(releaseAudio)
 	<-producerDone
 	if producerError != nil {
 		require.ErrorIs(t, producerError, context.Canceled)
+	}
+	if interruptBeforeDone {
+		require.NoError(t, tts.Transform(ctx, internal_type.TextToSpeechDonePacket{ContextID: "test-tts-interrupt"}))
 	}
 
 	assert.Never(t, func() bool {
