@@ -61,7 +61,7 @@ describe('60dB TTS config', () => {
     expect(validateFromConfig(config, 'tts', '60db', options)).toBeUndefined();
   });
 
-  it('keeps the custom endpoint optional and vault-owned', () => {
+  it('keeps deployment selection and the custom endpoint vault-owned', () => {
     const developmentProviders = require('../provider.development.json');
     const productionProviders = require('../provider.production.json');
 
@@ -70,9 +70,18 @@ describe('60dB TTS config', () => {
       expect(provider.configurations).toEqual([
         { name: 'api_key', type: 'string', label: 'API Key' },
         {
+          name: 'deployment_type',
+          type: 'select',
+          label: 'Deployment Type',
+          choices: [
+            { label: '60dB Cloud (Default)', value: '60db-cloud' },
+            { label: '60dB Kaak', value: '60db-kaak' },
+          ],
+        },
+        {
           name: 'endpoint',
           type: 'string',
-          label: 'WebSocket URL (optional)',
+          label: 'WebSocket URL (required for Kaak)',
           required: false,
         },
       ]);

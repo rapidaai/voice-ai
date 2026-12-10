@@ -763,9 +763,24 @@
                 "label": "API Key"
             },
             {
+                "name": "deployment_type",
+                "type": "select",
+                "label": "Deployment Type",
+                "choices": [
+                    {
+                        "label": "60dB Cloud (Default)",
+                        "value": "60db-cloud"
+                    },
+                    {
+                        "label": "60dB Kaak",
+                        "value": "60db-kaak"
+                    }
+                ]
+            },
+            {
                 "name": "endpoint",
                 "type": "string",
-                "label": "WebSocket URL (optional)",
+                "label": "WebSocket URL (required for Kaak)",
                 "required": false
             }
         ],
