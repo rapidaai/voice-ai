@@ -134,6 +134,7 @@ if [[ $check_diff -eq 1 ]]; then
           '^tests/agent_tooling/helpers\.py$'
           '^tests/agent_tooling/test_provider_scope_fixture\.py$'
           '^bin/run-transformer-integration-tests\.sh$'
+          '^api/assistant-api/internal/transformer/tests/run_transformer_integration_tests_test\.go$'
           '^api/assistant-api/internal/transformer/tests/integration/'"$provider_re"'/stt_integration_test\.go$'
           '^api/assistant-api/internal/transformer/tests/testdata/integration_config\.yaml\.example$'
           '^tests/agent_tooling/test_stt_provider_scope\.py$'

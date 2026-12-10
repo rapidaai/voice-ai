@@ -10,6 +10,7 @@ class TestSTTProviderScope(unittest.TestCase):
     def test_provider_paths_and_ownership(self) -> None:
         accepted = [
             "bin/run-transformer-integration-tests.sh",
+            "api/assistant-api/internal/transformer/tests/run_transformer_integration_tests_test.go",
             "api/assistant-api/internal/transformer/tests/integration/example/stt_integration_test.go",
             "api/assistant-api/internal/transformer/tests/testdata/integration_config.yaml.example",
             "api/assistant-api/internal/transformer/stt_transformer.go",
