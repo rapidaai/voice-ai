@@ -108,6 +108,21 @@ describe('access management client', () => {
     expect(requestMetadata).toEqual(metadata);
   });
 
+  it('keeps an empty permission query free of phantom filters', async () => {
+    await listAccessPermissions({
+      page: 1,
+      pageSize: 25,
+      criteria: [],
+      auth,
+    });
+
+    const [request, requestMetadata] = (
+      ListPermissions as jest.Mock
+    ).mock.calls[0].slice(1);
+    expect(request.getCriteriasList()).toEqual([]);
+    expect(requestMetadata).toEqual(metadata);
+  });
+
   it('maps create, update, reduction, archive, and get requests', async () => {
     await createAccessRole({
       key: 'support_manager',
