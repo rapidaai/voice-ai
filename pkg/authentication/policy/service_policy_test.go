@@ -7,14 +7,21 @@
 package policy
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"strings"
 	"testing"
 
+	"google.golang.org/grpc/metadata"
+
+	"github.com/rapidaai/config"
 	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/authentication/authorizer"
+	"github.com/rapidaai/pkg/authentication/resolver"
+	"github.com/rapidaai/pkg/clients"
 	pkg_errors "github.com/rapidaai/pkg/errors"
+	"github.com/rapidaai/pkg/types"
 )
 
 func TestNewWebAuthorizationPolicy(t *testing.T) {
@@ -481,18 +488,13 @@ func TestEndpointInvokePolicyAllowsDirectAndDelegatedCredentials(t *testing.T) {
 
 func TestIntegrationRuntimePoliciesRequireDelegatedInternalCaller(t *testing.T) {
 	tenant := authentication.Tenant{OrganizationID: 8, ProjectID: 9}
-	allowedUser := webPolicyDelegatedUserPrincipal(
-		t, tenant, "project.provider_credentials.use", "project.runtime.invoke",
-	)
+	allowedUser := webPolicyDelegatedUserPrincipal(t, tenant, "project.runtime.invoke")
 	allowedProject := runtimePolicyDelegatedProjectPrincipal(
 		t, authentication.ServiceActor{ID: 1, Issuer: "internal"},
-		"project.provider_credentials.use", "project.runtime.invoke",
+		"project.runtime.invoke",
 	)
-	missingCredentialUse := webPolicyDelegatedUserPrincipal(t, tenant, "project.runtime.invoke")
 	missingRuntimeInvoke := webPolicyDelegatedUserPrincipal(t, tenant, "project.provider_credentials.use")
-	directUser := webPolicyUserPrincipal(
-		t, tenant, "project.provider_credentials.use", "project.runtime.invoke",
-	)
+	directUser := webPolicyUserPrincipal(t, tenant, "project.runtime.invoke")
 	directService, err := authentication.NewDirectPrincipal(
 		authentication.Identity{Type: authentication.IdentityService, ID: 1, Issuer: "internal"}, tenant,
 		authentication.Proof{
@@ -503,7 +505,7 @@ func TestIntegrationRuntimePoliciesRequireDelegatedInternalCaller(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	directProject := runtimePolicyDirectProjectPrincipal(t, "project.provider_credentials.use", "project.runtime.invoke")
+	directProject := runtimePolicyDirectProjectPrincipal(t, "project.runtime.invoke")
 	wrongCaller := runtimePolicyDelegatedUserPrincipal(
 		t, authentication.ServiceActor{ID: 2, Issuer: "other"},
 		"project.provider_credentials.use", "project.runtime.invoke",
@@ -530,14 +532,17 @@ func TestIntegrationRuntimePoliciesRequireDelegatedInternalCaller(t *testing.T) 
 			if !exists || routePolicy.Authorization != authorizer.AuthorizationPermission {
 				t.Fatalf("route policy = %#v, exists = %v", routePolicy, exists)
 			}
+			if !reflect.DeepEqual(routePolicy.Permissions, []authentication.PermissionKey{"project.runtime.invoke"}) {
+				t.Fatalf("route permissions = %#v", routePolicy.Permissions)
+			}
 			allowed := []struct {
 				name        string
 				caseComment string
 				principal   authentication.Principal
 			}{
-				// Case: the internal service may delegate a User carrying both runtime permissions.
+				// Case: the internal service may delegate a runtime-authorized User.
 				{name: "delegated user", caseComment: "delegated User satisfies the actor, caller, tenant, and permission predicates", principal: allowedUser},
-				// Case: the internal service may delegate a Project carrying both runtime permissions.
+				// Case: the internal service may delegate a runtime-authorized Project.
 				{name: "delegated project", caseComment: "delegated Project satisfies the actor, caller, token, tenant, and permission predicates", principal: allowedProject},
 			}
 			for _, candidate := range allowed {
@@ -553,8 +558,6 @@ func TestIntegrationRuntimePoliciesRequireDelegatedInternalCaller(t *testing.T) 
 				caseComment string
 				principal   authentication.Principal
 			}{
-				// Case: every runtime route requires provider-credential use authority.
-				{name: "missing credential use", caseComment: "missing project.provider_credentials.use is denied", principal: missingCredentialUse},
 				// Case: every runtime route requires runtime invocation authority.
 				{name: "missing runtime invoke", caseComment: "missing project.runtime.invoke is denied", principal: missingRuntimeInvoke},
 				// Case: a direct User has no trusted immediate Service caller.
@@ -575,6 +578,77 @@ func TestIntegrationRuntimePoliciesRequireDelegatedInternalCaller(t *testing.T) 
 						t.Fatal("ineligible principal allowed")
 					}
 				})
+			}
+		})
+	}
+}
+
+func TestIntegrationRuntimePoliciesAcceptTrustedInternalAssertions(t *testing.T) {
+	servicePolicy, err := NewIntegrationAuthorizationPolicy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tenant := authentication.Tenant{OrganizationID: 8, ProjectID: 9}
+	principals := []struct {
+		name        string
+		caseComment string
+		principal   authentication.Principal
+	}{
+		{
+			name:        "debugger user",
+			caseComment: "a runtime-authorized debugger User is delegated by the trusted internal service",
+			principal:   webPolicyUserPrincipal(t, tenant, "project.runtime.invoke"),
+		},
+		{
+			name:        "widget project",
+			caseComment: "a runtime-authorized widget Project is delegated by the trusted internal service",
+			principal:   runtimePolicyDirectProjectPrincipal(t, "project.runtime.invoke"),
+		},
+	}
+	routes := []string{
+		"/integration_api.UnifiedProviderService/Chat",
+		"/integration_api.UnifiedProviderService/StreamChat",
+		"/integration_api.UnifiedProviderService/Embedding",
+		"/integration_api.UnifiedProviderService/Reranking",
+	}
+	appConfig := &config.AppConfig{Secret: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="}
+	client := clients.NewInternalClient(appConfig, "integration-api", nil, nil)
+	principalResolver := resolver.NewServicePrincipalResolver("integration-api", appConfig.ServiceAuthenticationKey())
+	authorization := authorizer.RouteAuthorizer{}
+
+	for _, test := range principals {
+		t.Run(test.name, func(t *testing.T) {
+			t.Log(test.caseComment)
+			authContext, err := client.WithAuth(context.Background(), test.principal)
+			if err != nil {
+				t.Fatal(err)
+			}
+			outgoingMetadata, ok := metadata.FromOutgoingContext(authContext)
+			assertions := outgoingMetadata.Get(types.SERVICE_SCOPE_KEY)
+			if !ok || len(assertions) != 1 {
+				t.Fatalf("service assertion metadata = %v", outgoingMetadata)
+			}
+			delegated, err := principalResolver.Resolve(
+				context.Background(), resolver.ServiceAssertionCredential{Assertion: assertions[0]},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if delegated.Proof().Method != authentication.AuthenticationServiceAssertion ||
+				delegated.Proof().Audience != authentication.AudienceRapidaInternal {
+				t.Fatalf("delegated proof = %+v", delegated.Proof())
+			}
+			if actor, ok := delegated.Actor(); !ok || actor != (authentication.ServiceActor{ID: 1, Issuer: "internal"}) {
+				t.Fatalf("delegated actor = %+v, %v", actor, ok)
+			}
+			for _, route := range routes {
+				routePolicy, exists := servicePolicy.GRPCPolicy(route)
+				if !exists {
+					t.Fatalf("missing route policy %s", route)
+				}
+				if err := authorization.Authorize(&delegated, routePolicy); err != nil {
+					t.Fatalf("%s denied trusted runtime assertion: %v", route, err)
+				}
 			}
 		})
 	}
@@ -904,7 +978,8 @@ func TestIntegrationAuthorizationPolicyEnablesLiveProviderExecution(t *testing.T
 	} {
 		routePolicy, exists := servicePolicy.GRPCPolicy(route)
 		if !exists || routePolicy.Authorization != authorizer.AuthorizationPermission ||
-			len(routePolicy.CallerServices) != 1 || len(routePolicy.Permissions) != 2 {
+			len(routePolicy.CallerServices) != 1 ||
+			!reflect.DeepEqual(routePolicy.Permissions, []authentication.PermissionKey{"project.runtime.invoke"}) {
 			t.Errorf("%s policy = %#v, exists = %v", route, routePolicy, exists)
 		}
 	}
