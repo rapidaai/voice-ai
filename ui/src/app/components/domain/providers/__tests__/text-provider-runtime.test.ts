@@ -155,6 +155,19 @@ const withMetadataValue = (
 };
 
 describe('Text provider runtime parity', () => {
+  it('selects the Evon model and requires a Gnani credential', () => {
+    expect(TEXT_PROVIDERS.map(provider => provider.code)).toContain('gnani');
+    const defaults = GetDefaultTextProviderConfigIfInvalid('gnani', []);
+    expect(getMetadataValue(defaults, 'model.id')).toBe('gnani/evon-v3.5');
+    expect(getMetadataValue(defaults, 'model.name')).toBe('evon-v3.5');
+    expect(ValidateTextProviderDefaultOptions('gnani', defaults)).toMatch(
+      /credential/i,
+    );
+    expect(
+      ValidateTextProviderDefaultOptions('gnani', withCredential(defaults)),
+    ).toBeUndefined();
+  });
+
   const configuredTextProviders = TEXT_PROVIDERS.filter(p =>
     Boolean(loadProviderConfig(p.code)?.text),
   );

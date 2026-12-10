@@ -19,6 +19,7 @@ import (
 	internal_gemini_callers "github.com/rapidaai/api/integration-api/internal/caller/gemini"
 	internal_gemini_text_embedding "github.com/rapidaai/api/integration-api/internal/caller/gemini/text_embedding"
 	internal_gemini_verify_credential "github.com/rapidaai/api/integration-api/internal/caller/gemini/verify_credential"
+	gnani "github.com/rapidaai/api/integration-api/internal/caller/gnani"
 	internal_openai_callers "github.com/rapidaai/api/integration-api/internal/caller/openai"
 	internal_openai_text_embedding "github.com/rapidaai/api/integration-api/internal/caller/openai/text_embedding"
 	internal_openai_verify_credential "github.com/rapidaai/api/integration-api/internal/caller/openai/verify_credential"
@@ -40,6 +41,7 @@ const (
 	CUSTOM_LLM  IntegrationProvider = "custom-llm"
 	ANTHROPIC   IntegrationProvider = "anthropic"
 	GEMINI      IntegrationProvider = "gemini"
+	GNANI       IntegrationProvider = "gnani"
 	VERTEXAI    IntegrationProvider = "vertexai"
 	AZURE       IntegrationProvider = "azure-foundry"
 	COHERE      IntegrationProvider = "cohere"
@@ -77,6 +79,8 @@ func GetChat(
 	connectionOptions map[string]string,
 ) (internal_types.Chat, error) {
 	switch IntegrationProvider(provider) {
+	case GNANI:
+		return gnani.New(logger, credential)
 	case OPENAI:
 		return internal_openai_callers.NewChat(logger, credential, connectionOptions)
 	case AZURE:
@@ -107,6 +111,8 @@ func GetChatStream(
 	connectionOptions map[string]string,
 ) (internal_types.ChatStream, error) {
 	switch IntegrationProvider(provider) {
+	case GNANI:
+		return gnani.New(logger, credential)
 	case OPENAI:
 		return internal_openai_callers.NewChatStream(logger, credential, connectionOptions)
 	case AZURE:
@@ -162,6 +168,8 @@ func GetRerankingCaller(logger commons.Logger, provider string, credential *prot
 
 func GetVerifier(logger commons.Logger, provider string, credential *protos.Credential) (internal_types.Verifier, error) {
 	switch IntegrationProvider(provider) {
+	case GNANI:
+		return gnani.New(logger, credential)
 	case OPENAI:
 		return internal_openai_verify_credential.New(logger, credential), nil
 	case CUSTOM_LLM:

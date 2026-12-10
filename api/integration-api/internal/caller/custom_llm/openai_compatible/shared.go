@@ -20,6 +20,22 @@ import (
 	"github.com/rapidaai/protos"
 )
 
+const modelNameOption = "model.name"
+
+// Caller uses one configured completions service for both chat modes.
+type Caller struct {
+	*chatCaller
+	*streamCaller
+}
+
+// NewCaller uses the provider's service and request options without loading custom-LLM credentials.
+func NewCaller(logger commons.Logger, credential *protos.Credential, completions openai.ChatCompletionService, prepare func(*openai.ChatCompletionNewParams)) *Caller {
+	return &Caller{
+		chatCaller:   &chatCaller{logger: logger, completions: &completions, prepare: prepare},
+		streamCaller: &streamCaller{logger: logger, credential: credential, completions: &completions, prepare: prepare, requireFinish: true},
+	}
+}
+
 func newClient(logger commons.Logger, credential *protos.Credential) (*openai.Client, error) {
 	config, err := internal_custom_llm_common.ParseClientConfig(logger, credential)
 	if err != nil {
@@ -36,6 +52,13 @@ func newStreamClient(logger commons.Logger, credential *protos.Credential) (*ope
 	}
 	client, httpClient := internal_custom_llm_common.NewOpenAIClientWithHTTPClient(config)
 	return &client, httpClient, nil
+}
+
+func prepareChatRequest(params *openai.ChatCompletionNewParams, messages []*protos.Message, configure func(*openai.ChatCompletionNewParams)) {
+	params.Messages = buildHistory(messages)
+	if configure != nil {
+		configure(params)
+	}
 }
 
 func buildHistory(allMessages []*protos.Message) []openai.ChatCompletionMessageParamUnion {
@@ -137,7 +160,7 @@ func newChatCompletionParams(
 			continue
 		}
 		switch key {
-		case "model.name":
+		case modelNameOption:
 			if modelName, err := utils.AnyToString(value); err == nil {
 				options.Model = modelName
 			}
