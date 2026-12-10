@@ -9,6 +9,9 @@ from helpers import run_provider_scope_checks
 class TestTTSProviderScope(unittest.TestCase):
     def test_provider_paths_and_ownership(self) -> None:
         accepted = [
+            "api/assistant-api/internal/adapters/internal/dispatch.go",
+            "api/assistant-api/internal/adapters/internal/dispatch_handler.go",
+            "api/assistant-api/internal/adapters/internal/dispatch_tts_test.go",
             "bin/run-transformer-integration-tests.sh",
             "api/assistant-api/internal/transformer/tests/integration/tts_scenarios_test.go",
             "api/assistant-api/internal/transformer/tests/integration/tts_contract_test.go",

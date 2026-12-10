@@ -97,7 +97,7 @@ func GetTextToSpeechTransformer(ctx context.Context,
 	case MINIMAX:
 		return internal_transformer_minimax.NewMiniMaxTextToSpeech(ctx, logger, credential, onPacket, opts)
 	case GNANI:
-		return internal_transformer_gnani.NewTextToSpeech(ctx, logger, credential, onPacket, opts)
+		return internal_transformer_gnani.NewTextToSpeech(ctx, logger, credential, legacyTTSOutput(onPacket), opts)
 	case GROQ:
 		return internal_transformer_groq.NewGroqTextToSpeech(ctx, logger, credential, onPacket, opts)
 	case SPEECHMATICS:
@@ -113,4 +113,26 @@ func GetTextToSpeechTransformer(ctx context.Context,
 	default:
 		return nil, fmt.Errorf("illegal text to speech idenitfier")
 	}
+}
+
+// GetTextToSpeechTransformerWithTurnOutput lets a turn cancel delivery to a backpressured output queue.
+// Providers with a session-wide callback continue to use onPacket.
+func GetTextToSpeechTransformerWithTurnOutput(ctx context.Context,
+	logger commons.Logger,
+	provider string,
+	credential *protos.VaultCredential,
+	onPacket func(...internal_type.Packet) error,
+	onTurnPacket func(context.Context, ...internal_type.Packet) error,
+	opts utils.Option) (internal_type.TextToSpeechTransformer, error) {
+	if AudioTransformer(provider) == GNANI && onTurnPacket != nil {
+		return internal_transformer_gnani.NewTextToSpeech(ctx, logger, credential, onTurnPacket, opts)
+	}
+	return GetTextToSpeechTransformer(ctx, logger, provider, credential, onPacket, opts)
+}
+
+func legacyTTSOutput(onPacket func(...internal_type.Packet) error) func(context.Context, ...internal_type.Packet) error {
+	if onPacket == nil {
+		return nil
+	}
+	return func(_ context.Context, packets ...internal_type.Packet) error { return onPacket(packets...) }
 }

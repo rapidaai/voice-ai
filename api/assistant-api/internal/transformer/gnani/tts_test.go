@@ -3,6 +3,7 @@ package gnani
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	"github.com/rapidaai/api/assistant-api/internal/observability"
 	testutil "github.com/rapidaai/api/assistant-api/internal/transformer/tests/testutil"
 	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
+	policychannel "github.com/rapidaai/pkg/channel"
 	"github.com/rapidaai/pkg/utils"
 )
 
@@ -26,7 +28,9 @@ func newTestTimbre(t *testing.T, handler http.HandlerFunc, opts utils.Option) (*
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	collector := testutil.NewPacketCollector()
-	provider, err := NewTextToSpeech(t.Context(), testutil.NewTestLogger(), testutil.BuildCredential(map[string]string{"key": "test-key"}), collector.OnPacket, opts)
+	provider, err := NewTextToSpeech(t.Context(), testutil.NewTestLogger(), testutil.BuildCredential(map[string]string{"key": "test-key"}), func(_ context.Context, packets ...internal_type.Packet) error {
+		return collector.OnPacket(packets...)
+	}, opts)
 	require.NoError(t, err)
 	tts, ok := provider.(*timbreTTS)
 	require.True(t, ok)
@@ -320,6 +324,20 @@ func (r timbreResponse) RoundTrip(*http.Request) (*http.Response, error) {
 	return &http.Response{StatusCode: r.status, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(final))}, nil
 }
 
+func newTimbrePublicationTest(t *testing.T, kind internal_type.PacketName, publish func(context.Context, ...internal_type.Packet) error) *timbreTTS {
+	t.Helper()
+	provider, err := NewTextToSpeech(t.Context(), nil, testutil.BuildCredential(map[string]string{"key": "test-key"}), publish, nil)
+	require.NoError(t, err)
+	tts, ok := provider.(*timbreTTS)
+	require.True(t, ok)
+	status := http.StatusOK
+	if kind == internal_type.PacketNameTextToSpeechError {
+		status = http.StatusBadRequest
+	}
+	tts.client = &http.Client{Transport: timbreResponse{status: status}}
+	return tts
+}
+
 func TestTimbreRetirementWaitsForDelivery(t *testing.T) {
 	for _, kind := range []internal_type.PacketName{
 		internal_type.PacketNameTextToSpeechAudio, internal_type.PacketNameTextToSpeechEnd, internal_type.PacketNameTextToSpeechError,
@@ -327,14 +345,10 @@ func TestTimbreRetirementWaitsForDelivery(t *testing.T) {
 		for _, action := range []string{"interrupt during callback", "replace during callback"} {
 			t.Run(string(kind)+"/"+action, func(t *testing.T) {
 				synctest.Test(t, func(t *testing.T) {
-					status := http.StatusOK
-					if kind == internal_type.PacketNameTextToSpeechError {
-						status = http.StatusBadRequest
-					}
 					entered, release := make(chan struct{}), make(chan struct{})
 					packets := testutil.NewPacketCollector()
 					const oldID = "retiring-turn"
-					provider, err := NewTextToSpeech(t.Context(), nil, testutil.BuildCredential(map[string]string{"key": "test-key"}), func(pkts ...internal_type.Packet) error {
+					tts := newTimbrePublicationTest(t, kind, func(_ context.Context, pkts ...internal_type.Packet) error {
 						for _, p := range pkts {
 							if p.ContextId() == oldID && p.PacketName() == kind {
 								close(entered)
@@ -342,11 +356,7 @@ func TestTimbreRetirementWaitsForDelivery(t *testing.T) {
 							}
 						}
 						return packets.OnPacket(pkts...)
-					}, nil)
-					require.NoError(t, err)
-					tts, ok := provider.(*timbreTTS)
-					require.True(t, ok)
-					tts.client = &http.Client{Transport: timbreResponse{status: status}}
+					})
 					require.NoError(t, tts.Transform(t.Context(), internal_type.TextToSpeechTextPacket{ContextID: oldID, Text: "Previous."}))
 					require.NoError(t, tts.Transform(t.Context(), internal_type.TextToSpeechDonePacket{ContextID: oldID}))
 					<-entered
@@ -380,6 +390,65 @@ func TestTimbreRetirementWaitsForDelivery(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestTimbreReplacementCancelsBlockedPublication(t *testing.T) {
+	for _, kind := range []internal_type.PacketName{
+		internal_type.PacketNameTextToSpeechAudio, internal_type.PacketNameTextToSpeechEnd, internal_type.PacketNameTextToSpeechError,
+		internal_type.PacketNameObservabilityMetricRecord, internal_type.PacketNameObservabilityEventRecord,
+	} {
+		t.Run(string(kind), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				// A competing publisher filled the slot freed by the dispatcher before it accepted the replacement.
+				queue, err := policychannel.New[internal_type.Packet](policychannel.Config{CapacityPolicy: policychannel.FixedCapacity(1), OverflowPolicy: policychannel.BlockWhenFull})
+				require.NoError(t, err)
+				_, err = queue.Send(t.Context(), internal_type.TextToSpeechTextPacket{ContextID: "other"})
+				require.NoError(t, err)
+				const oldID = "old"
+				waiting := make(chan struct{})
+				tts := newTimbrePublicationTest(t, kind, func(ctx context.Context, packets ...internal_type.Packet) error {
+					for _, p := range packets {
+						if p.ContextId() == oldID && p.PacketName() == kind {
+							close(waiting)
+							_, sendErr := queue.Send(ctx, p)
+							return sendErr
+						}
+					}
+					return nil
+				})
+				require.NoError(t, tts.Transform(t.Context(), internal_type.TextToSpeechTextPacket{ContextID: oldID, Text: "Before replacement."}))
+				require.NoError(t, tts.Transform(t.Context(), internal_type.TextToSpeechDonePacket{ContextID: oldID}))
+				<-waiting
+				completed := make(chan error, 1)
+				go func() {
+					completed <- tts.Transform(t.Context(), internal_type.TextToSpeechTextPacket{ContextID: "new", Text: "Next."})
+				}()
+				synctest.Wait()
+				select {
+				case err = <-completed:
+					require.NoError(t, err)
+				default:
+					t.Error("replacing the turn must release a blocked publication without draining the queue")
+					_, err = queue.TryReceive()
+					require.NoError(t, err)
+					require.NoError(t, <-completed)
+				}
+				require.Zero(t, queue.RemoveIf(func(p internal_type.Packet) bool { return p.ContextId() == oldID }))
+				require.NoError(t, tts.Close(t.Context()))
+			})
+		})
+	}
+}
+
+func TestTimbreCloseUsesCallerContextForUsage(t *testing.T) {
+	tts := newTimbrePublicationTest(t, internal_type.PacketNameObservabilityUsageRecord, func(ctx context.Context, _ ...internal_type.Packet) error {
+		return context.Cause(ctx)
+	})
+	require.NoError(t, tts.Initialize())
+	ctx, cancel := context.WithCancelCause(t.Context())
+	cause := errors.New("caller stopped waiting for usage")
+	cancel(cause)
+	require.ErrorIs(t, tts.Close(ctx), cause)
 }
 
 func TestTimbreSplitsLongSentencesAtWordBoundaries(t *testing.T) {

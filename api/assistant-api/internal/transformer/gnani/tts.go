@@ -64,7 +64,7 @@ type timbreTTS struct {
 	ctx           context.Context
 	cancel        context.CancelFunc
 	logger        commons.Logger
-	onPacket      func(...internal_type.Packet) error
+	onPacket      func(context.Context, ...internal_type.Packet) error
 	client        *http.Client
 	key, endpoint string
 	request       timbreRequest
@@ -77,7 +77,7 @@ type timbreTTS struct {
 }
 
 // NewTextToSpeech creates a transformer that streams Timbre audio for each sentence.
-func NewTextToSpeech(ctx context.Context, logger commons.Logger, credential *protos.VaultCredential, onPacket func(...internal_type.Packet) error, opts utils.Option) (internal_type.TextToSpeechTransformer, error) {
+func NewTextToSpeech(ctx context.Context, logger commons.Logger, credential *protos.VaultCredential, onPacket func(context.Context, ...internal_type.Packet) error, opts utils.Option) (internal_type.TextToSpeechTransformer, error) {
 	key := strings.TrimSpace(credential.GetValue().GetFields()["key"].GetStringValue())
 	if key == "" {
 		return nil, errors.New("gnani-tts: API key is required")
@@ -240,11 +240,11 @@ func (t *timbreTTS) run(ctx context.Context, turn *timbreTurn, started time.Time
 		}
 		packet := internal_type.TextToSpeechAudioPacket{ContextID: turn.id, AudioChunk: audio}
 		if started.IsZero() {
-			return t.onPacket(packet)
+			return t.onPacket(ctx, packet)
 		}
 		latency := time.Since(started)
 		started = time.Time{}
-		return t.onPacket(internal_type.ObservabilityMetricRecordPacket{
+		return t.onPacket(ctx, internal_type.ObservabilityMetricRecordPacket{
 			ContextID: turn.id, Scope: internal_type.ObservabilityRecordScopeAssistantMessage,
 			Record: observability.NewMetricTTSLatencyMs(latency, observability.Attributes{"provider": t.Name()}),
 		}, packet)
@@ -266,9 +266,9 @@ func (t *timbreTTS) run(ctx context.Context, turn *timbreTurn, started time.Time
 	}
 	var err error
 	if failure != nil {
-		err = t.onPacket(internal_type.TextToSpeechErrorPacket{ContextID: turn.id, Type: kind, Error: failure})
+		err = t.onPacket(ctx, internal_type.TextToSpeechErrorPacket{ContextID: turn.id, Type: kind, Error: failure})
 	} else {
-		err = t.onPacket(internal_type.TextToSpeechEndPacket{ContextID: turn.id}, internal_type.ObservabilityEventRecordPacket{
+		err = t.onPacket(ctx, internal_type.TextToSpeechEndPacket{ContextID: turn.id}, internal_type.ObservabilityEventRecordPacket{
 			ContextID: turn.id, Scope: internal_type.ObservabilityRecordScopeAssistantMessage,
 			Record: observability.RecordEvent{Component: observability.ComponentTTS, Event: observability.TTSCompleted, OccurredAt: time.Now()},
 		})
@@ -405,7 +405,7 @@ func readTimbreStream(decoder ssestream.Decoder, emit func([]byte) error) (inter
 	return internal_type.TTSNetworkTimeout, fmt.Errorf("gnani-tts: stream ended before completion: %w", io.ErrUnexpectedEOF)
 }
 
-func (t *timbreTTS) Close(context.Context) error {
+func (t *timbreTTS) Close(ctx context.Context) error {
 	t.mu.Lock()
 	t.cancel()
 	if t.turn != nil {
@@ -420,7 +420,7 @@ func (t *timbreTTS) Close(context.Context) error {
 	t.mu.Unlock()
 	if !started.IsZero() {
 		duration := time.Since(started)
-		return t.onPacket(internal_type.ObservabilityMetricRecordPacket{
+		return t.onPacket(ctx, internal_type.ObservabilityMetricRecordPacket{
 			Scope:  internal_type.ObservabilityRecordScopeConversation,
 			Record: observability.NewMetricTTSDuration(duration, observability.Attributes{"provider": t.Name()}),
 		}, internal_type.ObservabilityUsageRecordPacket{

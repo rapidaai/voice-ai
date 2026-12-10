@@ -2437,12 +2437,7 @@ func (h requestorDispatchHandler) HandleInitializeTextToSpeech(ctx context.Conte
 		})
 		return
 	}
-	atransformer, err := internal_transformer.GetTextToSpeechTransformer(
-		ctx, h.r.logger,
-		outputTransformer.GetName(),
-		credential,
-		func(pkt ...internal_type.Packet) error { return h.r.OnPacket(ctx, pkt...) },
-		speakerOpts)
+	atransformer, err := h.newTextToSpeech(ctx, outputTransformer.GetName(), credential, speakerOpts)
 	if err != nil {
 		h.r.OnPacket(ctx, internal_type.InitializationFailedPacket{
 			ContextID: p.ContextID,
@@ -2462,6 +2457,13 @@ func (h requestorDispatchHandler) HandleInitializeTextToSpeech(ctx context.Conte
 	h.r.textToSpeechTransformer = atransformer
 	h.r.SwitchMode(type_enums.AudioMode)
 }
+func (h requestorDispatchHandler) newTextToSpeech(ctx context.Context, provider string, credential *protos.VaultCredential, opts utils.Option) (internal_type.TextToSpeechTransformer, error) {
+	return internal_transformer.GetTextToSpeechTransformerWithTurnOutput(ctx, h.r.logger, provider, credential,
+		func(packets ...internal_type.Packet) error { return h.r.OnPacket(ctx, packets...) },
+		h.r.sendTTSOutput,
+		opts)
+}
+
 func (h requestorDispatchHandler) HandleInitializeVoiceActivityDetection(ctx context.Context, p internal_type.InitializeVoiceActivityDetectionPacket) {
 	config := p.Config
 	if config.StreamMode == protos.StreamMode_STREAM_MODE_AUDIO {
@@ -2788,12 +2790,7 @@ func (h requestorDispatchHandler) HandleModeSwitchInitializeTextToSpeech(ctx con
 		})
 		return
 	}
-	atransformer, err := internal_transformer.GetTextToSpeechTransformer(
-		ctx, h.r.logger,
-		outputTransformer.GetName(),
-		credential,
-		func(pkt ...internal_type.Packet) error { return h.r.OnPacket(ctx, pkt...) },
-		speakerOpts)
+	atransformer, err := h.newTextToSpeech(ctx, outputTransformer.GetName(), credential, speakerOpts)
 	if err != nil {
 		h.r.OnPacket(ctx, internal_type.ModeSwitchErrorPacket{
 			ContextID: p.ContextID, StreamMode: p.StreamMode,
