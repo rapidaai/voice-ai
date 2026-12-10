@@ -17,7 +17,7 @@ for arg in "$@"; do
     -h|--help)
       echo "Usage: $0 [-v] [--tts-only|--stt-only] [provider ...]"
       echo "Providers: deepgram google sarvam elevenlabs cartesia assemblyai azure rime"
-      echo "           resemble neuphonic minimax nvidia groq speechmatics aws smallest revai custom-tts"
+      echo "           resemble neuphonic minimax nvidia groq speechmatics aws smallest revai gnani custom-tts"
       echo "TRANSFORMER_TEST_CONFIG: YAML config (default: transformer/tests/testdata/integration_config.yaml)"
       echo "INTEGRATION_TEST_TIMEOUT: Go test timeout (default: 300s)"
       echo "Live tests require explicitly enabled providers and credentials. Skipped tests do not validate a provider."
@@ -30,7 +30,7 @@ done
 
 if [ ${#PROVIDERS[@]} -eq 0 ]; then
   PROVIDERS=(deepgram google sarvam elevenlabs cartesia assemblyai azure rime
-    resemble neuphonic minimax nvidia groq speechmatics aws smallest revai custom-tts)
+    resemble neuphonic minimax nvidia groq speechmatics aws smallest revai gnani custom-tts)
 fi
 
 PACKAGES=("$INTEGRATION_PKG")
@@ -77,12 +77,13 @@ for provider in "${PROVIDERS[@]}"; do
     aws) test_prefix="AWS" ;;
     smallest) test_prefix="Smallest" ;;
     revai) test_prefix="RevAI" ;;
+    gnani) test_prefix="Gnani" ;;
     custom-tts) test_prefix="Custom" ;;
     *) echo "Unknown provider: $provider" >&2; exit 2 ;;
   esac
 
   case "$provider_key:$MODE" in
-    assemblyai:TTS|revai:TTS|elevenlabs:STT|rime:STT|resembleai:STT|neuphonic:STT|minimax:STT|custom-tts:STT)
+    gnani:TTS|assemblyai:TTS|revai:TTS|elevenlabs:STT|rime:STT|resembleai:STT|neuphonic:STT|minimax:STT|custom-tts:STT)
       echo "SKIP: $provider does not support $MODE"
       continue
       ;;

@@ -9,6 +9,9 @@ from helpers import run_provider_scope_checks
 class TestSTTProviderScope(unittest.TestCase):
     def test_provider_paths_and_ownership(self) -> None:
         accepted = [
+            "bin/run-transformer-integration-tests.sh",
+            "api/assistant-api/internal/transformer/tests/integration/example/stt_integration_test.go",
+            "api/assistant-api/internal/transformer/tests/testdata/integration_config.yaml.example",
             "api/assistant-api/internal/transformer/stt_transformer.go",
             "api/assistant-api/internal/transformer/transformer_test.go",
             "api/assistant-api/internal/transformer/README.md",
