@@ -1,0 +1,13 @@
+[
+  {"name": "Detect language automatically", "code": "indic-auto"},
+  {"name": "Bengali", "code": "bn-IN"},
+  {"name": "English", "code": "en-IN"},
+  {"name": "Gujarati", "code": "gu-IN"},
+  {"name": "Hindi", "code": "hi-IN"},
+  {"name": "Kannada", "code": "kn-IN"},
+  {"name": "Malayalam", "code": "ml-IN"},
+  {"name": "Marathi", "code": "mr-IN"},
+  {"name": "Punjabi", "code": "pa-IN"},
+  {"name": "Tamil", "code": "ta-IN"},
+  {"name": "Telugu", "code": "te-IN"}
+]
