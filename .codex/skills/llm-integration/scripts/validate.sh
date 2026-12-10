@@ -180,6 +180,7 @@ if [[ $check_diff -eq 1 ]]; then
         allowed_patterns+=(
           '^\.(claude|codex)/skills/'"$skill_name"'/scripts/validate\.sh$'
           '^tests/agent_tooling/helpers\.py$'
+          '^tests/agent_tooling/test_provider_scope_fixture\.py$'
           '^tests/agent_tooling/test_llm_provider_scope\.py$'
           '^ui/src/app/components/domain/providers/__tests__/text-provider-runtime\.test\.ts$'
           '^api/integration-api/internal/caller/'"$provider_re"'_test\.go$'

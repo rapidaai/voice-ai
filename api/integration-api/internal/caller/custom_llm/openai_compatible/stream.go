@@ -21,6 +21,8 @@ import (
 	"github.com/rapidaai/protos"
 )
 
+const functionToolType = "function"
+
 type streamCaller struct {
 	requireFinish bool
 	logger        commons.Logger
@@ -137,14 +139,7 @@ func (s *streamCaller) Chat(
 
 		if tool, ok := accumulate.JustFinishedToolCall(); ok {
 			hasToolCalls = true
-			assistantMsg.ToolCalls = append(assistantMsg.ToolCalls, &protos.ToolCall{
-				Id:   tool.ID,
-				Type: "function",
-				Function: &protos.FunctionCall{
-					Name:      tool.Name,
-					Arguments: tool.Arguments,
-				},
-			})
+			assistantMsg.ToolCalls = append(assistantMsg.ToolCalls, streamToolCall(tool.ID, tool.Name, tool.Arguments))
 		}
 
 		for i, choice := range chatCompletions.Choices {
@@ -197,6 +192,7 @@ func (s *streamCaller) Chat(
 	}
 
 	assistantMsg.Contents = contentBuffer
+	assistantMsg.ToolCalls = s.completedToolCalls(assistantMsg.ToolCalls, &accumulate)
 	protoMsg := &protos.Message{
 		Role: internal_custom_llm_common.ChatRoleAssistant,
 		Message: &protos.Message_Assistant{
@@ -229,4 +225,23 @@ func (s *streamCaller) completionError(streamErr error, completion *openai.ChatC
 		return fmt.Errorf("chat stream ended before finish_reason: %w", io.ErrUnexpectedEOF)
 	}
 	return nil
+}
+
+func (s *streamCaller) completedToolCalls(observed []*protos.ToolCall, completion *openai.ChatCompletionAccumulator) []*protos.ToolCall {
+	if !s.requireFinish || len(completion.Choices) == 0 || completion.Choices[0].FinishReason != "tool_calls" {
+		return observed
+	}
+	// Parallel calls can share a chunk. The final accumulator joins every call by index.
+	calls := observed[:0]
+	for _, tool := range completion.Choices[0].Message.ToolCalls {
+		calls = append(calls, streamToolCall(tool.ID, tool.Function.Name, tool.Function.Arguments))
+	}
+	return calls
+}
+
+func streamToolCall(id, name, arguments string) *protos.ToolCall {
+	return &protos.ToolCall{
+		Id: id, Type: functionToolType,
+		Function: &protos.FunctionCall{Name: name, Arguments: arguments},
+	}
 }

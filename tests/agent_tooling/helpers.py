@@ -47,6 +47,7 @@ def run_provider_scope_checks(
     """Run both real validators with an allowed diff, then add an unrelated file."""
     # A Git hook exports repository paths that take precedence over the child's cwd.
     environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    environment["GIT_CONFIG_GLOBAL"] = os.devnull
     with TemporaryDirectory() as tmp:
         repo = Path(tmp)
         for engine in (".claude", ".codex"):

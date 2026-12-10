@@ -116,3 +116,46 @@ data: [DONE]
 		})
 	}
 }
+
+func TestConfiguredStreamKeepsAllParallelToolCalls(t *testing.T) {
+	const start = `{"id":"turn","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"first","type":"function","function":{"name":"weather","arguments":"{\"city\":"}},{"index":1,"id":"second","type":"function","function":{"name":"clock","arguments":"{\"city\":"}}]}}]}`
+	const args = `{"tool_calls":[{"index":0,"function":{"arguments":"\"Delhi\"}"}},{"index":1,"function":{"arguments":"\"Mumbai\"}"}}]}`
+	const usage = `{"id":"turn","choices":[],"usage":{"prompt_tokens":10,"completion_tokens":20,"total_tokens":30}}`
+	for _, tt := range []struct {
+		name   string
+		chunks []string
+	}{
+		{"separate finish", []string{`{"id":"turn","choices":[{"index":0,"delta":` + args + `}]}`, `{"id":"turn","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}`}},
+		{"finish with last arguments", []string{`{"id":"turn","choices":[{"index":0,"delta":` + args + `,"finish_reason":"tool_calls"}]}`}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				chunks := append([]string{start}, tt.chunks...)
+				chunks = append(chunks, usage, "[DONE]")
+				_, err := io.WriteString(w, "data: "+strings.Join(chunks, "\n\ndata: ")+"\n\n")
+				assert.NoError(t, err)
+			}))
+			defer server.Close()
+			completions := openai.NewChatCompletionService(option.WithBaseURL(server.URL))
+			stream := NewCaller(testLogger(), nil, completions, nil)
+			opts := testutil.BuildChatStreamOptions(testutil.ProviderConfig{Options: map[string]any{"model.parallel_tool_calls": true}})
+			var tools []*protos.ToolCall
+			err := stream.Chat(t.Context(), testutil.SimpleMessages(), opts, nil, func(_ string, msg *protos.Message, _ []*protos.Metric) error {
+				tools = msg.GetAssistant().GetToolCalls()
+				return nil
+			}, nil)
+			require.NoError(t, err)
+			require.Len(t, tools, 2)
+			for i, want := range []struct{ id, name, args string }{
+				{"first", "weather", `{"city":"Delhi"}`},
+				{"second", "clock", `{"city":"Mumbai"}`},
+			} {
+				assert.Equal(t, functionToolType, tools[i].GetType())
+				assert.Equal(t, want.id, tools[i].GetId())
+				assert.Equal(t, want.name, tools[i].GetFunction().GetName())
+				assert.JSONEq(t, want.args, tools[i].GetFunction().GetArguments())
+			}
+		})
+	}
+}
