@@ -23,12 +23,17 @@ import (
 	"github.com/rapidaai/pkg/utils"
 )
 
+const (
+	timbreCredentialField = "key"
+	timbreTestKey         = "test-key"
+)
+
 func newTestTimbre(t *testing.T, handler http.HandlerFunc, opts utils.Option) (*timbreTTS, *testutil.PacketCollector) {
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	collector := testutil.NewPacketCollector()
-	provider, err := NewTextToSpeech(t.Context(), testutil.NewTestLogger(), testutil.BuildCredential(map[string]string{"key": "test-key"}), func(_ context.Context, packets ...internal_type.Packet) error {
+	provider, err := NewTextToSpeech(t.Context(), testutil.NewTestLogger(), testutil.BuildCredential(map[string]string{timbreCredentialField: timbreTestKey}), func(_ context.Context, packets ...internal_type.Packet) error {
 		return collector.OnPacket(packets...)
 	}, opts)
 	require.NoError(t, err)
@@ -41,20 +46,21 @@ func newTestTimbre(t *testing.T, handler http.HandlerFunc, opts utils.Option) (*
 }
 
 func TestTimbreStreamsBeforeDoneAndCompletesOnce(t *testing.T) {
+	const english, hindi = "en-IN", "hi-IN"
 	for _, tc := range []struct {
 		model, voice, language string
 		opts                   utils.Option
 	}{
-		{"timbre-v2.5", "Nalini", "en-IN", utils.Option{"speak.model": timbreV25}},
-		{"timbre-v3.0", "Shivani", "en-IN", nil},
-		{"timbre-v3.0", "Rekha", "hi-IN", utils.Option{"speak.voice.id": "Rekha", "speak.language": "hi-IN"}},
+		{"timbre-v2.5", "Nalini", english, utils.Option{"speak.model": timbreV25}},
+		{"timbre-v3.0", "Shivani", english, nil},
+		{"timbre-v3.0", "Rekha", hindi, utils.Option{"speak.voice.id": "Rekha", "speak.language": hindi}},
 	} {
 		t.Run(tc.model+"/"+tc.voice, func(t *testing.T) {
 			const contextID = "turn"
 			texts := make(chan string, 2)
 			tts, packets := newTestTimbre(t, func(w http.ResponseWriter, r *http.Request) {
 				assert.Equal(t, http.MethodPost, r.Method)
-				assert.Equal(t, "test-key", r.Header.Get("X-API-Key-ID"))
+				assert.Equal(t, timbreTestKey, r.Header.Get("X-API-Key-ID"))
 				var req struct {
 					Text, Model, Voice, Language string
 					Audio                        struct {
@@ -326,7 +332,7 @@ func (r timbreResponse) RoundTrip(*http.Request) (*http.Response, error) {
 
 func newTimbrePublicationTest(t *testing.T, kind internal_type.PacketName, publish func(context.Context, ...internal_type.Packet) error) *timbreTTS {
 	t.Helper()
-	provider, err := NewTextToSpeech(t.Context(), nil, testutil.BuildCredential(map[string]string{"key": "test-key"}), publish, nil)
+	provider, err := NewTextToSpeech(t.Context(), nil, testutil.BuildCredential(map[string]string{timbreCredentialField: timbreTestKey}), publish, nil)
 	require.NoError(t, err)
 	tts, ok := provider.(*timbreTTS)
 	require.True(t, ok)
