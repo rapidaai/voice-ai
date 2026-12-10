@@ -23,7 +23,7 @@ func TestTTSIntegration(t *testing.T) {
 	for _, provider := range []string{
 		"deepgram", "elevenlabs", "cartesia", "google-speech-service", "azure-speech-service",
 		"sarvamai", "rime", "resembleai", "neuphonic", "minimax", "nvidia", "groq",
-		"speechmatics", "aws", "smallest", "custom-tts",
+		"speechmatics", "aws", "smallest", "custom-tts", "gnani",
 	} {
 		t.Run(provider, func(t *testing.T) {
 			settings := config.TTSProvider(t, provider)
@@ -34,7 +34,9 @@ func TestTTSIntegration(t *testing.T) {
 				{name: "basic", run: testTTSBasic},
 				{name: "metrics", run: testTTSMetricsAndEvents},
 				{name: "chunks", run: testTTSMultiChunk},
-				{name: "interruption", run: testTTSInterruption},
+				{name: interruptionScenario, run: func(t *testing.T, factory ttsTestFactory) {
+					testTTSActiveInterruption(t, factory, provider == "gnani")
+				}},
 				{name: "new-session", run: testTTSNewSession},
 			} {
 				t.Run(scenario.name, func(t *testing.T) {

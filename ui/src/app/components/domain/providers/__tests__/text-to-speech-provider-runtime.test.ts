@@ -64,6 +64,29 @@ const getFirstDataValue = (
 };
 
 describe('Text-to-speech provider runtime parity', () => {
+  it('selects a voice from the active Timbre model', () => {
+    expect(TEXT_TO_SPEECH_PROVIDER.map(provider => provider.code)).toContain(
+      'gnani',
+    );
+    const seed = [createMetadata('rapida.credential_id', 'cred-gnani')];
+    const current = GetDefaultTextToSpeechIfInvalid('gnani', seed);
+    expect(
+      current.find(option => option.getKey() === 'speak.voice.id')?.getValue(),
+    ).toBe('Shivani');
+
+    const older = withMetadataValue(current, 'speak.model', 'timbre-v2.5');
+    expect(
+      ValidateTextToSpeechIfInvalid('gnani', older, ['cred-gnani']),
+    ).toMatch(/voice/i);
+    const switched = GetDefaultTextToSpeechIfInvalid('gnani', older);
+    expect(
+      switched.find(option => option.getKey() === 'speak.voice.id')?.getValue(),
+    ).toBe('Nalini');
+    expect(
+      ValidateTextToSpeechIfInvalid('gnani', switched, ['cred-gnani']),
+    ).toBeUndefined();
+  });
+
   it('all active text-to-speech providers are config-driven', () => {
     expect(TEXT_TO_SPEECH_PROVIDER.length).toBeGreaterThan(0);
     for (const provider of TEXT_TO_SPEECH_PROVIDER) {
