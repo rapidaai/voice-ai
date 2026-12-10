@@ -34,6 +34,20 @@ fixture_sha=$(git -C "$fixture_directory" rev-parse HEAD)
 test -f "$baseline_directory/protos/root.pb.go"
 test -f "$baseline_directory/protos/authentication/authentication.pb.go"
 
+push_before_sha=$fixture_sha
+printf 'package changed\n' > "$fixture_directory/protos/root.pb.go"
+git -C "$fixture_directory" add protos/root.pb.go
+git -C "$fixture_directory" commit --quiet -m changed-protobuf
+printf 'second pushed commit\n' > "$fixture_directory/follow-up.txt"
+git -C "$fixture_directory" add follow-up.txt
+git -C "$fixture_directory" commit --quiet -m follow-up
+(
+  cd "$fixture_directory"
+  EVENT_NAME=push PUSH_BEFORE_SHA="$push_before_sha" \
+    "$script_directory/materialize-baseline.sh" "$baseline_directory"
+)
+grep -Fxq 'package protos' "$baseline_directory/protos/root.pb.go"
+
 git -C "$fixture_directory" rm --quiet \
   protos/root.pb.go protos/authentication/authentication.pb.go
 git -C "$fixture_directory" commit --quiet -m empty-protobuf
