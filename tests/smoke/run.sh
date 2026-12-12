@@ -117,8 +117,8 @@ check_ui() {
   fi
   curl --fail --silent --show-error --max-time 10 "http://nginx:8080$asset" >/dev/null
 
-  check_http_route /v1/__smoke__ 404
-  check_http_route /oauth/__smoke__ 404
+  check_http_route /v1/__smoke__ 403
+  check_http_route /oauth/__smoke__ 403
   check_grpc_route /dashboard_api.DashboardService/GetProjectDashboard web-api
   check_grpc_route /talk_api.TalkService/GetAllAssistantConversation assistant-api
 
