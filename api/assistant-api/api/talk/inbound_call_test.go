@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -27,18 +28,18 @@ import (
 
 type mediaCallContextStore struct {
 	callcontext.Store
-	getCalls   int
+	getCalls   atomic.Int32
 	getErr     error
-	claimCalls int
+	claimCalls atomic.Int32
 }
 
 func (store *mediaCallContextStore) Get(context.Context, string) (*callcontext.CallContext, error) {
-	store.getCalls++
+	store.getCalls.Add(1)
 	return nil, store.getErr
 }
 
 func (store *mediaCallContextStore) Claim(context.Context, string) (*callcontext.CallContext, error) {
-	store.claimCalls++
+	store.claimCalls.Add(1)
 	return nil, nil
 }
 
@@ -61,8 +62,8 @@ func TestCallTalkerByContextUnknownContextClosesWebSocket(t *testing.T) {
 	_, _, err = connection.ReadMessage()
 
 	require.Error(t, err)
-	assert.Equal(t, 1, store.getCalls)
-	assert.Zero(t, store.claimCalls)
+	assert.EqualValues(t, 1, store.getCalls.Load())
+	assert.Zero(t, store.claimCalls.Load())
 }
 
 func TestCallReciever_ProviderAnswerHookSkipsAuth(t *testing.T) {
@@ -105,8 +106,8 @@ func TestCallTalkerByContextFailedUpgradeDoesNotConsumeContext(t *testing.T) {
 	api.CallTalkerByContext(ginContext)
 
 	assert.Equal(t, http.StatusBadRequest, recorder.Code)
-	assert.Zero(t, store.getCalls)
-	assert.Zero(t, store.claimCalls)
+	assert.Zero(t, store.getCalls.Load())
+	assert.Zero(t, store.claimCalls.Load())
 }
 
 // Public answer retries rebuild the stored Principal without depending on media claim state.
