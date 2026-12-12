@@ -19,15 +19,14 @@ import (
 	internal_vobiz "github.com/rapidaai/api/assistant-api/internal/channel/telephony/internal/vobiz/internal"
 	internal_assistant_entity "github.com/rapidaai/api/assistant-api/internal/entity/assistants"
 	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
+	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/commons"
-	"github.com/rapidaai/pkg/types"
 	"github.com/rapidaai/pkg/utils"
 	"github.com/rapidaai/pkg/validator"
 	"github.com/rapidaai/protos"
 )
 
 const (
-	vobizCallReceiverPathFmt     = "v1/talk/%s/call/%d"
 	vobizCustomFieldParam        = "CustomField"
 	vobizStatusCallbackPathParam = "StatusCallback"
 )
@@ -52,7 +51,7 @@ func (v *vobizTelephony) AnswerXML(streamPath, statusCallbackPath string) (strin
 	return fmt.Sprintf(`<Response><Stream bidirectional="true" audioTrack="inbound" contentType="audio/x-mulaw;rate=8000" keepCallAlive="true" statusCallbackUrl="%s">%s</Stream></Response>`, fmt.Sprintf("https://%s/%s", v.appCfg.Assistant.Public, statusCallbackPath), fmt.Sprintf("wss://%s/%s", v.appCfg.Assistant.Public, streamPath)), nil
 }
 
-func (v *vobizTelephony) OutboundCall(ctx context.Context, auth *types.Authentication, toPhone string, fromPhone string, assistant *internal_assistant_entity.Assistant, assistantConversationId uint64, vaultCredential *protos.VaultCredential, statusReporter internal_type.ProviderCallStatusReporter, opts utils.Option) (*internal_type.CallInfo, error) {
+func (v *vobizTelephony) OutboundCall(ctx context.Context, auth authentication.Principal, toPhone string, fromPhone string, assistant *internal_assistant_entity.Assistant, assistantConversationId uint64, vaultCredential *protos.VaultCredential, statusReporter internal_type.ProviderCallStatusReporter, opts utils.Option) (*internal_type.CallInfo, error) {
 	info := &internal_type.CallInfo{Provider: internal_vobiz.VobizProvider}
 	if err := ctx.Err(); err != nil {
 		info.Status = internal_type.TelephonyStatusFailed
@@ -113,18 +112,14 @@ func (v *vobizTelephony) OutboundCall(ctx context.Context, auth *types.Authentic
 		return info, err
 	}
 
-	answerQuery := url.Values{}
-	answerQuery.Set(vobizCustomFieldParam, internal_type.GetContextAnswerPath(internal_vobiz.VobizProvider, contextID))
-	answerQuery.Set(vobizStatusCallbackPathParam, internal_type.GetContextEventPath(internal_vobiz.VobizProvider, contextID))
-	answerPath := fmt.Sprintf(vobizCallReceiverPathFmt, internal_vobiz.VobizProvider, assistant.Id)
 	resp, err := internal_vobiz.New().MakeCall(ctx, authID, authToken, internal_vobiz.MakeCallRequest{
 		From:         fromPhone,
 		To:           toPhone,
-		AnswerURL:    fmt.Sprintf("https://%s/%s?%s", v.appCfg.Assistant.Public, answerPath, answerQuery.Encode()),
+		AnswerURL:    fmt.Sprintf("https://%s/%s", v.appCfg.Assistant.Public, internal_type.GetContextAnswerPath(contextID)),
 		AnswerMethod: "POST",
-		RingURL:      fmt.Sprintf("https://%s/%s", v.appCfg.Assistant.Public, internal_type.GetContextEventPath(internal_vobiz.VobizProvider, contextID)),
+		RingURL:      fmt.Sprintf("https://%s/%s", v.appCfg.Assistant.Public, internal_type.GetContextEventPath(contextID)),
 		RingMethod:   "POST",
-		HangupURL:    fmt.Sprintf("https://%s/%s", v.appCfg.Assistant.Public, internal_type.GetContextEventPath(internal_vobiz.VobizProvider, contextID)),
+		HangupURL:    fmt.Sprintf("https://%s/%s", v.appCfg.Assistant.Public, internal_type.GetContextEventPath(contextID)),
 		HangupMethod: "POST",
 	})
 	if err != nil {
@@ -155,12 +150,12 @@ func (v *vobizTelephony) OutboundCall(ctx context.Context, auth *types.Authentic
 }
 
 // InboundCall answers an incoming call by returning the <Stream> XML.
-func (v *vobizTelephony) InboundCall(c *gin.Context, auth *types.Authentication, assistantId uint64, clientNumber string, assistantConversationId uint64) error {
+func (v *vobizTelephony) InboundCall(c *gin.Context, auth authentication.Principal, assistantId uint64, clientNumber string, assistantConversationId uint64) error {
 	contextID, _ := c.Get("contextId")
 	ctxID := fmt.Sprintf("%v", contextID)
 	xml, err := v.AnswerXML(
-		internal_type.GetContextAnswerPath(internal_vobiz.VobizProvider, ctxID),
-		internal_type.GetContextEventPath(internal_vobiz.VobizProvider, ctxID),
+		internal_type.GetContextMediaPath(ctxID),
+		internal_type.GetContextEventPath(ctxID),
 	)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to build answer"})
@@ -223,7 +218,7 @@ func (v *vobizTelephony) ReceiveCall(c *gin.Context) (*internal_type.CallInfo, e
 	return info, nil
 }
 
-func (v *vobizTelephony) StatusCallback(c *gin.Context, auth *types.Authentication, assistantId uint64, assistantConversationId uint64) (*internal_type.StatusInfo, error) {
+func (v *vobizTelephony) StatusCallback(c *gin.Context, auth authentication.Principal, assistantId uint64, assistantConversationId uint64) (*internal_type.StatusInfo, error) {
 	eventDetails := utils.Option{}
 	rawCallbackPayload := c.Request.URL.RawQuery
 	if len(c.Request.URL.Query()) > 0 {

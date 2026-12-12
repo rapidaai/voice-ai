@@ -4,6 +4,7 @@ const {
   GetAllAssistantRequest,
   Paginate,
 } = require("@rapidaai/nodejs");
+const { projectCredentialAuth } = require("./tests/flows/project-credential-auth");
 
 const assistantEndpoint = "assistant-api:9007";
 // Smoke credentials are run-scoped and stay inside the isolated Compose network.
@@ -33,10 +34,7 @@ async function verifyAuthentication(name, authentication) {
 async function main() {
   await verifyAuthentication(
     "Project API key",
-    ConnectionConfig.WithSDK({
-      ApiKey: process.env.CI_STACK_PROJECT_API_KEY,
-      UserId: "",
-    }),
+    projectCredentialAuth(ConnectionConfig, process.env.CI_STACK_PROJECT_API_KEY),
   );
   await verifyAuthentication(
     "Personal access token",

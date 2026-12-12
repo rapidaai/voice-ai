@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "storageKey": "ui-theme-mode",
+  "storageKey": "rpd::__ui_theme",
   "documentAttributes": {
     "brand": "data-brand",
     "colorMode": "data-color-mode",
@@ -76,7 +76,8 @@
       "--cds-text-placeholder",
       "--cds-text-primary",
       "--cds-text-secondary"
-    ]
+    ],
+    "componentOwned": ["--cds-popover-offset"]
   },
   "carbonThemes": {
     "light": {

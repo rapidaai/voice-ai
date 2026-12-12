@@ -2,8 +2,12 @@ import { useState } from 'react';
 import { Helmet } from '@/app/components/app-shell/helmet';
 import { useRapidaStore } from '@/stores/app';
 import { CreateFullPageWithHeader } from '@/app/components/ui/composites';
-import { PrimaryButton, SecondaryButton } from '@/app/components/ui/primitives';
-import { ButtonSet } from '@carbon/react';
+import {
+  PrimaryButton,
+  SecondaryButton,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
+import { ButtonSet } from '@/app/components/ui/primitives/carbon';
 import {
   Assistant,
   CreateAssistantProviderRequest,
@@ -192,18 +196,19 @@ export function CreateWebsocket() {
             name: 'Configuration',
             description: 'Configure and connect the agent using a websocket',
             code: 'configure-websocket',
+            hideHeader: true,
             body: (
               <div className="">
                 <YellowNoticeBlock className="flex items-center">
                   <Information className="shrink-0 w-4 h-4" />
-                  <div className="ms-3 text-sm font-medium">
+                  <div className={`${typographyClassNames['heading-01']} ms-3`}>
                     Connect your external AI agent to {theme.brand.name} using a
                     WebSocket endpoint.
                   </div>
                   <a
                     target="_blank"
                     href={assistantDocsUrl}
-                    className="ml-auto flex h-7 items-center font-medium text-foreground underline"
+                    className={`${typographyClassNames['heading-01']} ml-auto flex h-7 items-center text-foreground underline`}
                     rel="noreferrer"
                   >
                     Read documentation
@@ -269,6 +274,7 @@ export function CreateWebsocket() {
           {
             code: 'define-assistant',
             name: 'Profile',
+            hideHeader: true,
             description:
               'Provide the name, a brief description, and relevant tags for your assistant to help identify and categorize it.',
             actions: [
@@ -327,6 +333,7 @@ export function CreateWebsocket() {
             name: 'Deployment',
             description: 'Enable assistant to start engaging with user',
             code: 'deployment',
+            hideHeader: true,
             actions: [
               <ButtonSet className="!w-full [&>button]:!flex-1 [&>button]:!max-w-none">
                 <SecondaryButton
@@ -352,14 +359,14 @@ export function CreateWebsocket() {
               <div className="">
                 <YellowNoticeBlock className="flex items-center">
                   <Information className="shrink-0 w-4 h-4" />
-                  <div className="ms-3 text-sm font-medium">
+                  <div className={`${typographyClassNames['heading-01']} ms-3`}>
                     Choose how you’d like to start engaging with users and add
                     advanced features to customize user's experience.
                   </div>
                   <a
                     target="_blank"
                     href={assistantDocsUrl}
-                    className="ml-auto flex h-7 items-center font-medium text-foreground underline"
+                    className={`${typographyClassNames['heading-01']} ml-auto flex h-7 items-center text-foreground underline`}
                     rel="noreferrer"
                   >
                     Read documentation
@@ -369,7 +376,9 @@ export function CreateWebsocket() {
                 <div className="border-border-subtle">
                   <div className="grid grid-cols-1 gap-10">
                     <div className="group">
-                      <h3 className="px-4 py-2 sm:px-2 font-medium text-pretty text-muted ">
+                      <h3
+                        className={`${typographyClassNames['heading-01']} px-4 py-2 sm:px-2 text-pretty text-muted`}
+                      >
                         Deployments
                       </h3>
                       <dl className="bg-surface ">
@@ -379,11 +388,17 @@ export function CreateWebsocket() {
                               <div className="px-4 py-2 sm:px-2">
                                 <Phone className="w-6 h-6 opacity-70 mt-4" />
                                 <div className="flex items-center gap-2 mt-4">
-                                  <h3 className="text-base/7 font-semibold">
+                                  <h3
+                                    className={
+                                      typographyClassNames['heading-02']
+                                    }
+                                  >
                                     Phone call
                                   </h3>
                                 </div>
-                                <p className="text-sm/6 text-muted md:max-w-2xs ">
+                                <p
+                                  className={`${typographyClassNames['body-01']} text-muted md:max-w-2xs`}
+                                >
                                   Enable voice conversations over phone call
                                 </p>
                               </div>
@@ -406,11 +421,17 @@ export function CreateWebsocket() {
                               <div className="px-4 py-2 sm:px-2">
                                 <Code className="w-6 h-6 opacity-70 mt-4" />
                                 <div className="flex items-center gap-2 mt-4">
-                                  <h3 className="text-base/7 font-semibold">
+                                  <h3
+                                    className={
+                                      typographyClassNames['heading-02']
+                                    }
+                                  >
                                     API
                                   </h3>
                                 </div>
-                                <p className="text-sm/6 text-muted md:max-w-2xs ">
+                                <p
+                                  className={`${typographyClassNames['body-01']} text-muted md:max-w-2xs`}
+                                >
                                   Integrate into your application using sdks
                                 </p>
                               </div>
@@ -434,11 +455,17 @@ export function CreateWebsocket() {
                               <div className="px-4 py-2 sm:px-2">
                                 <Globe className="w-6 h-6 opacity-70 mt-4" />
                                 <div className="flex items-center gap-2 mt-4">
-                                  <h3 className="text-base/7 font-semibold">
+                                  <h3
+                                    className={
+                                      typographyClassNames['heading-02']
+                                    }
+                                  >
                                     Web Widget
                                   </h3>
                                 </div>
-                                <p className="text-sm/6 text-muted md:max-w-2xs ">
+                                <p
+                                  className={`${typographyClassNames['body-01']} text-muted md:max-w-2xs`}
+                                >
                                   Embed on your website to handle text and voice
                                   customer query.
                                 </p>
@@ -463,11 +490,17 @@ export function CreateWebsocket() {
                               <div className="px-4 py-2 sm:px-2">
                                 <Debug className="w-6 h-6 opacity-70 mt-4" />
                                 <div className="flex items-center gap-2 mt-4">
-                                  <h3 className="text-base/7 font-semibold">
+                                  <h3
+                                    className={
+                                      typographyClassNames['heading-02']
+                                    }
+                                  >
                                     Debugger / Testing
                                   </h3>
                                 </div>
-                                <p className="text-sm/6 text-muted md:max-w-2xs ">
+                                <p
+                                  className={`${typographyClassNames['body-01']} text-muted md:max-w-2xs`}
+                                >
                                   Deploy the agent for testing and debugging.
                                 </p>
                               </div>
@@ -490,7 +523,9 @@ export function CreateWebsocket() {
                       </dl>
                     </div>
                     <div className="group">
-                      <h3 className="px-4 py-2 sm:px-2 font-medium text-pretty text-muted ">
+                      <h3
+                        className={`${typographyClassNames['heading-01']} px-4 py-2 sm:px-2 text-pretty text-muted`}
+                      >
                         Analysis
                       </h3>
                       <div
@@ -501,7 +536,9 @@ export function CreateWebsocket() {
                         }}
                       >
                         <div className="flex w-full cursor-pointer justify-between gap-4 select-none border-y px-4 py-3 sm:px-2">
-                          <div className="text-left text-sm/7 font-semibold text-pretty">
+                          <div
+                            className={`${typographyClassNames['heading-01']} text-left text-pretty`}
+                          >
                             Gain insights from every interaction eg: Automatic
                             conversation transcripts Quality, sentiment, and SOP
                             adherence analysis Custom reporting and dashboards
@@ -511,7 +548,9 @@ export function CreateWebsocket() {
                       </div>
                     </div>
                     <div className="group">
-                      <h3 className="px-4 py-2 sm:px-2 font-medium text-pretty text-muted ">
+                      <h3
+                        className={`${typographyClassNames['heading-01']} px-4 py-2 sm:px-2 text-pretty text-muted`}
+                      >
                         Webhook & Integration
                       </h3>
                       <div
@@ -522,7 +561,9 @@ export function CreateWebsocket() {
                         }}
                       >
                         <div className="flex w-full cursor-pointer justify-between gap-4 select-none border-y px-4 py-3 sm:px-2">
-                          <div className="text-left text-sm/7 font-semibold text-pretty">
+                          <div
+                            className={`${typographyClassNames['heading-01']} text-left text-pretty`}
+                          >
                             Keep your workflows connected by triggering events
                             when key actions happen: eg: Conversation started /
                             ended Escalation to a human agent Custom events for

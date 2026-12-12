@@ -15,7 +15,7 @@ import {
 import { PrimaryButton } from '@/app/components/ui/primitives';
 import { Notification } from '@/app/components/ui/feedback';
 import { ArrowRight } from '@carbon/icons-react';
-import { Link } from '@carbon/react';
+import { Link } from '@/app/components/ui/primitives/carbon';
 import {
   authenticateUser,
   githubAuth,
@@ -55,7 +55,7 @@ export function SignInPage() {
     (err: ServiceError | null, auth: AuthenticateResponse | null) => {
       hideLoader();
       if (auth?.getSuccess()) {
-        setAuthentication?.(auth.getData(), () => {
+        setAuthentication?.(auth.getAuthentication(), auth.getToken(), () => {
           if (next && externalValidation) {
             window.location.replace(next);
             return;

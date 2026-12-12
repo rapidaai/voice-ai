@@ -3,7 +3,7 @@ import { CONFIG } from '@/configs';
 import { useConfirmDialog } from '@/app/pages/assistant/actions/hooks/use-confirmation';
 import { useGlobalNavigation } from '@/hooks/use-global-navigator';
 import { PrimaryButton, SecondaryButton } from '@/app/components/ui/primitives';
-import { ButtonSet } from '@carbon/react';
+import { ButtonSet } from '@/app/components/ui/primitives/carbon';
 import { useCurrentCredential } from '@/hooks/use-credential';
 import {
   BuildinTool,
@@ -190,6 +190,7 @@ export const UpdateTool: FC<{ assistantId: string }> = ({ assistantId }) => {
     <>
       <ConfirmDialogComponent />
       <CreateFullPageWithHeader
+        alignHeaderWithStepRail
         title="Update tool"
         eyebrow="Assistant"
         description="Update all steps to reconfigure your tool."
@@ -200,6 +201,7 @@ export const UpdateTool: FC<{ assistantId: string }> = ({ assistantId }) => {
           {
             code: 'action',
             name: 'Action',
+            hideHeader: true,
             description:
               'Select the action type and configure its connection options.',
             actions: [
@@ -241,6 +243,7 @@ export const UpdateTool: FC<{ assistantId: string }> = ({ assistantId }) => {
                 {
                   code: 'definition',
                   name: 'Definition',
+                  hideHeader: true,
                   description:
                     'Define the tool name, description, and JSON parameter schema.',
                   actions: [

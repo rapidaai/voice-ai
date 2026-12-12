@@ -15,7 +15,7 @@ import { ToolDefinitionForm } from '@/app/components/domain/tools/common';
 import toast from 'react-hot-toast/headless';
 import { useRapidaStore } from '@/stores/app';
 import { CreateFullPageWithHeader } from '@/app/components/ui/composites';
-import { ButtonSet } from '@carbon/react';
+import { ButtonSet } from '@/app/components/ui/primitives/carbon';
 import { createAssistantToolForAssistant } from '@/clients/assistant.client';
 
 export const CreateTool: FC<{ assistantId: string }> = ({ assistantId }) => {
@@ -149,6 +149,7 @@ export const CreateTool: FC<{ assistantId: string }> = ({ assistantId }) => {
     <>
       <ConfirmDialogComponent />
       <CreateFullPageWithHeader
+        alignHeaderWithStepRail
         title="Configure tool"
         eyebrow="Assistant"
         description="Complete all steps to configure your tool."
@@ -159,6 +160,7 @@ export const CreateTool: FC<{ assistantId: string }> = ({ assistantId }) => {
           {
             code: 'action',
             name: 'Action',
+            hideHeader: true,
             description:
               'Select the action type and configure its connection options.',
             actions: [
@@ -200,6 +202,7 @@ export const CreateTool: FC<{ assistantId: string }> = ({ assistantId }) => {
                 {
                   code: 'definition',
                   name: 'Definition',
+                  hideHeader: true,
                   description:
                     'Define the tool name, description, and JSON parameter schema.',
                   actions: [

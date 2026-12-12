@@ -5,6 +5,11 @@ import '@testing-library/jest-dom';
 
 import { Overview } from '@/app/pages/assistant/view/overview';
 
+jest.mock('@/access', () => ({
+  ...jest.requireActual('@/access/console-access'),
+  Access: ({ children }: any) => children,
+}));
+
 const mockGoToCreateAssistantVersion = jest.fn();
 const mockGoToDeploymentAssistant = jest.fn();
 let mockLoading = false;
@@ -83,10 +88,7 @@ jest.mock('@carbon/react', () => ({
   ),
 }));
 
-const makeAssistant = ({
-  deployed = true,
-  deploymentStatus = 'ACTIVE',
-} = {}) =>
+const makeAssistant = ({ deployed = true, deploymentStatus = 'ACTIVE' } = {}) =>
   ({
     getId: () => 'assistant-1',
     getName: () => 'Production assistant',
@@ -118,6 +120,12 @@ describe('Assistant overview header', () => {
       '[data-resource-detail-header]',
     );
     expect(resourceHeader).toHaveClass('h-12', 'bg-shell');
+
+    const overviewSurface = container.querySelector(
+      '[data-assistant-overview-surface]',
+    );
+    expect(overviewSurface).toHaveClass('flex-1', 'bg-layer');
+    expect(overviewSurface).not.toHaveClass('max-w-[1200px]');
 
     expect(screen.getByText('Assistants')).toHaveAttribute(
       'href',
@@ -189,12 +197,8 @@ describe('Assistant overview header', () => {
       }),
     ).toBeVisible();
 
-    const toggle = within(checklist).getByRole('button', {
-      name: 'Toggle assistant deployment checklist',
-    });
-    expect(toggle).toHaveAttribute(
-      'title',
-      'Collapse or expand deployment setup',
+    const toggle = within(checklist).getByLabelText(
+      'Toggle assistant deployment checklist',
     );
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await user.click(toggle);
@@ -205,7 +209,23 @@ describe('Assistant overview header', () => {
         name: 'View deployment options',
       }),
     );
-    expect(mockGoToDeploymentAssistant).toHaveBeenCalledWith('assistant-1');
+    await user.click(
+      within(checklist).getByRole('button', {
+        name: 'Choose a deployment channel',
+      }),
+    );
+    await user.click(
+      within(checklist).getByRole('button', {
+        name: 'Configure deployment settings',
+      }),
+    );
+    await user.click(
+      within(checklist).getByRole('button', {
+        name: 'Enable your deployment',
+      }),
+    );
+    expect(mockGoToDeploymentAssistant).toHaveBeenCalledTimes(4);
+    expect(mockGoToDeploymentAssistant).toHaveBeenLastCalledWith('assistant-1');
 
     rerender(<Overview currentAssistant={makeAssistant()} />);
     expect(

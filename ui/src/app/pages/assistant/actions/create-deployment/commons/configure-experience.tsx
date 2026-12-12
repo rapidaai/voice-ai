@@ -1,16 +1,15 @@
 import { FC, ReactNode } from 'react';
-import { TextArea, Stack } from '@/app/components/ui/primitives';
+import { FormLabel, TextArea, Stack } from '@/app/components/ui/primitives';
 import {
   Button,
   ComboBox,
-  FormLabel,
   Slider,
   Toggletip,
   ToggletipActions,
   ToggletipButton,
   ToggletipContent,
   Toggle,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Information } from '@carbon/icons-react';
 import { useDocumentationUrl } from '@/theme/documentation-url';
 
@@ -88,9 +87,9 @@ export const ConfigureExperience: FC<{
     content: ReactNode,
     labelId?: string,
   ) => (
-    <div className="form-wrapper">
+    <div className="inline-flex w-fit items-center gap-1">
       <FormLabel id={labelId}>{label}</FormLabel>
-      <Toggletip align="bottom-left">
+      <Toggletip align="bottom-start">
         <ToggletipButton
           label={`${label} information`}
           title={`${label} information`}

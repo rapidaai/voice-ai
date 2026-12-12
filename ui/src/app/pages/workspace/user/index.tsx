@@ -1,21 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Helmet } from '@/app/components/app-shell/helmet';
-import { InviteOrganizationUserDialog } from '@/app/components/dialogs/workspace';
-import { InviteProjectUserDialog } from '@/app/components/dialogs/workspace';
-import { User } from '@rapidaai/react';
 import { useCurrentCredential } from '@/hooks/use-credential';
 import toast from 'react-hot-toast/headless';
-import { useRapidaStore } from '@/stores/app';
 import { useUserPageStore } from '@/stores/user';
 import { SingleUser } from '@/app/pages/workspace/user/single-user';
 import { Pagination, Text } from '@/app/components/ui/primitives';
-import {
-  Add,
-  Renew,
-  TrashCan,
-  UserAdmin,
-  UserMultiple,
-} from '@carbon/icons-react';
+import { Renew, UserMultiple } from '@carbon/icons-react';
 import {
   Table,
   TableHead,
@@ -23,47 +13,49 @@ import {
   TableHeader,
   TableBody,
   TableToolbar,
-  TableBatchAction,
   TableBatchActions,
   TableToolbarContent,
-  TableToolbarSearch,
   Button,
   DataTable,
   DataTableSkeleton,
   TableSelectRow,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import {
   PageHeader,
   PageHeaderStickyToolbar,
 } from '@/app/components/layout/page-header';
 import { TableSection } from '@/app/components/layout/sections/table-section';
-import { ConfirmDeleteDialog } from '@/app/components/dialogs/shared';
-import { deleteOrganizationUser, updateOrganizationUserRole } from '@/clients';
 import { EmptyState } from '@/app/components/ui/feedback';
+import {
+  UserQuerySearch,
+  type OrganizationUserSearchFilter,
+} from './user-query-search';
+import { Access, ConsoleAccess } from '@/access';
+import {
+  InviteOrganizationUserAction,
+  InviteProjectUserAction,
+  ManageOrganizationUserRolesAction,
+  RemoveOrganizationUserAction,
+} from './user-actions';
 
 const headers = [
   { key: 'id', header: 'ID' },
   { key: 'name', header: 'Name' },
   { key: 'email', header: 'Email' },
-  { key: 'role', header: 'Org Role' },
+  { key: 'role', header: 'Organization Roles' },
   { key: 'createdDate', header: 'Date Created' },
   { key: 'status', header: 'Status' },
 ];
 
 const skeletonHeaders = [{ key: 'select', header: '' }, ...headers];
 
-const fallbackErrorMessage =
-  'Unable to process your request. please try again later.';
-
 export function UserPage() {
-  const { showLoader, hideLoader } = useRapidaStore();
-  const [inviteOrganizationModalOpen, setInviteOrganizationModalOpen] =
-    useState(false);
-  const [userPendingProjectInvite, setUserPendingProjectInvite] =
-    useState<User | null>(null);
-  const [userPendingDelete, setUserPendingDelete] = useState<User | null>(null);
   const [isFetching, setIsFetching] = useState(true);
-  const { projectId, authId, token } = useCurrentCredential();
+  const [querySearchValue, setQuerySearchValue] = useState('');
+  const [searchFilters, setSearchFilters] = useState<
+    OrganizationUserSearchFilter[]
+  >([]);
+  const { organizationId, projectId, authId, token } = useCurrentCredential();
   const userActions = useUserPageStore();
 
   const onError = useCallback((err: string) => {
@@ -77,82 +69,48 @@ export function UserPage() {
 
   const getUsers = useCallback(() => {
     setIsFetching(true);
-    userActions.getAllUser(token, authId, projectId, onError, onSuccess);
-  }, [authId, onError, onSuccess, projectId, token, userActions.getAllUser]);
+    userActions.getAllUser(
+      token,
+      authId,
+      organizationId,
+      projectId,
+      onError,
+      onSuccess,
+    );
+  }, [
+    authId,
+    onError,
+    onSuccess,
+    organizationId,
+    projectId,
+    token,
+    userActions.getAllUser,
+  ]);
 
   useEffect(() => {
     getUsers();
   }, [getUsers, userActions.page, userActions.pageSize, userActions.criteria]);
 
-  const onDeleteOrganizationUser = async (user: User) => {
-    showLoader('overlay');
-
-    try {
-      const response = await deleteOrganizationUser({
-        userId: user.getId(),
-        auth: { token, userId: authId },
-      });
-      hideLoader();
-
-      const responseError = response.getError();
-      const message = responseError?.getHumanmessage() || fallbackErrorMessage;
-
-      if (response.getSuccess()) {
-        setUserPendingDelete(null);
-        toast.success('The user was deleted from the organization.');
-        getUsers();
-        return;
-      }
-
-      toast.error(message);
-    } catch (err: any) {
-      hideLoader();
-      toast.error(err?.message || fallbackErrorMessage);
-    }
-  };
-
-  const onUpdateOrganizationRole = async (
-    user: User,
-    organizationRole: string,
-  ) => {
-    showLoader('overlay');
-
-    try {
-      const response = await updateOrganizationUserRole({
-        userId: user.getId(),
-        organizationRole,
-        auth: { token, userId: authId },
-      });
-      hideLoader();
-
-      const responseError = response.getError();
-      const message = responseError?.getHumanmessage() || fallbackErrorMessage;
-
-      if (response.getSuccess()) {
-        toast.success(
-          organizationRole === 'admin'
-            ? 'The user was promoted to admin.'
-            : 'The user was changed to member.',
-        );
-        getUsers();
-        return;
-      }
-
-      toast.error(message);
-    } catch (err: any) {
-      hideLoader();
-      toast.error(err?.message || fallbackErrorMessage);
-    }
-  };
-
   const tableRows = userActions.users.map(user => ({
     id: user.getId(),
     name: user.getName(),
     email: user.getEmail(),
-    role: user.getRole(),
+    role: user
+      .getOrganizationrolesList()
+      .map(role => role.getName())
+      .join(', '),
     createdDate: user.getCreateddate()?.toString() || '',
     status: user.getStatus?.() || '',
   }));
+  const visibleTableRows = tableRows.filter(row =>
+    searchFilters.every(filter => {
+      const currentValue = String(row[filter.key] || '').toLowerCase();
+      const expectedValue = filter.value.toLowerCase();
+      return filter.logic === 'contains'
+        ? currentValue.includes(expectedValue)
+        : currentValue === expectedValue;
+    }),
+  );
 
   return (
     <div
@@ -170,18 +128,16 @@ export function UserPage() {
         description="Manage organization access, roles, and project collaboration for your team."
         contextualActions={
           <Text variant="label-01" className="text-muted tabular-nums">
-            {userActions.users.length} of {userActions.totalCount}
+            {visibleTableRows.length} of {userActions.totalCount}
           </Text>
         }
         pageActions={
-          <Button
-            className="w-full md:w-auto"
-            size="md"
-            renderIcon={Add}
-            onClick={() => setInviteOrganizationModalOpen(true)}
-          >
-            Invite user
-          </Button>
+          <Access requirements={[ConsoleAccess.organization.members.invite]}>
+            <InviteOrganizationUserAction
+              variant="header"
+              onCompleted={getUsers}
+            />
+          </Access>
         }
       />
       {isFetching ? (
@@ -198,7 +154,7 @@ export function UserPage() {
         </TableSection>
       ) : (
         <TableSection className="min-h-0 bg-surface">
-          <DataTable rows={tableRows} headers={headers} radio>
+          <DataTable rows={visibleTableRows} headers={headers} radio>
             {({
               rows,
               headers: tableHeaders,
@@ -209,7 +165,6 @@ export function UserPage() {
               getSelectionProps,
               getTableProps,
               getToolbarProps,
-              onInputChange,
             }) => {
               const batchActionProps = getBatchActionProps();
               const selectedUser = selectedRows[0]
@@ -217,16 +172,9 @@ export function UserPage() {
                     user => user.getId() === selectedRows[0].id,
                   )
                 : undefined;
-              const selectedOrganizationRole = selectedUser
-                ?.getRole()
-                ?.toLowerCase();
-              const nextOrganizationRole =
-                selectedOrganizationRole === 'member'
-                  ? 'admin'
-                  : selectedOrganizationRole === 'admin'
-                    ? 'member'
-                    : null;
-
+              const selectedUserIsOwner = selectedUser
+                ?.getOrganizationrolesList()
+                .some(role => role.getRoledefinitionid() === '101');
               return (
                 <>
                   <PageHeaderStickyToolbar>
@@ -236,53 +184,53 @@ export function UserPage() {
                           {...batchActionProps}
                           shouldShowBatchActions
                         >
-                          <TableBatchAction
-                            renderIcon={Add}
-                            iconDescription="Invite to project"
-                            onClick={() => {
-                              setUserPendingProjectInvite(selectedUser);
-                              batchActionProps.onCancel();
-                            }}
+                          <Access
+                            requirements={[
+                              ConsoleAccess.organization.access.manage,
+                            ]}
                           >
-                            Invite to project
-                          </TableBatchAction>
-                          {nextOrganizationRole && (
-                            <TableBatchAction
-                              renderIcon={UserAdmin}
-                              iconDescription={
-                                nextOrganizationRole === 'admin'
-                                  ? 'Make admin'
-                                  : 'Make member'
-                              }
-                              onClick={() => {
-                                onUpdateOrganizationRole(
-                                  selectedUser,
-                                  nextOrganizationRole,
-                                );
-                                batchActionProps.onCancel();
-                              }}
+                            <InviteProjectUserAction
+                              user={selectedUser}
+                              onActionStart={batchActionProps.onCancel}
+                              onCompleted={getUsers}
+                            />
+                          </Access>
+                          {!selectedUserIsOwner && (
+                            <Access
+                              requirements={[
+                                ConsoleAccess.organization.access.manage,
+                              ]}
                             >
-                              {nextOrganizationRole === 'admin'
-                                ? 'Make admin'
-                                : 'Make member'}
-                            </TableBatchAction>
+                              <ManageOrganizationUserRolesAction
+                                user={selectedUser}
+                                onActionStart={batchActionProps.onCancel}
+                                onCompleted={getUsers}
+                              />
+                            </Access>
                           )}
-                          <TableBatchAction
-                            renderIcon={TrashCan}
-                            iconDescription="Delete"
-                            onClick={() => {
-                              setUserPendingDelete(selectedUser);
-                              batchActionProps.onCancel();
-                            }}
-                          >
-                            Delete
-                          </TableBatchAction>
+                          {!selectedUserIsOwner && (
+                            <Access
+                              requirements={[
+                                ConsoleAccess.organization.members.remove,
+                              ]}
+                            >
+                              <RemoveOrganizationUserAction
+                                user={selectedUser}
+                                onActionStart={batchActionProps.onCancel}
+                                onCompleted={getUsers}
+                              />
+                            </Access>
+                          )}
                         </TableBatchActions>
                       )}
                       <TableToolbarContent>
-                        <TableToolbarSearch
-                          placeholder="Search users..."
-                          onChange={onInputChange}
+                        <UserQuerySearch
+                          value={querySearchValue}
+                          onChange={setQuerySearchValue}
+                          onApply={filters => {
+                            userActions.setPage(1);
+                            setSearchFilters(filters);
+                          }}
                         />
                         <Button
                           hasIconOnly
@@ -296,7 +244,7 @@ export function UserPage() {
                     </TableToolbar>
                   </PageHeaderStickyToolbar>
 
-                  {userActions.users.length > 0 ? (
+                  {visibleTableRows.length > 0 ? (
                     <>
                       <div className="shrink-0 overflow-x-auto">
                         <Table {...getTableProps()} className="min-w-max">
@@ -352,14 +300,31 @@ export function UserPage() {
                     </>
                   ) : (
                     <div className="flex flex-1 items-center justify-center">
-                      <EmptyState
-                        icon={UserMultiple}
-                        title="No organization users"
-                        subtitle="Invite teammates to collaborate on projects and manage organization access."
-                        action="Invite user"
-                        actionIcon={Add}
-                        onAction={() => setInviteOrganizationModalOpen(true)}
-                      />
+                      {searchFilters.length > 0 ? (
+                        <EmptyState
+                          icon={UserMultiple}
+                          title="No users found"
+                          subtitle="No users match your current filters."
+                        />
+                      ) : (
+                        <Access
+                          requirements={[
+                            ConsoleAccess.organization.members.invite,
+                          ]}
+                          fallback={
+                            <EmptyState
+                              icon={UserMultiple}
+                              title="No organization users"
+                              subtitle="No users are available in this organization."
+                            />
+                          }
+                        >
+                          <InviteOrganizationUserAction
+                            variant="empty"
+                            onCompleted={getUsers}
+                          />
+                        </Access>
+                      )}
                     </div>
                   )}
                 </>
@@ -368,48 +333,6 @@ export function UserPage() {
           </DataTable>
         </TableSection>
       )}
-      <InviteOrganizationUserDialog
-        modalOpen={inviteOrganizationModalOpen}
-        setModalOpen={setInviteOrganizationModalOpen}
-        onSuccess={() => {
-          getUsers();
-        }}
-      />
-      <InviteProjectUserDialog
-        modalOpen={Boolean(userPendingProjectInvite)}
-        setModalOpen={open => {
-          if (!open) {
-            setUserPendingProjectInvite(null);
-          }
-        }}
-        user={userPendingProjectInvite}
-        onSuccess={() => {
-          setUserPendingProjectInvite(null);
-          getUsers();
-        }}
-      />
-      <ConfirmDeleteDialog
-        showing={Boolean(userPendingDelete)}
-        title="Delete user"
-        content={
-          userPendingDelete
-            ? `This will delete "${userPendingDelete.getEmail()}" from the organization. Type the email to confirm.`
-            : ''
-        }
-        objectName={userPendingDelete?.getEmail() || ''}
-        confirmText="Delete user"
-        onConfirm={() => {
-          if (userPendingDelete) {
-            onDeleteOrganizationUser(userPendingDelete);
-          }
-        }}
-        onCancel={() => {
-          setUserPendingDelete(null);
-        }}
-        onClose={() => {
-          setUserPendingDelete(null);
-        }}
-      />
     </div>
   );
 }

@@ -1,35 +1,47 @@
 import { FlexBox } from '@/app/components/layout/container/flex-box';
 
+import { typographyClassNames } from '@/app/components/ui/primitives';
+
 export function TermsPage() {
   return (
     <FlexBox>
       <div className="relative mx-auto pt-20 pb-24 max-w-6xl px-8 md:px-20">
-        <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">
+        <h1 className={`${typographyClassNames['heading-06']}`}>
           Terms of Service
         </h1>
-        <p className="mt-4 text-base leading-7">Last updated on July 2, 2024</p>
+        <p className={`${typographyClassNames['body-02']} mt-4`}>
+          Last updated on July 2, 2024
+        </p>
         <main>
           <article className="relative mt-10 prose prose-base max-w-none! !text-foreground prose-headings:text-foreground prose-p:text-foreground prose-li:text-foreground prose-strong:text-foreground prose-a:text-link prose-hr:border-border-subtle">
-            <p className="text-lg">
+            <p className={`${typographyClassNames['body-02']}`}>
               These Terms of Service ("Terms") govern your access to and use of
               the Rapida.AI platform ("Platform"). By accessing or using the
               Platform, you agree to be bound by these Terms.
             </p>
             <section id="definitions">
               <div className="mt-10 space-y-4">
-                <h3 className="text-2xl font-semibold mb-2">Definitions</h3>
-                <div className="text-lg">
-                  <h3 className="text-lg">1. Customer</h3>
+                <h3 className={`${typographyClassNames['heading-04']} mb-2`}>
+                  Definitions
+                </h3>
+                <div className={`${typographyClassNames['body-02']}`}>
+                  <h3 className={`${typographyClassNames['heading-03']}`}>
+                    1. Customer
+                  </h3>
                   "Customer" means the business entity that has registered for
                   an account on the Platform.
                 </div>
-                <div className="text-lg">
-                  <h3 className="text-lg">2. Content</h3>
+                <div className={`${typographyClassNames['body-02']}`}>
+                  <h3 className={`${typographyClassNames['heading-03']}`}>
+                    2. Content
+                  </h3>
                   "Content" means any data, text, code, images, or other
                   materials uploaded to or submitted through the Platform.
                 </div>
-                <div className="text-lg">
-                  <h3 className="text-lg">3. Service</h3>
+                <div className={`${typographyClassNames['body-02']}`}>
+                  <h3 className={`${typographyClassNames['heading-03']}`}>
+                    3. Service
+                  </h3>
                   "Service" means the Rapida.AI platform, including all features
                   and functionalities.
                 </div>
@@ -37,10 +49,10 @@ export function TermsPage() {
             </section>
             <section id="account-creation">
               <div className="mt-10 space-y-4">
-                <h3 className="text-2xl font-semibold mb-2">
+                <h3 className={`${typographyClassNames['heading-04']} mb-2`}>
                   Account Creation
                 </h3>
-                <div className="text-lg">
+                <div className={`${typographyClassNames['body-02']}`}>
                   <p>
                     You must be a business entity to create an account on the
                     Platform.
@@ -59,10 +71,10 @@ export function TermsPage() {
             </section>
             <section id="use-of-the-service">
               <div className="mt-10 space-y-4">
-                <h3 className="text-2xl font-semibold mb-2">
+                <h3 className={`${typographyClassNames['heading-04']} mb-2`}>
                   Use of the Service
                 </h3>
-                <div className="text-lg">
+                <div className={`${typographyClassNames['body-02']}`}>
                   <p>
                     You may only use the Service for business purposes and in
                     accordance with these Terms.
@@ -88,10 +100,10 @@ export function TermsPage() {
             </section>
             <section id="intellectual-property">
               <div className="mt-10 space-y-4">
-                <h3 className="text-2xl font-semibold mb-2">
+                <h3 className={`${typographyClassNames['heading-04']} mb-2`}>
                   Intellectual Property
                 </h3>
-                <div className="text-lg">
+                <div className={`${typographyClassNames['body-02']}`}>
                   <p>
                     Rapida.AI owns all intellectual property rights in and to
                     the Platform.
@@ -112,10 +124,10 @@ export function TermsPage() {
             </section>
             <section id="third-party-services">
               <div className="mt-10 space-y-4">
-                <h3 className="text-2xl font-semibold mb-2">
+                <h3 className={`${typographyClassNames['heading-04']} mb-2`}>
                   Third-Party Services
                 </h3>
-                <div className="text-lg">
+                <div className={`${typographyClassNames['body-02']}`}>
                   <p>
                     The Platform may integrate with or link to third-party
                     services. You acknowledge that your use of these third-party
@@ -126,8 +138,10 @@ export function TermsPage() {
             </section>
             <section id="disclaimers">
               <div className="mt-10 space-y-4">
-                <h3 className="text-2xl font-semibold mb-2">Disclaimers</h3>
-                <div className="text-lg">
+                <h3 className={`${typographyClassNames['heading-04']} mb-2`}>
+                  Disclaimers
+                </h3>
+                <div className={`${typographyClassNames['body-02']}`}>
                   <p>
                     THE SERVICE IS PROVIDED "AS IS" AND "AS AVAILABLE" WITHOUT
                     WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
@@ -139,10 +153,10 @@ export function TermsPage() {
             </section>
             <section id="limitation-of-liability">
               <div className="mt-10 space-y-4">
-                <h3 className="text-2xl font-semibold mb-2">
+                <h3 className={`${typographyClassNames['heading-04']} mb-2`}>
                   Limitation of Liability
                 </h3>
-                <div className="text-lg">
+                <div className={`${typographyClassNames['body-02']}`}>
                   <p>
                     RAPIDA.AI SHALL NOT BE LIABLE FOR ANY DIRECT, INDIRECT,
                     INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES
@@ -155,10 +169,10 @@ export function TermsPage() {
             </section>
             <section id="term-and-termination">
               <div className="mt-10 space-y-4">
-                <h3 className="text-2xl font-semibold mb-2">
+                <h3 className={`${typographyClassNames['heading-04']} mb-2`}>
                   Term and Termination
                 </h3>
-                <div className="text-lg">
+                <div className={`${typographyClassNames['body-02']}`}>
                   <p>
                     These Terms will remain in effect until terminated by either
                     you or Rapida.AI.
@@ -176,8 +190,10 @@ export function TermsPage() {
             </section>
             <section id="governing-law">
               <div className="mt-10 space-y-4">
-                <h3 className="text-2xl font-semibold mb-2">Governing Law</h3>
-                <div className="text-lg">
+                <h3 className={`${typographyClassNames['heading-04']} mb-2`}>
+                  Governing Law
+                </h3>
+                <div className={`${typographyClassNames['body-02']}`}>
                   <p>
                     These Terms will be governed by and construed in accordance
                     with the laws of the State of [Insert State], without regard
@@ -188,10 +204,10 @@ export function TermsPage() {
             </section>
             <section id="dispute-resolution">
               <div className="mt-10 space-y-4">
-                <h3 className="text-2xl font-semibold mb-2">
+                <h3 className={`${typographyClassNames['heading-04']} mb-2`}>
                   Dispute Resolution
                 </h3>
-                <div className="text-lg">
+                <div className={`${typographyClassNames['body-02']}`}>
                   <p>
                     Any dispute arising out of or relating to these Terms will
                     be resolved by binding arbitration in accordance with the
@@ -203,10 +219,10 @@ export function TermsPage() {
             </section>
             <section id="entire-agreement">
               <div className="mt-10 space-y-4">
-                <h3 className="text-2xl font-semibold mb-2">
+                <h3 className={`${typographyClassNames['heading-04']} mb-2`}>
                   Entire Agreement
                 </h3>
-                <div className="text-lg">
+                <div className={`${typographyClassNames['body-02']}`}>
                   <p>
                     These Terms constitute the entire agreement between you and
                     Rapida.AI with respect to the subject matter hereof and
@@ -218,8 +234,10 @@ export function TermsPage() {
             </section>
             <section id="severability">
               <div className="mt-10 space-y-4">
-                <h3 className="text-2xl font-semibold mb-2">Severability</h3>
-                <div className="text-lg">
+                <h3 className={`${typographyClassNames['heading-04']} mb-2`}>
+                  Severability
+                </h3>
+                <div className={`${typographyClassNames['body-02']}`}>
                   <p>
                     If any provision of these Terms is held to be invalid or
                     unenforceable, such provision will be struck and the
@@ -230,8 +248,10 @@ export function TermsPage() {
             </section>
             <section id="waiver">
               <div className="mt-10 space-y-4">
-                <h3 className="text-2xl font-semibold mb-2">Waiver</h3>
-                <div className="text-lg">
+                <h3 className={`${typographyClassNames['heading-04']} mb-2`}>
+                  Waiver
+                </h3>
+                <div className={`${typographyClassNames['body-02']}`}>
                   <p>
                     No waiver of any provision of these Terms will be deemed a
                     further or continuing waiver of such provision or any other
@@ -242,8 +262,10 @@ export function TermsPage() {
             </section>
             <section id="amendment">
               <div className="mt-10 space-y-4">
-                <h3 className="text-2xl font-semibold mb-2">Amendment</h3>
-                <div className="text-lg">
+                <h3 className={`${typographyClassNames['heading-04']} mb-2`}>
+                  Amendment
+                </h3>
+                <div className={`${typographyClassNames['body-02']}`}>
                   <p>
                     Rapida.AI may amend these Terms at any time by posting the
                     amended Terms on the Platform. You are responsible for
@@ -256,8 +278,10 @@ export function TermsPage() {
             </section>
             <section id="contact-us">
               <div className="mt-10 space-y-4">
-                <h3 className="text-2xl font-semibold mb-2">Contact Us</h3>
-                <div className="text-lg">
+                <h3 className={`${typographyClassNames['heading-04']} mb-2`}>
+                  Contact Us
+                </h3>
+                <div className={`${typographyClassNames['body-02']}`}>
                   <p>
                     If you have any questions about these Terms, please contact
                     us at{' '}

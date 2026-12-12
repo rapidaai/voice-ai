@@ -56,7 +56,13 @@ func NewStore(postgres connectors.PostgresConnector, logger commons.Logger) Stor
 }
 
 func (s *postgresStore) Save(ctx context.Context, cc *CallContext) (string, error) {
-	if cc.ContextID == "" {
+	if cc == nil {
+		return "", fmt.Errorf("failed to save call context: context is required")
+	}
+	if _, err := cc.ToAuthentication(); err != nil {
+		return "", fmt.Errorf("failed to save call context: invalid authentication: %w", err)
+	}
+	if cc.Provider != "sip" || cc.ContextID == "" {
 		cc.ContextID = uuid.New().String()
 	}
 	cc.Status = StatusPending
@@ -76,7 +82,7 @@ func (s *postgresStore) Get(ctx context.Context, contextID string) (*CallContext
 	db := s.postgres.DB(ctx)
 	var cc CallContext
 	if err := db.Where("context_id = ?", contextID).First(&cc).Error; err != nil {
-		return nil, fmt.Errorf("call context not found: %s: %w", contextID, err)
+		return nil, fmt.Errorf("call context not found: %w", err)
 	}
 	return &cc, nil
 }

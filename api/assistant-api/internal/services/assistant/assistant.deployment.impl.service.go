@@ -13,10 +13,10 @@ import (
 	"github.com/rapidaai/api/assistant-api/config"
 	internal_assistant_entity "github.com/rapidaai/api/assistant-api/internal/entity/assistants"
 	internal_services "github.com/rapidaai/api/assistant-api/internal/services"
+	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/pkg/connectors"
 	gorm_models "github.com/rapidaai/pkg/models/gorm"
-	"github.com/rapidaai/pkg/types"
 	type_enums "github.com/rapidaai/pkg/types/enums"
 	"github.com/rapidaai/protos"
 	"gorm.io/gorm"
@@ -41,7 +41,7 @@ func NewAssistantDeploymentService(cfg *config.AssistantConfig,
 
 func (eService assistantDeploymentService) CreateWebPluginDeployment(
 	ctx context.Context,
-	auth *types.Authentication,
+	auth authentication.Principal,
 	assistantId uint64,
 	greeting, mistake *string,
 	unclearInputTimeout *float64, unclearInputMessage *string,
@@ -52,15 +52,15 @@ func (eService assistantDeploymentService) CreateWebPluginDeployment(
 	suggestion []string,
 	inputAudio, outputAudio *protos.DeploymentAudioProvider,
 ) (*internal_assistant_entity.AssistantWebPluginDeployment, error) {
-
+	tenant := auth.Tenant()
 	db := eService.postgres.DB(ctx)
 	deployment := &internal_assistant_entity.AssistantWebPluginDeployment{
 		AssistantDeploymentBehavior: internal_assistant_entity.AssistantDeploymentBehavior{
 			AssistantDeployment: internal_assistant_entity.AssistantDeployment{
 				Mutable: gorm_models.Mutable{
 					Status:           type_enums.RECORD_ACTIVE,
-					CreatedActorType: auth.Actor().Type.String(),
-					CreatedActorID:   auth.Actor().ID,
+					CreatedActorType: string(auth.Caller().Type),
+					CreatedActorID:   auth.Caller().ID,
 				},
 				AssistantId: assistantId,
 			},
@@ -77,30 +77,42 @@ func (eService assistantDeploymentService) CreateWebPluginDeployment(
 		Suggestion: suggestion,
 	}
 
-	if err := eService.archiveDeploymentRecords(ctx, db, auth, &internal_assistant_entity.AssistantWebPluginDeployment{}, assistantId); err != nil {
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var assistant internal_assistant_entity.Assistant
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND organization_id = ? AND project_id = ? AND status = ?", assistantId, tenant.OrganizationID, tenant.ProjectID, type_enums.RECORD_ACTIVE).
+			Take(&assistant).Error; err != nil {
+			return err
+		}
+		txCtx := connectors.WithPostgresTx(ctx, tx)
+		if err := eService.archiveDeploymentRecords(txCtx, tx, auth, &internal_assistant_entity.AssistantWebPluginDeployment{}, assistantId); err != nil {
+			return err
+		}
+		if err := tx.Create(deployment).Error; err != nil {
+			return err
+		}
+		if inputAudio != nil {
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, deployment.Id, "input", inputAudio); err != nil {
+				return err
+			}
+		}
+		if outputAudio != nil {
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, deployment.Id, "output", outputAudio); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		eService.logger.Errorf("unable to create web plugin deployment for assistant with error %v", err)
 		return nil, err
 	}
-
-	tx := db.Create(deployment)
-	if tx.Error != nil {
-		eService.logger.Errorf("unable to create web plugin deployment for assistant wiht error %v", tx.Error)
-		return nil, tx.Error
-	}
-
-	//
-	if inputAudio != nil {
-		eService.createAssistantDeploymentAudio(ctx, auth, deployment.Id, "input", inputAudio)
-	}
-	if outputAudio != nil {
-		eService.createAssistantDeploymentAudio(ctx, auth, deployment.Id, "output", outputAudio)
-	}
-
 	return deployment, nil
 }
 
 func (eService assistantDeploymentService) createAssistantDeploymentAudio(
 	ctx context.Context,
-	auth *types.Authentication, deploymentId uint64,
+	auth authentication.Principal, deploymentId uint64,
 	audioType string,
 	audioConfig *protos.DeploymentAudioProvider) (*internal_assistant_entity.AssistantDeploymentAudio, error) {
 
@@ -108,8 +120,8 @@ func (eService assistantDeploymentService) createAssistantDeploymentAudio(
 	deployment := &internal_assistant_entity.AssistantDeploymentAudio{
 		Mutable: gorm_models.Mutable{
 			Status:           type_enums.RecordState(audioConfig.GetStatus()),
-			CreatedActorType: auth.Actor().Type.String(),
-			CreatedActorID:   auth.Actor().ID,
+			CreatedActorType: string(auth.Caller().Type),
+			CreatedActorID:   auth.Caller().ID,
 		},
 		AudioType:             audioType,
 		AssistantDeploymentId: deploymentId,
@@ -131,8 +143,8 @@ func (eService assistantDeploymentService) createAssistantDeploymentAudio(
 			AssistantDeploymentAudioId: deployment.Id,
 			Mutable: gorm_models.Mutable{
 				Status:           type_enums.RecordState(audioConfig.GetStatus()),
-				CreatedActorType: auth.Actor().Type.String(),
-				CreatedActorID:   auth.Actor().ID,
+				CreatedActorType: string(auth.Caller().Type),
+				CreatedActorID:   auth.Caller().ID,
 			},
 			Metadata: gorm_models.Metadata{
 				Key:   v.GetKey(),
@@ -145,8 +157,8 @@ func (eService assistantDeploymentService) createAssistantDeploymentAudio(
 		DoUpdates: append(clause.AssignmentColumns([]string{
 			"value",
 		}),
-			clause.Assignment{Column: clause.Column{Name: "updated_actor_type"}, Value: auth.Actor().Type.String()},
-			clause.Assignment{Column: clause.Column{Name: "updated_actor_id"}, Value: auth.Actor().ID},
+			clause.Assignment{Column: clause.Column{Name: "updated_actor_type"}, Value: string(auth.Caller().Type)},
+			clause.Assignment{Column: clause.Column{Name: "updated_actor_id"}, Value: auth.Caller().ID},
 		),
 	}).Create(audioDeploymentOptions)
 	if tx.Error != nil {
@@ -158,7 +170,7 @@ func (eService assistantDeploymentService) createAssistantDeploymentAudio(
 
 func (eService assistantDeploymentService) CreateDebuggerDeployment(
 	ctx context.Context,
-	auth *types.Authentication,
+	auth authentication.Principal,
 	assistantId uint64,
 	greeting, mistake *string,
 	unclearInputTimeout *float64, unclearInputMessage *string,
@@ -168,15 +180,15 @@ func (eService assistantDeploymentService) CreateDebuggerDeployment(
 	IdleTimeoutMessage *string, maxSessionDuration *uint64,
 	inputAudio, outputAudio *protos.DeploymentAudioProvider,
 ) (*internal_assistant_entity.AssistantDebuggerDeployment, error) {
-
+	tenant := auth.Tenant()
 	db := eService.postgres.DB(ctx)
 	deployment := &internal_assistant_entity.AssistantDebuggerDeployment{
 		AssistantDeploymentBehavior: internal_assistant_entity.AssistantDeploymentBehavior{
 			AssistantDeployment: internal_assistant_entity.AssistantDeployment{
 				Mutable: gorm_models.Mutable{
 					Status:           type_enums.RECORD_ACTIVE,
-					CreatedActorType: auth.Actor().Type.String(),
-					CreatedActorID:   auth.Actor().ID,
+					CreatedActorType: string(auth.Caller().Type),
+					CreatedActorID:   auth.Caller().ID,
 				},
 				AssistantId: assistantId,
 			},
@@ -192,28 +204,42 @@ func (eService assistantDeploymentService) CreateDebuggerDeployment(
 		},
 	}
 
-	if err := eService.archiveDeploymentRecords(ctx, db, auth, &internal_assistant_entity.AssistantDebuggerDeployment{}, assistantId); err != nil {
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var assistant internal_assistant_entity.Assistant
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND organization_id = ? AND project_id = ? AND status = ?", assistantId, tenant.OrganizationID, tenant.ProjectID, type_enums.RECORD_ACTIVE).
+			Take(&assistant).Error; err != nil {
+			return err
+		}
+		txCtx := connectors.WithPostgresTx(ctx, tx)
+		if err := eService.archiveDeploymentRecords(txCtx, tx, auth, &internal_assistant_entity.AssistantDebuggerDeployment{}, assistantId); err != nil {
+			return err
+		}
+		if err := tx.Create(deployment).Error; err != nil {
+			return err
+		}
+		if inputAudio != nil {
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, deployment.Id, "input", inputAudio); err != nil {
+				return err
+			}
+		}
+		if outputAudio != nil {
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, deployment.Id, "output", outputAudio); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		eService.logger.Errorf("unable to create debugger deployment for assistant with error %v", err)
 		return nil, err
 	}
-
-	tx := db.Create(deployment)
-	if tx.Error != nil {
-		eService.logger.Errorf("unable to create web plugin deployment for assistant wiht error %v", tx.Error)
-		return nil, tx.Error
-	}
-	if inputAudio != nil {
-		eService.createAssistantDeploymentAudio(ctx, auth, deployment.Id, "input", inputAudio)
-	}
-	if outputAudio != nil {
-		eService.createAssistantDeploymentAudio(ctx, auth, deployment.Id, "output", outputAudio)
-	}
-
 	return deployment, nil
 }
 
 func (eService assistantDeploymentService) CreateApiDeployment(
 	ctx context.Context,
-	auth *types.Authentication,
+	auth authentication.Principal,
 	assistantId uint64,
 	greeting, mistake *string,
 	unclearInputTimeout *float64, unclearInputMessage *string,
@@ -223,15 +249,15 @@ func (eService assistantDeploymentService) CreateApiDeployment(
 	IdleTimeoutMessage *string, maxSessionDuration *uint64,
 	inputAudio, outputAudio *protos.DeploymentAudioProvider,
 ) (*internal_assistant_entity.AssistantApiDeployment, error) {
-
+	tenant := auth.Tenant()
 	db := eService.postgres.DB(ctx)
 	deployment := &internal_assistant_entity.AssistantApiDeployment{
 		AssistantDeploymentBehavior: internal_assistant_entity.AssistantDeploymentBehavior{
 			AssistantDeployment: internal_assistant_entity.AssistantDeployment{
 				Mutable: gorm_models.Mutable{
 					Status:           type_enums.RECORD_ACTIVE,
-					CreatedActorType: auth.Actor().Type.String(),
-					CreatedActorID:   auth.Actor().ID,
+					CreatedActorType: string(auth.Caller().Type),
+					CreatedActorID:   auth.Caller().ID,
 				},
 				AssistantId: assistantId,
 			},
@@ -247,28 +273,42 @@ func (eService assistantDeploymentService) CreateApiDeployment(
 		},
 	}
 
-	if err := eService.archiveDeploymentRecords(ctx, db, auth, &internal_assistant_entity.AssistantApiDeployment{}, assistantId); err != nil {
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var assistant internal_assistant_entity.Assistant
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND organization_id = ? AND project_id = ? AND status = ?", assistantId, tenant.OrganizationID, tenant.ProjectID, type_enums.RECORD_ACTIVE).
+			Take(&assistant).Error; err != nil {
+			return err
+		}
+		txCtx := connectors.WithPostgresTx(ctx, tx)
+		if err := eService.archiveDeploymentRecords(txCtx, tx, auth, &internal_assistant_entity.AssistantApiDeployment{}, assistantId); err != nil {
+			return err
+		}
+		if err := tx.Create(deployment).Error; err != nil {
+			return err
+		}
+		if inputAudio != nil {
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, deployment.Id, "input", inputAudio); err != nil {
+				return err
+			}
+		}
+		if outputAudio != nil {
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, deployment.Id, "output", outputAudio); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		eService.logger.Errorf("unable to create API deployment for assistant with error %v", err)
 		return nil, err
 	}
-
-	tx := db.Create(deployment)
-	if tx.Error != nil {
-		eService.logger.Errorf("unable to create web plugin deployment for assistant wiht error %v", tx.Error)
-		return nil, tx.Error
-	}
-	if inputAudio != nil {
-		eService.createAssistantDeploymentAudio(ctx, auth, deployment.Id, "input", inputAudio)
-	}
-	if outputAudio != nil {
-		eService.createAssistantDeploymentAudio(ctx, auth, deployment.Id, "output", outputAudio)
-	}
-
 	return deployment, nil
 }
 
 func (eService assistantDeploymentService) CreateWhatsappDeployment(
 	ctx context.Context,
-	auth *types.Authentication,
+	auth authentication.Principal,
 	assistantId uint64,
 	greeting, mistake *string,
 	unclearInputTimeout *float64, unclearInputMessage *string,
@@ -279,15 +319,15 @@ func (eService assistantDeploymentService) CreateWhatsappDeployment(
 	whatsappProvider string,
 	whatsappOptions []*protos.Metadata,
 ) (*internal_assistant_entity.AssistantWhatsappDeployment, error) {
-
+	tenant := auth.Tenant()
 	db := eService.postgres.DB(ctx)
 	deployment := &internal_assistant_entity.AssistantWhatsappDeployment{
 		AssistantDeploymentBehavior: internal_assistant_entity.AssistantDeploymentBehavior{
 			AssistantDeployment: internal_assistant_entity.AssistantDeployment{
 				Mutable: gorm_models.Mutable{
 					Status:           type_enums.RECORD_ACTIVE,
-					CreatedActorType: auth.Actor().Type.String(),
-					CreatedActorID:   auth.Actor().ID,
+					CreatedActorType: string(auth.Caller().Type),
+					CreatedActorID:   auth.Caller().ID,
 				},
 				AssistantId: assistantId,
 			},
@@ -306,55 +346,53 @@ func (eService assistantDeploymentService) CreateWhatsappDeployment(
 		},
 	}
 
-	if err := eService.archiveDeploymentRecords(ctx, db, auth, &internal_assistant_entity.AssistantWhatsappDeployment{}, assistantId); err != nil {
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var assistant internal_assistant_entity.Assistant
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND organization_id = ? AND project_id = ? AND status = ?", assistantId, tenant.OrganizationID, tenant.ProjectID, type_enums.RECORD_ACTIVE).
+			Take(&assistant).Error; err != nil {
+			return err
+		}
+		txCtx := connectors.WithPostgresTx(ctx, tx)
+		if err := eService.archiveDeploymentRecords(txCtx, tx, auth, &internal_assistant_entity.AssistantWhatsappDeployment{}, assistantId); err != nil {
+			return err
+		}
+		if err := tx.Create(deployment).Error; err != nil {
+			return err
+		}
+		if len(whatsappOptions) == 0 {
+			return nil
+		}
+		whatsappOpts := make([]*internal_assistant_entity.AssistantDeploymentWhatsappOption, 0, len(whatsappOptions))
+		for _, v := range whatsappOptions {
+			whatsappOpts = append(whatsappOpts, &internal_assistant_entity.AssistantDeploymentWhatsappOption{
+				AssistantDeploymentWhatsappId: deployment.Id,
+				Mutable: gorm_models.Mutable{
+					Status:           type_enums.RECORD_ACTIVE,
+					CreatedActorType: string(auth.Caller().Type),
+					CreatedActorID:   auth.Caller().ID,
+				},
+				Metadata: gorm_models.Metadata{Key: v.GetKey(), Value: v.GetValue()},
+			})
+		}
+		return tx.Clauses(clause.OnConflict{
+			Columns: []clause.Column{{Name: "assistant_deployment_whatsapp_id"}, {Name: "key"}},
+			DoUpdates: append(clause.AssignmentColumns([]string{"value"}),
+				clause.Assignment{Column: clause.Column{Name: "updated_actor_type"}, Value: string(auth.Caller().Type)},
+				clause.Assignment{Column: clause.Column{Name: "updated_actor_id"}, Value: auth.Caller().ID},
+			),
+		}).Create(whatsappOpts).Error
+	})
+	if err != nil {
+		eService.logger.Errorf("unable to create WhatsApp deployment for assistant with error %v", err)
 		return nil, err
-	}
-
-	// TODO: Persist the deployment to the database
-	tx := db.Create(deployment)
-	if tx.Error != nil {
-		eService.logger.Errorf("unable to create web plugin deployment for assistant wiht error %v", tx.Error)
-		return nil, tx.Error
-	}
-
-	if len(whatsappOptions) == 0 {
-		return deployment, nil
-	}
-
-	whatsappOpts := make([]*internal_assistant_entity.AssistantDeploymentWhatsappOption, 0)
-	for _, v := range whatsappOptions {
-		whatsappOpts = append(whatsappOpts, &internal_assistant_entity.AssistantDeploymentWhatsappOption{
-			AssistantDeploymentWhatsappId: deployment.Id,
-			Mutable: gorm_models.Mutable{
-				Status:           type_enums.RECORD_ACTIVE,
-				CreatedActorType: auth.Actor().Type.String(),
-				CreatedActorID:   auth.Actor().ID,
-			},
-			Metadata: gorm_models.Metadata{
-				Key:   v.GetKey(),
-				Value: v.GetValue(),
-			},
-		})
-	}
-	tx = db.Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "assistant_deployment_whatsapp_id"}, {Name: "key"}},
-		DoUpdates: append(clause.AssignmentColumns([]string{
-			"value",
-		}),
-			clause.Assignment{Column: clause.Column{Name: "updated_actor_type"}, Value: auth.Actor().Type.String()},
-			clause.Assignment{Column: clause.Column{Name: "updated_actor_id"}, Value: auth.Actor().ID},
-		),
-	}).Create(whatsappOpts)
-	if tx.Error != nil {
-		eService.logger.Errorf("unable to create whatsapp options for assistant wiht error %v", tx.Error)
-		return nil, tx.Error
 	}
 	return deployment, nil
 }
 
 func (eService assistantDeploymentService) CreatePhoneDeployment(
 	ctx context.Context,
-	auth *types.Authentication,
+	auth authentication.Principal,
 	assistantId uint64,
 	greeting, mistake *string,
 	unclearInputTimeout *float64, unclearInputMessage *string,
@@ -366,15 +404,15 @@ func (eService assistantDeploymentService) CreatePhoneDeployment(
 	inputAudio, outputAudio *protos.DeploymentAudioProvider,
 	opts []*protos.Metadata,
 ) (*internal_assistant_entity.AssistantPhoneDeployment, error) {
-
+	tenant := auth.Tenant()
 	db := eService.postgres.DB(ctx)
 	deployment := &internal_assistant_entity.AssistantPhoneDeployment{
 		AssistantDeploymentBehavior: internal_assistant_entity.AssistantDeploymentBehavior{
 			AssistantDeployment: internal_assistant_entity.AssistantDeployment{
 				Mutable: gorm_models.Mutable{
 					Status:           type_enums.RECORD_ACTIVE,
-					CreatedActorType: auth.Actor().Type.String(),
-					CreatedActorID:   auth.Actor().ID,
+					CreatedActorType: string(auth.Caller().Type),
+					CreatedActorID:   auth.Caller().ID,
 				},
 				AssistantId: assistantId,
 			},
@@ -393,62 +431,61 @@ func (eService assistantDeploymentService) CreatePhoneDeployment(
 		},
 	}
 
-	if err := eService.archiveDeploymentRecords(ctx, db, auth, &internal_assistant_entity.AssistantPhoneDeployment{}, assistantId); err != nil {
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var assistant internal_assistant_entity.Assistant
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND organization_id = ? AND project_id = ? AND status = ?", assistantId, tenant.OrganizationID, tenant.ProjectID, type_enums.RECORD_ACTIVE).
+			Take(&assistant).Error; err != nil {
+			return err
+		}
+		txCtx := connectors.WithPostgresTx(ctx, tx)
+		if err := eService.archiveDeploymentRecords(txCtx, tx, auth, &internal_assistant_entity.AssistantPhoneDeployment{}, assistantId); err != nil {
+			return err
+		}
+		if err := tx.Create(deployment).Error; err != nil {
+			return err
+		}
+		if inputAudio != nil {
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, deployment.Id, "input", inputAudio); err != nil {
+				return err
+			}
+		}
+		if outputAudio != nil {
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, deployment.Id, "output", outputAudio); err != nil {
+				return err
+			}
+		}
+		if len(opts) == 0 {
+			return nil
+		}
+		phoneOpts := make([]*internal_assistant_entity.AssistantDeploymentTelephonyOption, 0, len(opts))
+		for _, v := range opts {
+			phoneOpts = append(phoneOpts, &internal_assistant_entity.AssistantDeploymentTelephonyOption{
+				AssistantDeploymentTelephonyId: deployment.Id,
+				Mutable: gorm_models.Mutable{
+					Status:           type_enums.RECORD_ACTIVE,
+					CreatedActorType: string(auth.Caller().Type),
+					CreatedActorID:   auth.Caller().ID,
+				},
+				Metadata: gorm_models.Metadata{Key: v.GetKey(), Value: v.GetValue()},
+			})
+		}
+		return tx.Clauses(clause.OnConflict{
+			Columns: []clause.Column{{Name: "assistant_deployment_telephony_id"}, {Name: "key"}},
+			DoUpdates: append(clause.AssignmentColumns([]string{"value"}),
+				clause.Assignment{Column: clause.Column{Name: "updated_actor_type"}, Value: string(auth.Caller().Type)},
+				clause.Assignment{Column: clause.Column{Name: "updated_actor_id"}, Value: auth.Caller().ID},
+			),
+		}).Create(phoneOpts).Error
+	})
+	if err != nil {
+		eService.logger.Errorf("unable to create phone deployment for assistant with error %v", err)
 		return nil, err
 	}
-
-	tx := db.Create(deployment)
-	if tx.Error != nil {
-		eService.logger.Errorf("unable to create web plugin deployment for assistant wiht error %v", tx.Error)
-		return nil, tx.Error
-	}
-
-	if inputAudio != nil {
-		eService.createAssistantDeploymentAudio(ctx, auth, deployment.Id, "input", inputAudio)
-	}
-	if outputAudio != nil {
-		eService.createAssistantDeploymentAudio(ctx, auth, deployment.Id, "output", outputAudio)
-	}
-
-	if len(opts) == 0 {
-		eService.logger.Warnf("no options for the telephony provider.")
-		return deployment, nil
-	}
-
-	phoneOpts := make([]*internal_assistant_entity.AssistantDeploymentTelephonyOption, 0)
-	for _, v := range opts {
-		phoneOpts = append(phoneOpts, &internal_assistant_entity.AssistantDeploymentTelephonyOption{
-			AssistantDeploymentTelephonyId: deployment.Id,
-			Mutable: gorm_models.Mutable{
-				Status:           type_enums.RECORD_ACTIVE,
-				CreatedActorType: auth.Actor().Type.String(),
-				CreatedActorID:   auth.Actor().ID,
-			},
-			Metadata: gorm_models.Metadata{
-				Key:   v.GetKey(),
-				Value: v.GetValue(),
-			},
-		})
-	}
-
-	tx = db.Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "assistant_deployment_telephony_id"}, {Name: "key"}},
-		DoUpdates: append(clause.AssignmentColumns([]string{
-			"value",
-		}),
-			clause.Assignment{Column: clause.Column{Name: "updated_actor_type"}, Value: auth.Actor().Type.String()},
-			clause.Assignment{Column: clause.Column{Name: "updated_actor_id"}, Value: auth.Actor().ID},
-		),
-	}).Create(phoneOpts)
-	if tx.Error != nil {
-		eService.logger.Errorf("unable to create telephony options for assistant wiht error %v", tx.Error)
-		return nil, tx.Error
-	}
-
 	return deployment, nil
 }
 
-func (eService assistantDeploymentService) GetAssistantApiDeployment(ctx context.Context, auth *types.Authentication, assistantId uint64) (*internal_assistant_entity.AssistantApiDeployment, error) {
+func (eService assistantDeploymentService) GetAssistantApiDeployment(ctx context.Context, auth authentication.Principal, assistantId uint64) (*internal_assistant_entity.AssistantApiDeployment, error) {
 	db := eService.postgres.DB(ctx)
 	var apiDeployment *internal_assistant_entity.AssistantApiDeployment
 	qry := db.
@@ -470,7 +507,7 @@ func (eService assistantDeploymentService) GetAssistantApiDeployment(ctx context
 	}
 	return apiDeployment, nil
 }
-func (eService assistantDeploymentService) GetAssistantDebuggerDeployment(ctx context.Context, auth *types.Authentication, assistantId uint64) (*internal_assistant_entity.AssistantDebuggerDeployment, error) {
+func (eService assistantDeploymentService) GetAssistantDebuggerDeployment(ctx context.Context, auth authentication.Principal, assistantId uint64) (*internal_assistant_entity.AssistantDebuggerDeployment, error) {
 	db := eService.postgres.DB(ctx)
 	var debuggerDeployment *internal_assistant_entity.AssistantDebuggerDeployment
 	qry := db.
@@ -493,7 +530,7 @@ func (eService assistantDeploymentService) GetAssistantDebuggerDeployment(ctx co
 	}
 	return debuggerDeployment, nil
 }
-func (eService assistantDeploymentService) GetAssistantPhoneDeployment(ctx context.Context, auth *types.Authentication, assistantId uint64) (*internal_assistant_entity.AssistantPhoneDeployment, error) {
+func (eService assistantDeploymentService) GetAssistantPhoneDeployment(ctx context.Context, auth authentication.Principal, assistantId uint64) (*internal_assistant_entity.AssistantPhoneDeployment, error) {
 	db := eService.postgres.DB(ctx)
 	var phoneDeployment *internal_assistant_entity.AssistantPhoneDeployment
 	qry := db.
@@ -516,7 +553,7 @@ func (eService assistantDeploymentService) GetAssistantPhoneDeployment(ctx conte
 	}
 	return phoneDeployment, nil
 }
-func (eService assistantDeploymentService) GetAssistantWebpluginDeployment(ctx context.Context, auth *types.Authentication, assistantId uint64) (*internal_assistant_entity.AssistantWebPluginDeployment, error) {
+func (eService assistantDeploymentService) GetAssistantWebpluginDeployment(ctx context.Context, auth authentication.Principal, assistantId uint64) (*internal_assistant_entity.AssistantWebPluginDeployment, error) {
 	db := eService.postgres.DB(ctx)
 	var webPluginDeployment *internal_assistant_entity.AssistantWebPluginDeployment
 	qry := db.
@@ -538,7 +575,7 @@ func (eService assistantDeploymentService) GetAssistantWebpluginDeployment(ctx c
 	}
 	return webPluginDeployment, nil
 }
-func (eService assistantDeploymentService) GetAssistantWhatsappDeployment(ctx context.Context, auth *types.Authentication, assistantId uint64) (*internal_assistant_entity.AssistantWhatsappDeployment, error) {
+func (eService assistantDeploymentService) GetAssistantWhatsappDeployment(ctx context.Context, auth authentication.Principal, assistantId uint64) (*internal_assistant_entity.AssistantWhatsappDeployment, error) {
 	db := eService.postgres.DB(ctx)
 	var whatsappDeployment *internal_assistant_entity.AssistantWhatsappDeployment
 	qry := db.
@@ -559,7 +596,7 @@ func (eService assistantDeploymentService) GetAssistantWhatsappDeployment(ctx co
 	return whatsappDeployment, nil
 }
 
-func (eService assistantDeploymentService) GetAllAssistantApiDeployment(ctx context.Context, auth *types.Authentication, assistantId uint64, criterias []*protos.Criteria, paginate *protos.Paginate) (int64, []*internal_assistant_entity.AssistantApiDeployment, error) {
+func (eService assistantDeploymentService) GetAllAssistantApiDeployment(ctx context.Context, auth authentication.Principal, assistantId uint64, criterias []*protos.Criteria, paginate *protos.Paginate) (int64, []*internal_assistant_entity.AssistantApiDeployment, error) {
 	db := eService.postgres.DB(ctx)
 	var (
 		deployments []*internal_assistant_entity.AssistantApiDeployment
@@ -593,7 +630,7 @@ func (eService assistantDeploymentService) GetAllAssistantApiDeployment(ctx cont
 	return cnt, deployments, nil
 }
 
-func (eService assistantDeploymentService) GetAllAssistantDebuggerDeployment(ctx context.Context, auth *types.Authentication, assistantId uint64, criterias []*protos.Criteria, paginate *protos.Paginate) (int64, []*internal_assistant_entity.AssistantDebuggerDeployment, error) {
+func (eService assistantDeploymentService) GetAllAssistantDebuggerDeployment(ctx context.Context, auth authentication.Principal, assistantId uint64, criterias []*protos.Criteria, paginate *protos.Paginate) (int64, []*internal_assistant_entity.AssistantDebuggerDeployment, error) {
 	db := eService.postgres.DB(ctx)
 	var (
 		deployments []*internal_assistant_entity.AssistantDebuggerDeployment
@@ -627,7 +664,7 @@ func (eService assistantDeploymentService) GetAllAssistantDebuggerDeployment(ctx
 	return cnt, deployments, nil
 }
 
-func (eService assistantDeploymentService) GetAllAssistantPhoneDeployment(ctx context.Context, auth *types.Authentication, assistantId uint64, criterias []*protos.Criteria, paginate *protos.Paginate) (int64, []*internal_assistant_entity.AssistantPhoneDeployment, error) {
+func (eService assistantDeploymentService) GetAllAssistantPhoneDeployment(ctx context.Context, auth authentication.Principal, assistantId uint64, criterias []*protos.Criteria, paginate *protos.Paginate) (int64, []*internal_assistant_entity.AssistantPhoneDeployment, error) {
 	db := eService.postgres.DB(ctx)
 	var (
 		deployments []*internal_assistant_entity.AssistantPhoneDeployment
@@ -662,7 +699,7 @@ func (eService assistantDeploymentService) GetAllAssistantPhoneDeployment(ctx co
 	return cnt, deployments, nil
 }
 
-func (eService assistantDeploymentService) GetAllAssistantWebpluginDeployment(ctx context.Context, auth *types.Authentication, assistantId uint64, criterias []*protos.Criteria, paginate *protos.Paginate) (int64, []*internal_assistant_entity.AssistantWebPluginDeployment, error) {
+func (eService assistantDeploymentService) GetAllAssistantWebpluginDeployment(ctx context.Context, auth authentication.Principal, assistantId uint64, criterias []*protos.Criteria, paginate *protos.Paginate) (int64, []*internal_assistant_entity.AssistantWebPluginDeployment, error) {
 	db := eService.postgres.DB(ctx)
 	var (
 		deployments []*internal_assistant_entity.AssistantWebPluginDeployment
@@ -696,7 +733,7 @@ func (eService assistantDeploymentService) GetAllAssistantWebpluginDeployment(ct
 	return cnt, deployments, nil
 }
 
-func (eService assistantDeploymentService) GetAllAssistantWhatsappDeployment(ctx context.Context, auth *types.Authentication, assistantId uint64, criterias []*protos.Criteria, paginate *protos.Paginate) (int64, []*internal_assistant_entity.AssistantWhatsappDeployment, error) {
+func (eService assistantDeploymentService) GetAllAssistantWhatsappDeployment(ctx context.Context, auth authentication.Principal, assistantId uint64, criterias []*protos.Criteria, paginate *protos.Paginate) (int64, []*internal_assistant_entity.AssistantWhatsappDeployment, error) {
 	db := eService.postgres.DB(ctx)
 	var (
 		deployments []*internal_assistant_entity.AssistantWhatsappDeployment
@@ -727,11 +764,18 @@ func (eService assistantDeploymentService) GetAllAssistantWhatsappDeployment(ctx
 	return cnt, deployments, nil
 }
 
-func (eService assistantDeploymentService) DisableAssistantApiDeployment(ctx context.Context, auth *types.Authentication, assistantId uint64) (*internal_assistant_entity.AssistantApiDeployment, error) {
-
+func (eService assistantDeploymentService) DisableAssistantApiDeployment(ctx context.Context, auth authentication.Principal, assistantId uint64) (*internal_assistant_entity.AssistantApiDeployment, error) {
+	tenant := auth.Tenant()
 	db := eService.postgres.DB(ctx)
 	var out *internal_assistant_entity.AssistantApiDeployment
 	err := db.Transaction(func(tx *gorm.DB) error {
+		var assistant internal_assistant_entity.Assistant
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND organization_id = ? AND project_id = ? AND status = ?", assistantId, tenant.OrganizationID, tenant.ProjectID, type_enums.RECORD_ACTIVE).
+			Take(&assistant).Error; err != nil {
+			return err
+		}
+		txCtx := connectors.WithPostgresTx(ctx, tx)
 		var current *internal_assistant_entity.AssistantApiDeployment
 		getTx := tx.
 			Preload("InputAudio", "audio_type = ?", "input").
@@ -748,7 +792,7 @@ func (eService assistantDeploymentService) DisableAssistantApiDeployment(ctx con
 			return getTx.Error
 		}
 
-		if err := eService.archiveDeploymentRecords(ctx, tx, auth, &internal_assistant_entity.AssistantApiDeployment{}, assistantId); err != nil {
+		if err := eService.archiveDeploymentRecords(txCtx, tx, auth, &internal_assistant_entity.AssistantApiDeployment{}, assistantId); err != nil {
 			return err
 		}
 
@@ -757,8 +801,8 @@ func (eService assistantDeploymentService) DisableAssistantApiDeployment(ctx con
 				AssistantDeployment: internal_assistant_entity.AssistantDeployment{
 					Mutable: gorm_models.Mutable{
 						Status:           type_enums.RECORD_INACTIVE,
-						CreatedActorType: auth.Actor().Type.String(),
-						CreatedActorID:   auth.Actor().ID,
+						CreatedActorType: string(auth.Caller().Type),
+						CreatedActorID:   auth.Caller().ID,
 					},
 					AssistantId: assistantId,
 				},
@@ -777,10 +821,14 @@ func (eService assistantDeploymentService) DisableAssistantApiDeployment(ctx con
 			return err
 		}
 		if current.InputAudio != nil {
-			_, _ = eService.createAssistantDeploymentAudio(ctx, auth, created.Id, "input", toProtoAudioProvider(current.InputAudio))
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, created.Id, "input", toProtoAudioProvider(current.InputAudio)); err != nil {
+				return err
+			}
 		}
 		if current.OutputAudio != nil {
-			_, _ = eService.createAssistantDeploymentAudio(ctx, auth, created.Id, "output", toProtoAudioProvider(current.OutputAudio))
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, created.Id, "output", toProtoAudioProvider(current.OutputAudio)); err != nil {
+				return err
+			}
 		}
 		out = created
 		return nil
@@ -788,11 +836,18 @@ func (eService assistantDeploymentService) DisableAssistantApiDeployment(ctx con
 	return out, err
 }
 
-func (eService assistantDeploymentService) DisableAssistantDebuggerDeployment(ctx context.Context, auth *types.Authentication, assistantId uint64) (*internal_assistant_entity.AssistantDebuggerDeployment, error) {
-
+func (eService assistantDeploymentService) DisableAssistantDebuggerDeployment(ctx context.Context, auth authentication.Principal, assistantId uint64) (*internal_assistant_entity.AssistantDebuggerDeployment, error) {
+	tenant := auth.Tenant()
 	db := eService.postgres.DB(ctx)
 	var out *internal_assistant_entity.AssistantDebuggerDeployment
 	err := db.Transaction(func(tx *gorm.DB) error {
+		var assistant internal_assistant_entity.Assistant
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND organization_id = ? AND project_id = ? AND status = ?", assistantId, tenant.OrganizationID, tenant.ProjectID, type_enums.RECORD_ACTIVE).
+			Take(&assistant).Error; err != nil {
+			return err
+		}
+		txCtx := connectors.WithPostgresTx(ctx, tx)
 		var current *internal_assistant_entity.AssistantDebuggerDeployment
 		getTx := tx.
 			Preload("InputAudio", "audio_type = ?", "input").
@@ -809,7 +864,7 @@ func (eService assistantDeploymentService) DisableAssistantDebuggerDeployment(ct
 			return getTx.Error
 		}
 
-		if err := eService.archiveDeploymentRecords(ctx, tx, auth, &internal_assistant_entity.AssistantDebuggerDeployment{}, assistantId); err != nil {
+		if err := eService.archiveDeploymentRecords(txCtx, tx, auth, &internal_assistant_entity.AssistantDebuggerDeployment{}, assistantId); err != nil {
 			return err
 		}
 
@@ -818,8 +873,8 @@ func (eService assistantDeploymentService) DisableAssistantDebuggerDeployment(ct
 				AssistantDeployment: internal_assistant_entity.AssistantDeployment{
 					Mutable: gorm_models.Mutable{
 						Status:           type_enums.RECORD_INACTIVE,
-						CreatedActorType: auth.Actor().Type.String(),
-						CreatedActorID:   auth.Actor().ID,
+						CreatedActorType: string(auth.Caller().Type),
+						CreatedActorID:   auth.Caller().ID,
 					},
 					AssistantId: assistantId,
 				},
@@ -838,10 +893,14 @@ func (eService assistantDeploymentService) DisableAssistantDebuggerDeployment(ct
 			return err
 		}
 		if current.InputAudio != nil {
-			_, _ = eService.createAssistantDeploymentAudio(ctx, auth, created.Id, "input", toProtoAudioProvider(current.InputAudio))
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, created.Id, "input", toProtoAudioProvider(current.InputAudio)); err != nil {
+				return err
+			}
 		}
 		if current.OutputAudio != nil {
-			_, _ = eService.createAssistantDeploymentAudio(ctx, auth, created.Id, "output", toProtoAudioProvider(current.OutputAudio))
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, created.Id, "output", toProtoAudioProvider(current.OutputAudio)); err != nil {
+				return err
+			}
 		}
 		out = created
 		return nil
@@ -849,11 +908,18 @@ func (eService assistantDeploymentService) DisableAssistantDebuggerDeployment(ct
 	return out, err
 }
 
-func (eService assistantDeploymentService) DisableAssistantPhoneDeployment(ctx context.Context, auth *types.Authentication, assistantId uint64) (*internal_assistant_entity.AssistantPhoneDeployment, error) {
-
+func (eService assistantDeploymentService) DisableAssistantPhoneDeployment(ctx context.Context, auth authentication.Principal, assistantId uint64) (*internal_assistant_entity.AssistantPhoneDeployment, error) {
+	tenant := auth.Tenant()
 	db := eService.postgres.DB(ctx)
 	var out *internal_assistant_entity.AssistantPhoneDeployment
 	err := db.Transaction(func(tx *gorm.DB) error {
+		var assistant internal_assistant_entity.Assistant
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND organization_id = ? AND project_id = ? AND status = ?", assistantId, tenant.OrganizationID, tenant.ProjectID, type_enums.RECORD_ACTIVE).
+			Take(&assistant).Error; err != nil {
+			return err
+		}
+		txCtx := connectors.WithPostgresTx(ctx, tx)
 		var current *internal_assistant_entity.AssistantPhoneDeployment
 		getTx := tx.
 			Preload("TelephonyOption").
@@ -871,7 +937,7 @@ func (eService assistantDeploymentService) DisableAssistantPhoneDeployment(ctx c
 			return getTx.Error
 		}
 
-		if err := eService.archiveDeploymentRecords(ctx, tx, auth, &internal_assistant_entity.AssistantPhoneDeployment{}, assistantId); err != nil {
+		if err := eService.archiveDeploymentRecords(txCtx, tx, auth, &internal_assistant_entity.AssistantPhoneDeployment{}, assistantId); err != nil {
 			return err
 		}
 
@@ -880,8 +946,8 @@ func (eService assistantDeploymentService) DisableAssistantPhoneDeployment(ctx c
 				AssistantDeployment: internal_assistant_entity.AssistantDeployment{
 					Mutable: gorm_models.Mutable{
 						Status:           type_enums.RECORD_INACTIVE,
-						CreatedActorType: auth.Actor().Type.String(),
-						CreatedActorID:   auth.Actor().ID,
+						CreatedActorType: string(auth.Caller().Type),
+						CreatedActorID:   auth.Caller().ID,
 					},
 					AssistantId: assistantId,
 				},
@@ -904,10 +970,14 @@ func (eService assistantDeploymentService) DisableAssistantPhoneDeployment(ctx c
 		}
 
 		if current.InputAudio != nil {
-			_, _ = eService.createAssistantDeploymentAudio(ctx, auth, created.Id, "input", toProtoAudioProvider(current.InputAudio))
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, created.Id, "input", toProtoAudioProvider(current.InputAudio)); err != nil {
+				return err
+			}
 		}
 		if current.OutputAudio != nil {
-			_, _ = eService.createAssistantDeploymentAudio(ctx, auth, created.Id, "output", toProtoAudioProvider(current.OutputAudio))
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, created.Id, "output", toProtoAudioProvider(current.OutputAudio)); err != nil {
+				return err
+			}
 		}
 
 		if len(current.TelephonyOption) > 0 {
@@ -917,8 +987,8 @@ func (eService assistantDeploymentService) DisableAssistantPhoneDeployment(ctx c
 					AssistantDeploymentTelephonyId: created.Id,
 					Mutable: gorm_models.Mutable{
 						Status:           type_enums.RECORD_ACTIVE,
-						CreatedActorType: auth.Actor().Type.String(),
-						CreatedActorID:   auth.Actor().ID,
+						CreatedActorType: string(auth.Caller().Type),
+						CreatedActorID:   auth.Caller().ID,
 					},
 					Metadata: gorm_models.Metadata{
 						Key:   v.Key,
@@ -936,11 +1006,18 @@ func (eService assistantDeploymentService) DisableAssistantPhoneDeployment(ctx c
 	return out, err
 }
 
-func (eService assistantDeploymentService) DisableAssistantWebpluginDeployment(ctx context.Context, auth *types.Authentication, assistantId uint64) (*internal_assistant_entity.AssistantWebPluginDeployment, error) {
-
+func (eService assistantDeploymentService) DisableAssistantWebpluginDeployment(ctx context.Context, auth authentication.Principal, assistantId uint64) (*internal_assistant_entity.AssistantWebPluginDeployment, error) {
+	tenant := auth.Tenant()
 	db := eService.postgres.DB(ctx)
 	var out *internal_assistant_entity.AssistantWebPluginDeployment
 	err := db.Transaction(func(tx *gorm.DB) error {
+		var assistant internal_assistant_entity.Assistant
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND organization_id = ? AND project_id = ? AND status = ?", assistantId, tenant.OrganizationID, tenant.ProjectID, type_enums.RECORD_ACTIVE).
+			Take(&assistant).Error; err != nil {
+			return err
+		}
+		txCtx := connectors.WithPostgresTx(ctx, tx)
 		var current *internal_assistant_entity.AssistantWebPluginDeployment
 		getTx := tx.
 			Preload("InputAudio", "audio_type = ?", "input").
@@ -957,7 +1034,7 @@ func (eService assistantDeploymentService) DisableAssistantWebpluginDeployment(c
 			return getTx.Error
 		}
 
-		if err := eService.archiveDeploymentRecords(ctx, tx, auth, &internal_assistant_entity.AssistantWebPluginDeployment{}, assistantId); err != nil {
+		if err := eService.archiveDeploymentRecords(txCtx, tx, auth, &internal_assistant_entity.AssistantWebPluginDeployment{}, assistantId); err != nil {
 			return err
 		}
 
@@ -966,8 +1043,8 @@ func (eService assistantDeploymentService) DisableAssistantWebpluginDeployment(c
 				AssistantDeployment: internal_assistant_entity.AssistantDeployment{
 					Mutable: gorm_models.Mutable{
 						Status:           type_enums.RECORD_INACTIVE,
-						CreatedActorType: auth.Actor().Type.String(),
-						CreatedActorID:   auth.Actor().ID,
+						CreatedActorType: string(auth.Caller().Type),
+						CreatedActorID:   auth.Caller().ID,
 					},
 					AssistantId: assistantId,
 				},
@@ -987,10 +1064,14 @@ func (eService assistantDeploymentService) DisableAssistantWebpluginDeployment(c
 			return err
 		}
 		if current.InputAudio != nil {
-			_, _ = eService.createAssistantDeploymentAudio(ctx, auth, created.Id, "input", toProtoAudioProvider(current.InputAudio))
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, created.Id, "input", toProtoAudioProvider(current.InputAudio)); err != nil {
+				return err
+			}
 		}
 		if current.OutputAudio != nil {
-			_, _ = eService.createAssistantDeploymentAudio(ctx, auth, created.Id, "output", toProtoAudioProvider(current.OutputAudio))
+			if _, err := eService.createAssistantDeploymentAudio(txCtx, auth, created.Id, "output", toProtoAudioProvider(current.OutputAudio)); err != nil {
+				return err
+			}
 		}
 		out = created
 		return nil
@@ -998,11 +1079,18 @@ func (eService assistantDeploymentService) DisableAssistantWebpluginDeployment(c
 	return out, err
 }
 
-func (eService assistantDeploymentService) DisableAssistantWhatsappDeployment(ctx context.Context, auth *types.Authentication, assistantId uint64) (*internal_assistant_entity.AssistantWhatsappDeployment, error) {
-
+func (eService assistantDeploymentService) DisableAssistantWhatsappDeployment(ctx context.Context, auth authentication.Principal, assistantId uint64) (*internal_assistant_entity.AssistantWhatsappDeployment, error) {
+	tenant := auth.Tenant()
 	db := eService.postgres.DB(ctx)
 	var out *internal_assistant_entity.AssistantWhatsappDeployment
 	err := db.Transaction(func(tx *gorm.DB) error {
+		var assistant internal_assistant_entity.Assistant
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND organization_id = ? AND project_id = ? AND status = ?", assistantId, tenant.OrganizationID, tenant.ProjectID, type_enums.RECORD_ACTIVE).
+			Take(&assistant).Error; err != nil {
+			return err
+		}
+		txCtx := connectors.WithPostgresTx(ctx, tx)
 		var current *internal_assistant_entity.AssistantWhatsappDeployment
 		getTx := tx.
 			Preload("WhatsappOptions").
@@ -1016,7 +1104,7 @@ func (eService assistantDeploymentService) DisableAssistantWhatsappDeployment(ct
 			return getTx.Error
 		}
 
-		if err := eService.archiveDeploymentRecords(ctx, tx, auth, &internal_assistant_entity.AssistantWhatsappDeployment{}, assistantId); err != nil {
+		if err := eService.archiveDeploymentRecords(txCtx, tx, auth, &internal_assistant_entity.AssistantWhatsappDeployment{}, assistantId); err != nil {
 			return err
 		}
 
@@ -1025,8 +1113,8 @@ func (eService assistantDeploymentService) DisableAssistantWhatsappDeployment(ct
 				AssistantDeployment: internal_assistant_entity.AssistantDeployment{
 					Mutable: gorm_models.Mutable{
 						Status:           type_enums.RECORD_INACTIVE,
-						CreatedActorType: auth.Actor().Type.String(),
-						CreatedActorID:   auth.Actor().ID,
+						CreatedActorType: string(auth.Caller().Type),
+						CreatedActorID:   auth.Caller().ID,
 					},
 					AssistantId: assistantId,
 				},
@@ -1054,8 +1142,8 @@ func (eService assistantDeploymentService) DisableAssistantWhatsappDeployment(ct
 					AssistantDeploymentWhatsappId: created.Id,
 					Mutable: gorm_models.Mutable{
 						Status:           type_enums.RECORD_ACTIVE,
-						CreatedActorType: auth.Actor().Type.String(),
-						CreatedActorID:   auth.Actor().ID,
+						CreatedActorType: string(auth.Caller().Type),
+						CreatedActorID:   auth.Caller().ID,
 					},
 					Metadata: gorm_models.Metadata{
 						Key:   v.Key,
@@ -1073,14 +1161,14 @@ func (eService assistantDeploymentService) DisableAssistantWhatsappDeployment(ct
 	return out, err
 }
 
-func (eService assistantDeploymentService) archiveDeploymentRecords(ctx context.Context, db *gorm.DB, auth *types.Authentication, model interface{}, assistantId uint64) error {
+func (eService assistantDeploymentService) archiveDeploymentRecords(ctx context.Context, db *gorm.DB, auth authentication.Principal, model interface{}, assistantId uint64) error {
 	return db.WithContext(ctx).
 		Model(model).
 		Where("assistant_id = ? AND status IN ?", assistantId, []type_enums.RecordState{type_enums.RECORD_ACTIVE, type_enums.RECORD_INACTIVE}).
 		Updates(map[string]interface{}{
 			"status":             type_enums.RECORD_ARCHIEVE,
-			"updated_actor_type": auth.Actor().Type.String(),
-			"updated_actor_id":   auth.Actor().ID,
+			"updated_actor_type": string(auth.Caller().Type),
+			"updated_actor_id":   auth.Caller().ID,
 		}).Error
 }
 

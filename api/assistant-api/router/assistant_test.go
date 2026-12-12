@@ -6,6 +6,11 @@ import (
 	"go/token"
 	"testing"
 
+	"github.com/gin-gonic/gin"
+	assistant_config "github.com/rapidaai/api/assistant-api/config"
+	rapida_client "github.com/rapidaai/pkg/clients/rapida"
+	"github.com/rapidaai/pkg/commons"
+
 	"os"
 )
 
@@ -45,6 +50,42 @@ func TestAssistantRouteRegistersProjectDashboardAnalyticsService(t *testing.T) {
 	})
 	if !found {
 		t.Fatal("ProjectDashboardAnalyticsService is not registered")
+	}
+}
+
+func TestTalkRoutesUseOnlyProviderNeutralContinuations(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	logger, err := commons.NewApplicationLogger(commons.EnableConsole(false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	TalkApiRoute(&assistant_config.AssistantConfig{}, engine, logger, nil, nil, nil, nil, &rapida_client.RapidaClient{})
+	routes := make(map[string]struct{})
+	for _, route := range engine.Routes() {
+		routes[route.Method+" "+route.Path] = struct{}{}
+	}
+
+	for _, route := range []string{
+		"GET /v1/talk/calls/:contextId/media",
+		"GET /v1/talk/calls/:contextId/events",
+		"POST /v1/talk/calls/:contextId/events",
+		"POST /v1/talk/calls/:contextId/answer",
+	} {
+		// Contract: every continuation route is provider-neutral and context-bound.
+		if _, exists := routes[route]; !exists {
+			t.Errorf("continuation route %q is not registered", route)
+		}
+	}
+	for _, route := range []string{
+		"GET /v1/talk/:telephony/ctx/:contextId",
+		"GET /v1/talk/:telephony/ctx/:contextId/event",
+		"POST /v1/talk/:telephony/ctx/:contextId/event",
+	} {
+		// Contract: legacy provider-specific continuation routes are absent.
+		if _, exists := routes[route]; exists {
+			t.Errorf("legacy continuation route %q remains registered", route)
+		}
 	}
 }
 

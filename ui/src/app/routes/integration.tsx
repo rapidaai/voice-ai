@@ -4,6 +4,8 @@ import {
   IntegrationProjectCredentialPage,
 } from '@/app/pages/external-integration';
 import type { RouteObject } from 'react-router-dom';
+import { ConsoleAccess } from '@/access';
+import { WorkspaceAccessBoundary } from '@/app/components/access';
 import { IntegrationPersonalCredentialPage } from '../pages/external-integration/index';
 import { breadcrumb } from './breadcrumb-handle';
 import { WorkspaceRouteLayout } from './workspace-route-layout';
@@ -28,7 +30,13 @@ export const integrationRoute: RouteObject = {
     },
     {
       path: 'project-credential',
-      element: <IntegrationProjectCredentialPage />,
+      element: (
+        <WorkspaceAccessBoundary
+          requirements={[ConsoleAccess.projectAccessTokens.readMetadata]}
+        >
+          <IntegrationProjectCredentialPage />
+        </WorkspaceAccessBoundary>
+      ),
       handle: breadcrumb('Project credentials'),
     },
     {

@@ -3,7 +3,7 @@ import { useConfirmDialog } from '@/app/pages/assistant/actions/hooks/use-confir
 import { useGlobalNavigation } from '@/hooks/use-global-navigator';
 import { PrimaryButton, SecondaryButton } from '@/app/components/ui/primitives';
 import { Stack, TextInput, TextArea } from '@/app/components/ui/primitives';
-import { ButtonSet, NumberInput } from '@carbon/react';
+import { ButtonSet, NumberInput } from '@/app/components/ui/primitives/carbon';
 import { useCurrentCredential } from '@/hooks/use-credential';
 import { randomMeaningfullName } from '@/utils';
 import { EndpointDropdown } from '@/app/components/domain/dropdowns/endpoint-dropdown';
@@ -283,6 +283,7 @@ export const UpdateAssistantAnalysis: FC<{ assistantId: string }> = ({
     <>
       <ConfirmDialogComponent />
       <CreateFullPageWithHeader
+        alignHeaderWithStepRail
         title="Update analysis"
         eyebrow="Assistant"
         description="Update all steps to reconfigure your analysis."
@@ -293,6 +294,7 @@ export const UpdateAssistantAnalysis: FC<{ assistantId: string }> = ({
           {
             code: 'configure',
             name: 'Configure',
+            hideHeader: true,
             description:
               'Select the endpoint and map the data parameters for analysis.',
             actions: [
@@ -355,6 +357,7 @@ export const UpdateAssistantAnalysis: FC<{ assistantId: string }> = ({
           {
             code: 'profile',
             name: 'Profile',
+            hideHeader: true,
             description: 'Provide a name and set the execution priority.',
             actions: [
               <ButtonSet className="!w-full [&>button]:!flex-1 [&>button]:!max-w-none">

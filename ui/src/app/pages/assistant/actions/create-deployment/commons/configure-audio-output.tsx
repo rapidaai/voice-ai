@@ -1,6 +1,6 @@
 import { Metadata } from '@rapidaai/react';
 import { TextToSpeechProvider } from '@/app/components/domain/providers/text-to-speech';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import {
   GetDefaultSpeakerConfig,
   GetDefaultTextToSpeechIfInvalid,
@@ -9,11 +9,13 @@ import {
   CONJUNCTION_BOUNDARIES,
   PRONUNCIATION_DICTIONARIES,
 } from '@/providers';
-import { ChevronDown } from '@carbon/icons-react';
-import { cn } from '@/utils';
-import { GhostButton, TextInput } from '@/app/components/ui/primitives';
-import { Text } from '@/app/components/ui/primitives/text';
-import { Dropdown, MultiSelect, Slider } from '@carbon/react';
+import { TextInput } from '@/app/components/ui/primitives';
+import {
+  Dropdown,
+  MultiSelect,
+  Slider,
+} from '@/app/components/ui/primitives/carbon';
+import { AdvancedSettingsTile } from './advanced-settings-tile';
 
 const AMBIENT_OPTIONS = [
   { id: 'none', label: 'None' },
@@ -33,8 +35,6 @@ interface ConfigureAudioOutputProviderProps {
 export const ConfigureAudioOutputProvider: React.FC<
   ConfigureAudioOutputProviderProps
 > = ({ audioOutputConfig, setAudioOutputConfig }) => {
-  const [showAdvanced, setShowAdvanced] = useState(false);
-
   const onChangeAudioOutputProvider = (providerName: string) => {
     const parametersToKeep = audioOutputConfig.parameters.filter(p =>
       [
@@ -123,30 +123,12 @@ export const ConfigureAudioOutputProvider: React.FC<
       />
 
       {audioOutputConfig.provider && (
-        <>
-          <GhostButton
-            size="sm"
-            type="button"
-            onClick={() => setShowAdvanced(!showAdvanced)}
-            className="w-fit"
+        <div className="flex flex-col gap-4">
+          <AdvancedSettingsTile
+            title="Ambient Audio"
+            summary="Add background sound and control its volume."
           >
-            <ChevronDown
-              size={16}
-              className={cn(
-                'transition-transform duration-200',
-                showAdvanced && 'rotate-180',
-              )}
-            />
-            <Text as="span" variant="body-compact-01">
-              {showAdvanced ? 'Hide' : 'Show'} advanced settings
-            </Text>
-          </GhostButton>
-
-          {showAdvanced && (
-            <div className="flex flex-col gap-6 pt-6 border-t border-border-subtle ">
-              <Text as="p" variant="label-01" className="uppercase text-muted">
-                Ambient
-              </Text>
+            <div className="flex flex-col gap-6">
               <Dropdown
                 id="ambient-sound"
                 titleText="Ambient"
@@ -174,27 +156,37 @@ export const ConfigureAudioOutputProvider: React.FC<
                   updateParameter('speaker.ambient_volume', value.toString())
                 }
               />
+            </div>
+          </AdvancedSettingsTile>
 
-              <Text as="p" variant="label-01" className="uppercase text-muted">
-                Experience
-              </Text>
-              <MultiSelect
-                id="pronunciation-dictionaries"
-                titleText="Pronunciation Dictionaries"
-                label="Select all that applies"
-                items={pronunciationItems}
-                selectedItems={pronunciationItems.filter(i =>
-                  selectedPronunciations.includes(i.id),
-                )}
-                itemToString={(item: any) => item?.label || ''}
-                onChange={({ selectedItems }: any) =>
-                  updateParameter(
-                    'speaker.pronunciation.dictionaries',
-                    selectedItems.map((i: any) => i.id).join('<|||>'),
-                  )
-                }
-                helperText="Pronunciation dictionaries help define custom pronunciations for words, abbreviations, and acronyms."
-              />
+          <AdvancedSettingsTile
+            title="Pronunciation"
+            summary="Apply dictionaries for words, abbreviations, and acronyms."
+          >
+            <MultiSelect
+              id="pronunciation-dictionaries"
+              titleText="Pronunciation Dictionaries"
+              label="Select all that applies"
+              items={pronunciationItems}
+              selectedItems={pronunciationItems.filter(i =>
+                selectedPronunciations.includes(i.id),
+              )}
+              itemToString={(item: any) => item?.label || ''}
+              onChange={({ selectedItems }: any) =>
+                updateParameter(
+                  'speaker.pronunciation.dictionaries',
+                  selectedItems.map((i: any) => i.id).join('<|||>'),
+                )
+              }
+              helperText="Pronunciation dictionaries help define custom pronunciations for words, abbreviations, and acronyms."
+            />
+          </AdvancedSettingsTile>
+
+          <AdvancedSettingsTile
+            title="Speech Pacing"
+            summary="Pause at selected conjunctions and set the pause duration."
+          >
+            <div className="flex flex-col gap-6">
               <MultiSelect
                 id="conjunction-boundaries"
                 titleText="Conjunction Boundaries"
@@ -223,8 +215,8 @@ export const ConfigureAudioOutputProvider: React.FC<
                 }
               />
             </div>
-          )}
-        </>
+          </AdvancedSettingsTile>
+        </div>
       )}
     </div>
   );

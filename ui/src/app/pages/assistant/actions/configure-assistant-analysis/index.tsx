@@ -10,7 +10,10 @@ import { CreateAssistantAnalysis } from '@/app/pages/assistant/actions/configure
 import { useAssistantAnalysisPageStore } from '@/stores/assistant/actions';
 import { UpdateAssistantAnalysis } from '@/app/pages/assistant/actions/configure-assistant-analysis/update-assistant-analysis';
 import { RecordStatusIndicator } from '@/app/components/ui/feedback';
-import { Pagination } from '@/app/components/ui/primitives';
+import {
+  Pagination,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import {
   Button,
   Table,
@@ -31,9 +34,10 @@ import {
   TableToolbar,
   TableToolbarContent,
   TableToolbarSearch,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { TableSection } from '@/app/components/layout/sections/table-section';
 import { AssistantSettingsShellHeader } from '@/app/pages/assistant/components/settings-shell-header';
+import { Access, ConsoleAccess } from '@/access';
 
 const getAnalysisOptionMap = (row: any): Map<string, string> => {
   const map = new Map<string, string>();
@@ -206,48 +210,56 @@ const ConfigureAssistantAnalysis: FC<{ assistantId: string }> = ({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-surface">
-      <ComposedModal
-        open={Boolean(pendingAnalysisAction)}
-        onClose={() => setPendingAnalysisAction(null)}
-        size="sm"
-        danger={pendingAnalysisAction?.kind !== 'enable'}
+      <Access
+        requirements={[
+          pendingAnalysisAction?.kind === 'delete'
+            ? ConsoleAccess.project.resources.delete
+            : ConsoleAccess.project.resources.update,
+        ]}
       >
-        <ModalHeader title={modalTitle} />
-        <ModalBody>
-          <p>{modalContent}</p>
-        </ModalBody>
-        <ModalFooter danger={pendingAnalysisAction?.kind !== 'enable'}>
-          <Button
-            kind="secondary"
-            size="md"
-            onClick={() => setPendingAnalysisAction(null)}
-          >
-            Cancel
-          </Button>
-          <Button
-            kind={
-              pendingAnalysisAction?.kind === 'enable' ? 'primary' : 'danger'
-            }
-            size="md"
-            onClick={() => {
-              if (!pendingAnalysisAction) return;
-              if (pendingAnalysisAction.kind === 'delete') {
-                deleteAssistantAnalysis(
-                  assistantId,
-                  pendingAnalysisAction.analysis.getId(),
-                );
-                return;
+        <ComposedModal
+          open={Boolean(pendingAnalysisAction)}
+          onClose={() => setPendingAnalysisAction(null)}
+          size="sm"
+          danger={pendingAnalysisAction?.kind !== 'enable'}
+        >
+          <ModalHeader title={modalTitle} />
+          <ModalBody>
+            <p>{modalContent}</p>
+          </ModalBody>
+          <ModalFooter danger={pendingAnalysisAction?.kind !== 'enable'}>
+            <Button
+              kind="secondary"
+              size="md"
+              onClick={() => setPendingAnalysisAction(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              kind={
+                pendingAnalysisAction?.kind === 'enable' ? 'primary' : 'danger'
               }
-              updateAnalysisEnabled(
-                pendingAnalysisAction.analysis,
-                pendingAnalysisAction.kind === 'enable',
-              );
-            }}
-          >
-            {modalPrimaryLabel}
-          </Button>
-        </ModalFooter>
-      </ComposedModal>
+              size="md"
+              onClick={() => {
+                if (!pendingAnalysisAction) return;
+                if (pendingAnalysisAction.kind === 'delete') {
+                  deleteAssistantAnalysis(
+                    assistantId,
+                    pendingAnalysisAction.analysis.getId(),
+                  );
+                  return;
+                }
+                updateAnalysisEnabled(
+                  pendingAnalysisAction.analysis,
+                  pendingAnalysisAction.kind === 'enable',
+                );
+              }}
+            >
+              {modalPrimaryLabel}
+            </Button>
+          </ModalFooter>
+        </ComposedModal>
+      </Access>
       <AssistantSettingsShellHeader
         title="Analysis"
         href={`/deployment/assistant/${assistantId}/configure-analysis`}
@@ -257,6 +269,7 @@ const ConfigureAssistantAnalysis: FC<{ assistantId: string }> = ({
           label: 'Create analysis',
           onClick: () => navigation.goToCreateAssistantAnalysis(assistantId),
         }}
+        primaryActionRequirements={[ConsoleAccess.project.resources.create]}
       />
       {isFetching ? (
         <TableSection className="min-h-0 overflow-hidden bg-surface">
@@ -300,49 +313,67 @@ const ConfigureAssistantAnalysis: FC<{ assistantId: string }> = ({
                         {...batchActionProps}
                         shouldShowBatchActions
                       >
-                        <TableBatchAction
-                          renderIcon={Edit}
-                          iconDescription="Edit"
-                          onClick={() => {
-                            navigation.goToEditAssistantAnalysis(
-                              assistantId,
-                              selectedAnalysis.getId(),
-                            );
-                            batchActionProps.onCancel();
-                          }}
+                        <Access
+                          requirements={[
+                            ConsoleAccess.project.resources.update,
+                          ]}
                         >
-                          Edit
-                        </TableBatchAction>
-                        <TableBatchAction
-                          renderIcon={Power}
-                          iconDescription={
-                            selectedAnalysis.getEnabled() ? 'Disable' : 'Enable'
-                          }
-                          onClick={() => {
-                            setPendingAnalysisAction({
-                              kind: selectedAnalysis.getEnabled()
-                                ? 'disable'
-                                : 'enable',
-                              analysis: selectedAnalysis,
-                            });
-                            batchActionProps.onCancel();
-                          }}
+                          <>
+                            <TableBatchAction
+                              renderIcon={Edit}
+                              iconDescription="Edit"
+                              onClick={() => {
+                                navigation.goToEditAssistantAnalysis(
+                                  assistantId,
+                                  selectedAnalysis.getId(),
+                                );
+                                batchActionProps.onCancel();
+                              }}
+                            >
+                              Edit
+                            </TableBatchAction>
+                            <TableBatchAction
+                              renderIcon={Power}
+                              iconDescription={
+                                selectedAnalysis.getEnabled()
+                                  ? 'Disable'
+                                  : 'Enable'
+                              }
+                              onClick={() => {
+                                setPendingAnalysisAction({
+                                  kind: selectedAnalysis.getEnabled()
+                                    ? 'disable'
+                                    : 'enable',
+                                  analysis: selectedAnalysis,
+                                });
+                                batchActionProps.onCancel();
+                              }}
+                            >
+                              {selectedAnalysis.getEnabled()
+                                ? 'Disable'
+                                : 'Enable'}
+                            </TableBatchAction>
+                          </>
+                        </Access>
+                        <Access
+                          requirements={[
+                            ConsoleAccess.project.resources.delete,
+                          ]}
                         >
-                          {selectedAnalysis.getEnabled() ? 'Disable' : 'Enable'}
-                        </TableBatchAction>
-                        <TableBatchAction
-                          renderIcon={TrashCan}
-                          iconDescription="Delete"
-                          onClick={() => {
-                            setPendingAnalysisAction({
-                              kind: 'delete',
-                              analysis: selectedAnalysis,
-                            });
-                            batchActionProps.onCancel();
-                          }}
-                        >
-                          Delete
-                        </TableBatchAction>
+                          <TableBatchAction
+                            renderIcon={TrashCan}
+                            iconDescription="Delete"
+                            onClick={() => {
+                              setPendingAnalysisAction({
+                                kind: 'delete',
+                                analysis: selectedAnalysis,
+                              });
+                              batchActionProps.onCancel();
+                            }}
+                          >
+                            Delete
+                          </TableBatchAction>
+                        </Access>
                       </TableBatchActions>
                     )}
                     <TableToolbarContent>
@@ -382,27 +413,41 @@ const ConfigureAssistantAnalysis: FC<{ assistantId: string }> = ({
                               <TableSelectRow
                                 {...getSelectionProps({ row: tableRow })}
                               />
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 {getAnalysisName(analysis)}
                               </TableCell>
-                              <TableCell className="text-sm">
-                                <span className="font-mono text-[13px]">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
+                                <span
+                                  className={`${typographyClassNames['code-02']}`}
+                                >
                                   {getAnalysisEndpointId(analysis) || '—'}
                                 </span>
                               </TableCell>
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 {getAnalysisEndpointVersion(analysis)}
                               </TableCell>
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 {getAnalysisPriority(analysis)}
                               </TableCell>
-                              <TableCell className="text-sm whitespace-nowrap">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                              >
                                 <RecordStatusIndicator
                                   state={analysis.getStatus()}
                                   textSize={14}
                                 />
                               </TableCell>
-                              <TableCell className="text-[13px] whitespace-nowrap">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                              >
                                 {analysis.getCreateddate()
                                   ? toHumanReadableDateTime(
                                       analysis.getCreateddate()!,

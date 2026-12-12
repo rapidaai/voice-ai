@@ -44,7 +44,7 @@ import {
   SecondaryButton,
   GhostButton,
 } from '@/app/components/ui/primitives';
-import { ButtonSet } from '@carbon/react';
+import { ButtonSet } from '@/app/components/ui/primitives/carbon';
 import {
   createAssistantDeploymentByType,
   getAssistantDeploymentByType,
@@ -79,7 +79,7 @@ export function ConfigureAssistantCallDeploymentPage() {
   const { assistantId } = useParams();
   return (
     <>
-      <Helmet title="Configure phone deployment" />
+      <Helmet title="Configure Phone Deployment" />
       {assistantId && (
         <ConfigureAssistantCallDeployment assistantId={assistantId} />
       )}
@@ -413,7 +413,8 @@ const ConfigureAssistantCallDeployment: FC<{ assistantId: string }> = ({
     <div className="flex flex-col flex-1 min-h-0 bg-surface ">
       <ConfirmDialogComponent />
       <CreateFullPageWithHeader
-        title="Deploy phone"
+        alignHeaderWithStepRail
+        title="Deploy Phone"
         eyebrow="Deployment"
         description="Complete all steps to configure your phone call deployment."
         activeStep={activeTab}
@@ -423,6 +424,7 @@ const ConfigureAssistantCallDeployment: FC<{ assistantId: string }> = ({
           {
             code: 'telephony',
             name: 'Telephony',
+            hideHeader: true,
             description:
               'Select and configure your telephony provider for inbound and outbound calls.',
             body: (
@@ -476,6 +478,7 @@ const ConfigureAssistantCallDeployment: FC<{ assistantId: string }> = ({
           {
             code: 'experience',
             name: 'General Experience',
+            hideHeader: true,
             description:
               'Define how the assistant greets users and handles sessions.',
             body: (
@@ -516,6 +519,7 @@ const ConfigureAssistantCallDeployment: FC<{ assistantId: string }> = ({
           {
             code: 'voice-input',
             name: 'Voice Input',
+            hideHeader: true,
             description:
               'Configure the speech-to-text provider for capturing caller audio.',
             body: (
@@ -556,6 +560,7 @@ const ConfigureAssistantCallDeployment: FC<{ assistantId: string }> = ({
           {
             code: 'voice-output',
             name: 'Voice Output',
+            hideHeader: true,
             description:
               'Configure the text-to-speech provider for audio responses.',
             body: (

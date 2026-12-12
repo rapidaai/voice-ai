@@ -5,6 +5,11 @@ import { typographyClassNames } from '@/app/components/ui/primitives/text';
 import { AssistantChatContext } from '@/stores/assistant/assistant-chat.store';
 import { ConversationMessages } from './conversation-messages';
 
+jest.mock('@/access', () => ({
+  ...jest.requireActual('@/access/console-access'),
+  Access: ({ children }: any) => children,
+}));
+
 jest.mock('@/hooks/use-credential', () => ({
   useCredential: () => ['user-1', 'token-1', 'project-1'],
 }));
@@ -18,6 +23,9 @@ jest.mock('@/app/components/ui/primitives', () => ({
   GhostButton: ({ iconDescription }: { iconDescription: string }) => (
     <button type="button">{iconDescription}</button>
   ),
+  typographyClassNames: jest.requireActual(
+    '@/app/components/ui/primitives/text',
+  ).typographyClassNames,
 }));
 
 jest.mock('@/app/components/ui/composites/audio-player', () => ({

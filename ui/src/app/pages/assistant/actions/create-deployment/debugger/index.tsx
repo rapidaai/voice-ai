@@ -34,13 +34,20 @@ import {
 } from '@/app/components/domain/providers/text-to-speech/provider';
 import { useConfirmDialog } from '@/app/pages/assistant/actions/hooks/use-confirmation';
 import { DebuggerDeploymentSuccessDialog } from '@/app/components/dialogs/assistant';
-import { CreateFullPageWithHeader } from '@/app/components/ui/composites';
+import {
+  CreateFullPageHeader,
+  CreateFullPageWithHeader,
+} from '@/app/components/ui/composites';
 import {
   PrimaryButton,
   SecondaryButton,
   GhostButton,
+  typographyClassNames,
 } from '@/app/components/ui/primitives';
-import { ButtonSet, CheckboxGroup } from '@carbon/react';
+import {
+  ButtonSet,
+  CheckboxGroup,
+} from '@/app/components/ui/primitives/carbon';
 import { InputCheckbox } from '@/app/components/ui/primitives';
 import {
   createAssistantDeploymentByType,
@@ -77,7 +84,7 @@ export function ConfigureAssistantDebuggerDeploymentPage() {
   const { assistantId } = useParams();
   return (
     <>
-      <Helmet title="Configure debugger deployment" />
+      <Helmet title="Configure Debugger Deployment" />
       {assistantId && (
         <ConfigureAssistantDebuggerDeployment assistantId={assistantId} />
       )}
@@ -540,17 +547,17 @@ const ConfigureAssistantDebuggerDeployment: FC<{ assistantId: string }> = ({
       <div className="flex flex-col flex-1 min-h-0 bg-surface ">
         {isSectionMode && editSection ? (
           <div className="flex flex-col flex-1 min-h-0">
-            <div className="px-6 pt-6 pb-4 border-b border-border-subtle ">
-              <h2 className="text-2xl font-light tracking-tight">
-                Edit {sectionTitleMap[editSection]} settings
-              </h2>
-            </div>
+            <CreateFullPageHeader
+              title={`Edit ${sectionTitleMap[editSection]} Settings`}
+            />
             <div className="flex-1 overflow-auto">
               {sectionBodyMap[editSection]}
             </div>
             <div className="px-6 py-4 border-t border-border-subtle ">
               {errorMessage && (
-                <p className="text-sm text-support-error mb-3">
+                <p
+                  className={`${typographyClassNames['body-01']} text-support-error mb-3`}
+                >
                   {errorMessage}
                 </p>
               )}
@@ -576,7 +583,8 @@ const ConfigureAssistantDebuggerDeployment: FC<{ assistantId: string }> = ({
           </div>
         ) : (
           <CreateFullPageWithHeader
-            title="Deploy debugger"
+            alignHeaderWithStepRail
+            title="Deploy Debugger"
             eyebrow="Deployment"
             description="Complete all steps to configure your debugger deployment."
             activeStep={activeTab}
@@ -586,6 +594,7 @@ const ConfigureAssistantDebuggerDeployment: FC<{ assistantId: string }> = ({
               {
                 code: 'experience',
                 name: 'General Experience',
+                hideHeader: true,
                 description:
                   'Define how the assistant greets users and handles sessions.',
                 body: experienceBody,
@@ -608,6 +617,7 @@ const ConfigureAssistantDebuggerDeployment: FC<{ assistantId: string }> = ({
               {
                 code: 'voice-input',
                 name: 'Voice Input',
+                hideHeader: true,
                 description:
                   'Configure the speech-to-text provider for capturing user audio.',
                 body: voiceInputBody,
@@ -633,6 +643,7 @@ const ConfigureAssistantDebuggerDeployment: FC<{ assistantId: string }> = ({
               {
                 code: 'voice-output',
                 name: 'Voice Output',
+                hideHeader: true,
                 description:
                   'Configure the text-to-speech provider for audio responses.',
                 body: voiceOutputBody,

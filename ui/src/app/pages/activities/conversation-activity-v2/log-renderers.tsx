@@ -1,7 +1,9 @@
 import type { FC } from 'react';
-import { Tag } from '@carbon/react';
+import { Tag } from '@/app/components/ui/primitives/carbon';
 import type { TimelineDocument } from './types';
 import { getDocumentComponent } from './utils';
+
+import { typographyClassNames } from '@/app/components/ui/primitives';
 
 type LogChip = {
   label: string;
@@ -48,7 +50,7 @@ const LogInspectorDisplay: FC<
     <div className="mb-2 flex min-w-0 items-center gap-2">
       <span
         className={[
-          'font-mono text-xs text-muted',
+          `${typographyClassNames['code-01']} text-muted`,
           document.level.toLowerCase() === 'error' ? 'text-support-error ' : '',
         ].join(' ')}
       >
@@ -62,16 +64,22 @@ const LogInspectorDisplay: FC<
         ))}
       </div>
       {occurredAtLabel && (
-        <span className="ml-auto whitespace-nowrap font-mono text-xs text-muted">
+        <span
+          className={`${typographyClassNames['code-01']} ml-auto whitespace-nowrap text-muted`}
+        >
           {occurredAtLabel}
         </span>
       )}
     </div>
-    <p className="truncate font-mono text-sm text-foreground ">
+    <p
+      className={`${typographyClassNames['code-02']} truncate text-foreground`}
+    >
       {display.primary}
     </p>
     {display.secondary && (
-      <p className="mt-1 truncate font-mono text-xs text-muted">
+      <p
+        className={`${typographyClassNames['code-01']} mt-1 truncate text-muted`}
+      >
         {display.secondary}
       </p>
     )}
@@ -146,7 +154,11 @@ const GenericLogInspector: FC<LogRendererProps> = ({
 const GenericLogMainTable: FC<LogRendererProps> = ({ document }) => {
   const display = getGenericLogDisplay(document);
 
-  return <p className="truncate font-mono text-[13px]">{display.primary}</p>;
+  return (
+    <p className={`${typographyClassNames['code-02']} truncate`}>
+      {display.primary}
+    </p>
+  );
 };
 
 const EosLogInspector: FC<LogRendererProps> = ({
@@ -164,7 +176,9 @@ const EosLogMainTable: FC<LogRendererProps> = ({ document }) => {
   const display = getEosLogDisplay(document);
 
   return (
-    <p className="truncate font-mono text-[13px] text-foreground ">
+    <p
+      className={`${typographyClassNames['code-02']} truncate text-foreground`}
+    >
       {display.primary}
     </p>
   );
