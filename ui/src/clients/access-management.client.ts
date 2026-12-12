@@ -13,7 +13,6 @@ import {
   Paginate,
   ReduceCustomRolePermissions,
   ReduceCustomRolePermissionsRequest,
-  RoleDefinitionType,
   RoleScope,
   RoleSubject,
   UpdateCustomRole,

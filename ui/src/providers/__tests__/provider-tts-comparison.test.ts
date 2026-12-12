@@ -31,15 +31,16 @@ describe('60dB TTS config', () => {
 
   it('uses optional sliders and accepts a configured voice', () => {
     const parameters = config.tts!.parameters;
-    for (const [key, min, max, step] of [
-      ['speak.speed', 0.5, 1.5, 0.05],
-      ['speak.stability', 0.6, 1.5, 0.1],
+    for (const [key, defaultValue, min, max, step] of [
+      ['speak.speed', '1', 0.5, 2, 0.05],
+      ['speak.stability', '50', 0, 100, 1],
+      ['speak.similarity', '75', 0, 100, 1],
     ]) {
       const parameter = parameters.find(item => item.key === key);
       expect(parameter?.type).toBe('slider');
       expect(parameter?.required).toBe(false);
       expect(parameter?.advanced).toBeUndefined();
-      expect(parameter?.default).toBe('1');
+      expect(parameter?.default).toBe(defaultValue);
       expect(parameter?.min).toBe(min);
       expect(parameter?.max).toBe(max);
       expect(parameter?.step).toBe(step);
@@ -48,7 +49,8 @@ describe('60dB TTS config', () => {
     const defaults = getDefaultsFromConfig(config, 'tts', [], '60db');
     expect(findMeta(defaults, 'speak.speed')).toBe('1');
     expect(findMeta(defaults, 'speak.wpm')).toBeUndefined();
-    expect(findMeta(defaults, 'speak.stability')).toBe('1');
+    expect(findMeta(defaults, 'speak.stability')).toBe('50');
+    expect(findMeta(defaults, 'speak.similarity')).toBe('75');
     expect(findMeta(defaults, 'speak.enhance')).toBeUndefined();
 
     const options = [
@@ -59,7 +61,7 @@ describe('60dB TTS config', () => {
     expect(validateFromConfig(config, 'tts', '60db', options)).toBeUndefined();
   });
 
-  it('keeps the custom endpoint optional and vault-owned', () => {
+  it('keeps deployment selection and the custom endpoint vault-owned', () => {
     const developmentProviders = require('../provider.development.json');
     const productionProviders = require('../provider.production.json');
 
@@ -68,9 +70,18 @@ describe('60dB TTS config', () => {
       expect(provider.configurations).toEqual([
         { name: 'api_key', type: 'string', label: 'API Key' },
         {
+          name: 'deployment_type',
+          type: 'select',
+          label: 'Deployment Type',
+          choices: [
+            { label: '60dB Cloud (Default)', value: '60db-cloud' },
+            { label: '60dB Kaak', value: '60db-kaak' },
+          ],
+        },
+        {
           name: 'endpoint',
           type: 'string',
-          label: 'WebSocket URL (optional)',
+          label: 'WebSocket URL (required for Kaak)',
           required: false,
         },
       ]);
@@ -85,10 +96,10 @@ describe('60dB TTS config', () => {
     const options = [
       cred(),
       createMetadata('speak.voice.id', 'workspace-voice-id'),
-      createMetadata('speak.stability', '2'),
+      createMetadata('speak.stability', '101'),
     ];
     expect(validateFromConfig(config, 'tts', '60db', options)).toBe(
-      'Stability must be between 0.6 and 1.5.',
+      'Stability must be between 0 and 100.',
     );
   });
 

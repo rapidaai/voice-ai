@@ -111,11 +111,13 @@ All currently registered vault operations resolve a Project context.
 | `ConnectService/GeneralConnect` and OAuth connector callbacks under `/v1/connect-*` | Disabled |
 | `ConnectService/GetConnectorFiles` | `project.provider_credentials.use` |
 
-`VaultService/GetCredential` returns a credential value only through the shared internal-service
-trust boundary. Delegated User and runtime Project subjects require
-`project.provider_credentials.use`; any tenant-bound direct internal Service is admitted. Public
-credentials alone remain denied. `VaultService/GetOauth2Credential` remains disabled because its
-refresh and persistence contract is not covered by this exception.
+`VaultService/GetCredential` returns a credential value through either the shared internal-service
+trust boundary or the privileged credential-use boundary. Project-bound delegated User and runtime
+Project subjects and tenant-bound direct internal Services are admitted without changing their
+permission snapshots. User subjects and management Project credentials with
+`project.provider_credentials.use` are also admitted. Other public credentials remain denied.
+`VaultService/GetOauth2Credential` remains disabled because its refresh and persistence contract
+is not covered by this exception.
 
 No registered Web API currently owns Organization-scoped provider credential storage or Project
 credential update and rotate operations.

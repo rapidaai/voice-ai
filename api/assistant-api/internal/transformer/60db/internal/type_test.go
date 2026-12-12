@@ -15,8 +15,9 @@ func TestTextToSpeechWebSocketTypes(t *testing.T) {
 			Encoding:   "LINEAR16",
 			SampleRate: 16000,
 		},
-		SpeakingRate: 1,
-		Stability:    1,
+		Speed:      1,
+		Stability:  50,
+		Similarity: 75,
 	}})
 	require.NoError(t, err)
 	require.JSONEq(t, `{
@@ -24,8 +25,9 @@ func TestTextToSpeechWebSocketTypes(t *testing.T) {
 			"context_id": "message-1",
 			"voice_id": "voice-1",
 			"audio_config": {"audio_encoding": "LINEAR16", "sample_rate_hertz": 16000},
-			"speaking_rate": 1,
-			"stability": 1
+			"speed": 1,
+			"stability": 50,
+			"similarity": 75
 		}
 	}`, string(request))
 	closeRequest, err := json.Marshal(TextToSpeechInput{CloseContext: &Context{ContextID: "message-1"}})
@@ -36,4 +38,7 @@ func TestTextToSpeechWebSocketTypes(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(`{"audio_chunk":{"context_id":"message-1","audioContent":"AQID"}}`), &output))
 	require.Equal(t, "message-1", output.AudioChunk.ContextID)
 	require.Equal(t, "AQID", output.AudioChunk.AudioContent)
+
+	require.NoError(t, json.Unmarshal([]byte(`{"error":{"code":204,"message":"Synthesis produced no audio."}}`), &output))
+	require.EqualValues(t, 204, output.Error.Code)
 }

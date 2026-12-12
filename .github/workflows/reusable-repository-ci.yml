@@ -71,6 +71,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           PULL_REQUEST_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
         run: scripts/contracts/materialize-baseline.sh "$RUNNER_TEMP/contract-baseline"
 
       - name: Check OpenAPI and protobuf compatibility

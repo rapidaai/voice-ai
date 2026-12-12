@@ -771,7 +771,8 @@ grpc:
   "/vault_api.VaultService/GetCredential":
     authorization: any_of
     any_of:
-      - actors: [user, project]
+      - authenticated: true
+        actors: [user, project, service]
         context: project
         caller_services:
           - issuer: internal
@@ -779,13 +780,12 @@ grpc:
         project_token:
           audience: runtime
           binding: project
-        permissions: [project.provider_credentials.use]
-      - actors: [service]
-        authenticated: true
+      - actors: [user, project]
         context: project
-        caller_services:
-          - issuer: internal
-            actor_id: 1
+        project_token:
+          audience: management
+          binding: project
+        permissions: [project.provider_credentials.use]
   "/vault_api.VaultService/GetOauth2Credential":
     authorization: disabled
   "/web_api.AccessManagementService/ArchiveCustomRole":

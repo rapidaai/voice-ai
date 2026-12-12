@@ -51,7 +51,6 @@ grpc:
       audience: runtime
       binding: project
     permissions:
-      - project.provider_credentials.use
       - project.runtime.invoke
   /integration_api.UnifiedProviderService/Embedding:
     authorization: permission
@@ -66,7 +65,6 @@ grpc:
       audience: runtime
       binding: project
     permissions:
-      - project.provider_credentials.use
       - project.runtime.invoke
   /integration_api.UnifiedProviderService/Reranking:
     authorization: permission
@@ -81,7 +79,6 @@ grpc:
       audience: runtime
       binding: project
     permissions:
-      - project.provider_credentials.use
       - project.runtime.invoke
   /integration_api.UnifiedProviderService/StreamChat:
     authorization: permission
@@ -96,7 +93,6 @@ grpc:
       audience: runtime
       binding: project
     permissions:
-      - project.provider_credentials.use
       - project.runtime.invoke
   /integration_api.UnifiedProviderService/VerifyCredential:
     authorization: disabled
