@@ -34,6 +34,11 @@ const allowAny = (
   anyOf: [requirement, ...requirements],
 });
 
+const projectCredentialManagement = allowAny(
+  organizationAccess(Permission.OrganizationAccessManage),
+  projectAccess(Permission.ProjectAccessManage),
+);
+
 export const ConsoleAccess = {
   organization: {
     read: allowAny(organizationAccess(Permission.OrganizationRead)),
@@ -136,16 +141,8 @@ export const ConsoleAccess = {
     },
   },
   projectAccessTokens: {
-    create: allowAny(
-      organizationAccess(Permission.OrganizationProjectAccessTokensCreate),
-      projectAccess(Permission.ProjectAccessTokensCreate),
-    ),
-    readMetadata: allowAny(
-      organizationAccess(
-        Permission.OrganizationProjectAccessTokensReadMetadata,
-      ),
-      projectAccess(Permission.ProjectAccessTokensReadMetadata),
-    ),
+    create: projectCredentialManagement,
+    readMetadata: projectCredentialManagement,
     reduceAccess: allowAny(
       organizationAccess(
         Permission.OrganizationProjectAccessTokensReduceAccess,

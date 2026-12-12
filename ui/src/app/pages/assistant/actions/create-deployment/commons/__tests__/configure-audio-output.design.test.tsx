@@ -8,6 +8,24 @@ import { ConfigureAudioOutputProvider } from '../configure-audio-output';
 const mockGetDefaultSpeakerConfig = jest.fn();
 const mockGetDefaultTextToSpeechIfInvalid = jest.fn();
 
+jest.mock('../advanced-settings-tile', () => {
+  const React = require('react');
+  return {
+    AdvancedSettingsTile: ({ children, summary, title }: any) => {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(!open)}>
+            {title}
+          </button>
+          <div>{summary}</div>
+          {open && children}
+        </div>
+      );
+    },
+  };
+});
+
 jest.mock('@/utils', () => ({
   cn: (...inputs: any[]) => inputs.filter(Boolean).join(' '),
 }));
@@ -201,9 +219,9 @@ describe('ConfigureAudioOutputProvider design integration', () => {
       />,
     );
 
-    await user.click(
-      screen.getByRole('button', { name: /show advanced settings/i }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Ambient Audio' }));
+    await user.click(screen.getByRole('button', { name: 'Pronunciation' }));
+    await user.click(screen.getByRole('button', { name: 'Speech Pacing' }));
 
     await user.click(screen.getByTestId('pronunciation-dictionaries'));
     await user.keyboard('{Control>}a{/Control}');

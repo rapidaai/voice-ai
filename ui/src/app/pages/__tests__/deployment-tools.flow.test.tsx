@@ -17,6 +17,11 @@ import {
   UpdateAssistantTool,
 } from '@rapidaai/react';
 
+jest.mock('@/access', () => ({
+  ...jest.requireActual('@/access/console-access'),
+  Access: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
 let mockParams: Record<string, string | undefined> = {
   assistantId: 'assistant-1',
   assistantToolId: 'tool-1',

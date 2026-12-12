@@ -54,6 +54,7 @@ import {
   disableAssistantDeploymentByType,
   getAssistantById,
 } from '@/clients/assistant.client';
+import { Access, ConsoleAccess } from '@/access';
 
 type DeploymentType = 'debugger' | 'api' | 'web' | 'phone';
 type SupportedDeployment =
@@ -352,21 +353,30 @@ export const ConfigureAssistantDeploymentPage = () => {
         />
       )}
       {assistantId && (
-        <AssistantDeploymentVersionsModal
-          modalOpen={isVersionsOpen}
-          setModalOpen={setIsVersionsOpen}
-          assistantId={assistantId}
-          deploymentType={versionType}
-          authId={authId}
-          token={token}
-          projectId={projectId}
-        />
+        <Access requirements={[ConsoleAccess.project.deployments.read]}>
+          <AssistantDeploymentVersionsModal
+            modalOpen={isVersionsOpen}
+            setModalOpen={setIsVersionsOpen}
+            assistantId={assistantId}
+            deploymentType={versionType}
+            authId={authId}
+            token={token}
+            projectId={projectId}
+          />
+        </Access>
       )}
-      <AddDeploymentDialog
-        open={isAddDeploymentOpen}
-        onClose={() => setIsAddDeploymentOpen(false)}
-        onSelect={openDeploymentSetup}
-      />
+      <Access
+        requirements={[
+          ConsoleAccess.project.deployments.read,
+          ConsoleAccess.project.deployments.manage,
+        ]}
+      >
+        <AddDeploymentDialog
+          open={isAddDeploymentOpen}
+          onClose={() => setIsAddDeploymentOpen(false)}
+          onSelect={openDeploymentSetup}
+        />
+      </Access>
       <Helmet title="Assistant deployment" />
 
       <AssistantSettingsShellHeader
@@ -378,6 +388,10 @@ export const ConfigureAssistantDeploymentPage = () => {
           label: 'Add deployment',
           onClick: () => setIsAddDeploymentOpen(true),
         }}
+        primaryActionRequirements={[
+          ConsoleAccess.project.deployments.read,
+          ConsoleAccess.project.deployments.manage,
+        ]}
       />
 
       <div className="flex flex-1 flex-col bg-surface">
@@ -514,29 +528,54 @@ export const ConfigureAssistantDeploymentPage = () => {
                                       row.onDetails();
                                     }}
                                   />
-                                  <OverflowMenuItem
-                                    itemText="Edit deployment"
-                                    onClick={row.onEdit}
-                                  />
-                                  {row.onPreview && (
+                                  <Access
+                                    requirements={[
+                                      ConsoleAccess.project.deployments.read,
+                                      ConsoleAccess.project.deployments.manage,
+                                    ]}
+                                  >
                                     <OverflowMenuItem
-                                      itemText="Preview deployment"
-                                      onClick={row.onPreview}
+                                      itemText="Edit deployment"
+                                      onClick={row.onEdit}
                                     />
+                                  </Access>
+                                  {row.onPreview && (
+                                    <Access
+                                      requirements={[
+                                        ConsoleAccess.project.runtime.invoke,
+                                      ]}
+                                    >
+                                      <OverflowMenuItem
+                                        itemText="Preview deployment"
+                                        onClick={row.onPreview}
+                                      />
+                                    </Access>
                                   )}
-                                  <OverflowMenuItem
-                                    itemText="View all versions"
-                                    onClick={() => {
-                                      setVersionType(row.type);
-                                      setIsVersionsOpen(true);
-                                    }}
-                                  />
-                                  <OverflowMenuItem
-                                    itemText="Disable deployment"
-                                    isDelete
-                                    hasDivider
-                                    onClick={row.onDisable}
-                                  />
+                                  <Access
+                                    requirements={[
+                                      ConsoleAccess.project.deployments.read,
+                                    ]}
+                                  >
+                                    <OverflowMenuItem
+                                      itemText="View all versions"
+                                      onClick={() => {
+                                        setVersionType(row.type);
+                                        setIsVersionsOpen(true);
+                                      }}
+                                    />
+                                  </Access>
+                                  <Access
+                                    requirements={[
+                                      ConsoleAccess.project.deployments.manage,
+                                    ]}
+                                  >
+                                    <OverflowMenuItem
+                                      itemText="Disable deployment"
+                                      isDelete
+                                      hasDivider
+                                      onClick={row.onDisable}
+                                    />
+                                  </Access>
                                 </OverflowMenu>
                               </div>
                             </TableCell>
@@ -735,7 +774,7 @@ function AddDeploymentDialog({
       <ModalHeader
         label="Deployment"
         labelClassName={typographyClassNames['label-01']}
-        title="Choose a deployment channel"
+        title="Choose a Deployment Channel"
         titleClassName={typographyClassNames['heading-03']}
         onClose={onClose}
       />

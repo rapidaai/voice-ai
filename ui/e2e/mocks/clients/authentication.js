@@ -45,6 +45,17 @@ function authenticationMessage({
   );
   const projectPermissions = [
     'project.read',
+    'project.resources.read',
+    'project.resources.create',
+    'project.resources.update',
+    'project.resources.delete',
+    'project.deployments.read',
+    'project.deployments.manage',
+    'project.runtime.invoke',
+    'project.conversations.read',
+    'project.conversations.export',
+    'project.observability.read',
+    'project.observability.export',
     'project.access_tokens.revoke',
   ].map((key, index) =>
     Buffer.concat([

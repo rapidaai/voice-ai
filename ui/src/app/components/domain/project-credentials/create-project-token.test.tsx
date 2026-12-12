@@ -27,6 +27,18 @@ jest.mock('@carbon/react', () => ({
   InlineLoading: ({ description }: { description: string }) => (
     <p>{description}</p>
   ),
+  InlineNotification: ({
+    subtitle,
+    title,
+  }: {
+    subtitle?: string;
+    title: string;
+  }) => (
+    <div role="alert">
+      <strong>{title}</strong>
+      <span>{subtitle}</span>
+    </div>
+  ),
   ComboBox: function MockComboBox({
     disabled,
     items,
@@ -386,9 +398,9 @@ describe('CreateProjectToken', () => {
       />,
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Role catalog unavailable.',
-    );
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Error');
+    expect(alert).toHaveTextContent('Role catalog unavailable.');
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('combobox')).toHaveAttribute(
       'placeholder',

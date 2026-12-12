@@ -3,6 +3,35 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { EndpointSideNav } from '../endpoint-side-nav';
 import { typographyClassNames } from '@/app/components/ui/primitives/text';
+import { Permission, type PermissionKey } from '@/access';
+import { AuthContext } from '@/context/auth-context';
+
+const renderEndpointSideNav = (
+  initialEntry: string,
+  permissions: PermissionKey[] = [
+    Permission.ProjectObservabilityRead,
+    Permission.ProjectResourcesUpdate,
+    Permission.ProjectRuntimeInvoke,
+  ],
+) =>
+  render(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <AuthContext.Provider
+        value={
+          {
+            getCurrentOrganization: () => ({ rolesList: [] }),
+            getCurrentProject: () => ({
+              rolesList: [
+                { permissionsList: permissions.map(key => ({ key })) },
+              ],
+            }),
+          } as never
+        }
+      >
+        <EndpointSideNav endpointId="endpoint-1" />
+      </AuthContext.Provider>
+    </MemoryRouter>,
+  );
 
 describe('EndpointSideNav', () => {
   beforeEach(() => {
@@ -18,13 +47,7 @@ describe('EndpointSideNav', () => {
   });
 
   it('matches the global sidebar surface and collapse control', () => {
-    render(
-      <MemoryRouter
-        initialEntries={['/deployment/endpoint/endpoint-1/overview']}
-      >
-        <EndpointSideNav endpointId="endpoint-1" />
-      </MemoryRouter>,
-    );
+    renderEndpointSideNav('/deployment/endpoint/endpoint-1/overview');
 
     const navigation = screen.getByLabelText('Endpoint actions');
     expect(navigation.parentElement).toHaveClass('bg-shell', 'text-foreground');
@@ -47,11 +70,7 @@ describe('EndpointSideNav', () => {
 
   it('keeps navigation and toggle icons visible in the collapsed rail', async () => {
     const user = userEvent.setup();
-    render(
-      <MemoryRouter initialEntries={['/deployment/endpoint/endpoint-1/logs']}>
-        <EndpointSideNav endpointId="endpoint-1" />
-      </MemoryRouter>,
-    );
+    renderEndpointSideNav('/deployment/endpoint/endpoint-1/logs');
 
     await user.click(
       screen.getByRole('button', {
@@ -84,13 +103,7 @@ describe('EndpointSideNav', () => {
       JSON.stringify({ main: false, assistant: true, endpoint: false }),
     );
 
-    render(
-      <MemoryRouter
-        initialEntries={['/deployment/endpoint/endpoint-1/overview']}
-      >
-        <EndpointSideNav endpointId="endpoint-1" />
-      </MemoryRouter>,
-    );
+    renderEndpointSideNav('/deployment/endpoint/endpoint-1/overview');
 
     expect(
       screen.getByRole('button', { name: 'Expand endpoint navigation' }),
@@ -116,13 +129,7 @@ describe('EndpointSideNav', () => {
       }),
     });
 
-    render(
-      <MemoryRouter
-        initialEntries={['/deployment/endpoint/endpoint-1/overview']}
-      >
-        <EndpointSideNav endpointId="endpoint-1" />
-      </MemoryRouter>,
-    );
+    renderEndpointSideNav('/deployment/endpoint/endpoint-1/overview');
 
     const navigation = screen.getByLabelText('Endpoint actions');
     expect(navigation.parentElement).toHaveStyle({ width: '3rem' });
@@ -150,18 +157,25 @@ describe('EndpointSideNav', () => {
         .mockReturnValue(mobileMedia),
     });
 
-    render(
-      <MemoryRouter
-        initialEntries={['/deployment/endpoint/endpoint-1/versions']}
-      >
-        <EndpointSideNav endpointId="endpoint-1" />
-      </MemoryRouter>,
-    );
+    renderEndpointSideNav('/deployment/endpoint/endpoint-1/versions');
 
     await waitFor(() => {
       expect(
         screen.getByLabelText('Endpoint actions').parentElement,
       ).toHaveStyle({ width: '3rem' });
     });
+  });
+
+  it('hides endpoint actions that require additional project permissions', () => {
+    renderEndpointSideNav('/deployment/endpoint/endpoint-1/overview', [
+      Permission.ProjectResourcesRead,
+    ]);
+
+    expect(screen.getByText('Overview')).toBeInTheDocument();
+    expect(screen.getByText('View all')).toBeInTheDocument();
+    expect(screen.getByText('General')).toBeInTheDocument();
+    expect(screen.queryByText('Logs')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add new version')).not.toBeInTheDocument();
+    expect(screen.queryByText('Playground')).not.toBeInTheDocument();
   });
 });

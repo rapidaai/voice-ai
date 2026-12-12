@@ -39,6 +39,7 @@ import {
 } from '@/app/components/ui/primitives/carbon';
 import { AssistantSettingsShellHeader } from '@/app/pages/assistant/components/settings-shell-header';
 import { TableSection } from '@/app/components/layout/sections/table-section';
+import { Access, ConsoleAccess } from '@/access';
 
 const getWebhookOptionMap = (row: any): Map<string, string> => {
   const map = new Map<string, string>();
@@ -234,48 +235,56 @@ const ConfigureAssistantWebhook: FC<{ assistantId: string }> = ({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-surface">
-      <ComposedModal
-        open={Boolean(pendingWebhookAction)}
-        onClose={() => setPendingWebhookAction(null)}
-        size="sm"
-        danger={pendingWebhookAction?.kind !== 'enable'}
+      <Access
+        requirements={[
+          pendingWebhookAction?.kind === 'delete'
+            ? ConsoleAccess.project.resources.delete
+            : ConsoleAccess.project.resources.update,
+        ]}
       >
-        <ModalHeader title={modalTitle} />
-        <ModalBody>
-          <p>{modalContent}</p>
-        </ModalBody>
-        <ModalFooter danger={pendingWebhookAction?.kind !== 'enable'}>
-          <Button
-            kind="secondary"
-            size="md"
-            onClick={() => setPendingWebhookAction(null)}
-          >
-            Cancel
-          </Button>
-          <Button
-            kind={
-              pendingWebhookAction?.kind === 'enable' ? 'primary' : 'danger'
-            }
-            size="md"
-            onClick={() => {
-              if (!pendingWebhookAction) return;
-              if (pendingWebhookAction.kind === 'delete') {
-                deleteAssistantWebhook(
-                  assistantId,
-                  pendingWebhookAction.webhook.getId(),
-                );
-                return;
+        <ComposedModal
+          open={Boolean(pendingWebhookAction)}
+          onClose={() => setPendingWebhookAction(null)}
+          size="sm"
+          danger={pendingWebhookAction?.kind !== 'enable'}
+        >
+          <ModalHeader title={modalTitle} />
+          <ModalBody>
+            <p>{modalContent}</p>
+          </ModalBody>
+          <ModalFooter danger={pendingWebhookAction?.kind !== 'enable'}>
+            <Button
+              kind="secondary"
+              size="md"
+              onClick={() => setPendingWebhookAction(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              kind={
+                pendingWebhookAction?.kind === 'enable' ? 'primary' : 'danger'
               }
-              updateWebhookEnabled(
-                pendingWebhookAction.webhook,
-                pendingWebhookAction.kind === 'enable',
-              );
-            }}
-          >
-            {modalPrimaryLabel}
-          </Button>
-        </ModalFooter>
-      </ComposedModal>
+              size="md"
+              onClick={() => {
+                if (!pendingWebhookAction) return;
+                if (pendingWebhookAction.kind === 'delete') {
+                  deleteAssistantWebhook(
+                    assistantId,
+                    pendingWebhookAction.webhook.getId(),
+                  );
+                  return;
+                }
+                updateWebhookEnabled(
+                  pendingWebhookAction.webhook,
+                  pendingWebhookAction.kind === 'enable',
+                );
+              }}
+            >
+              {modalPrimaryLabel}
+            </Button>
+          </ModalFooter>
+        </ComposedModal>
+      </Access>
       <AssistantSettingsShellHeader
         title="Webhooks"
         href={`/deployment/assistant/${assistantId}/configure-webhook`}
@@ -285,6 +294,7 @@ const ConfigureAssistantWebhook: FC<{ assistantId: string }> = ({
           label: 'Create new webhook',
           onClick: () => navigation.goToCreateAssistantWebhook(assistantId),
         }}
+        primaryActionRequirements={[ConsoleAccess.project.resources.create]}
       />
       {isFetching ? (
         <TableSection className="min-h-0 overflow-hidden bg-surface">
@@ -328,49 +338,67 @@ const ConfigureAssistantWebhook: FC<{ assistantId: string }> = ({
                         {...batchActionProps}
                         shouldShowBatchActions
                       >
-                        <TableBatchAction
-                          renderIcon={Edit}
-                          iconDescription="Edit"
-                          onClick={() => {
-                            navigation.goToEditAssistantWebhook(
-                              assistantId,
-                              selectedWebhook.getId(),
-                            );
-                            batchActionProps.onCancel();
-                          }}
+                        <Access
+                          requirements={[
+                            ConsoleAccess.project.resources.update,
+                          ]}
                         >
-                          Edit
-                        </TableBatchAction>
-                        <TableBatchAction
-                          renderIcon={Power}
-                          iconDescription={
-                            selectedWebhook.getEnabled() ? 'Disable' : 'Enable'
-                          }
-                          onClick={() => {
-                            setPendingWebhookAction({
-                              kind: selectedWebhook.getEnabled()
-                                ? 'disable'
-                                : 'enable',
-                              webhook: selectedWebhook,
-                            });
-                            batchActionProps.onCancel();
-                          }}
+                          <>
+                            <TableBatchAction
+                              renderIcon={Edit}
+                              iconDescription="Edit"
+                              onClick={() => {
+                                navigation.goToEditAssistantWebhook(
+                                  assistantId,
+                                  selectedWebhook.getId(),
+                                );
+                                batchActionProps.onCancel();
+                              }}
+                            >
+                              Edit
+                            </TableBatchAction>
+                            <TableBatchAction
+                              renderIcon={Power}
+                              iconDescription={
+                                selectedWebhook.getEnabled()
+                                  ? 'Disable'
+                                  : 'Enable'
+                              }
+                              onClick={() => {
+                                setPendingWebhookAction({
+                                  kind: selectedWebhook.getEnabled()
+                                    ? 'disable'
+                                    : 'enable',
+                                  webhook: selectedWebhook,
+                                });
+                                batchActionProps.onCancel();
+                              }}
+                            >
+                              {selectedWebhook.getEnabled()
+                                ? 'Disable'
+                                : 'Enable'}
+                            </TableBatchAction>
+                          </>
+                        </Access>
+                        <Access
+                          requirements={[
+                            ConsoleAccess.project.resources.delete,
+                          ]}
                         >
-                          {selectedWebhook.getEnabled() ? 'Disable' : 'Enable'}
-                        </TableBatchAction>
-                        <TableBatchAction
-                          renderIcon={TrashCan}
-                          iconDescription="Delete"
-                          onClick={() => {
-                            setPendingWebhookAction({
-                              kind: 'delete',
-                              webhook: selectedWebhook,
-                            });
-                            batchActionProps.onCancel();
-                          }}
-                        >
-                          Delete
-                        </TableBatchAction>
+                          <TableBatchAction
+                            renderIcon={TrashCan}
+                            iconDescription="Delete"
+                            onClick={() => {
+                              setPendingWebhookAction({
+                                kind: 'delete',
+                                webhook: selectedWebhook,
+                              });
+                              batchActionProps.onCancel();
+                            }}
+                          >
+                            Delete
+                          </TableBatchAction>
+                        </Access>
                       </TableBatchActions>
                     )}
                     <TableToolbarContent>

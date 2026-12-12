@@ -40,6 +40,7 @@ import { UrlTableCell } from '@/app/components/ui/table';
 import { Renew, View, EventSchedule, Launch } from '@carbon/icons-react';
 import { EmptyState } from '@/app/components/ui/feedback';
 import { RequestLogQuerySearch } from './request-query-search';
+import { Access, ConsoleAccess } from '@/access';
 
 export function ListingPage() {
   const { loading, showLoader, hideLoader } = useRapidaStore();
@@ -118,7 +119,14 @@ export function ListingPage() {
 
   return (
     <>
-      <ConfirmDialogComponent />
+      <Access
+        requirements={[
+          ConsoleAccess.project.observability.read,
+          ConsoleAccess.project.resources.update,
+        ]}
+      >
+        <ConfirmDialogComponent />
+      </Access>
       {currentActivityId && (
         <RequestLogDialog
           modalOpen={showLogModal}
@@ -196,13 +204,21 @@ export function ListingPage() {
                       <TableCell
                         className={`${typographyClassNames['body-01']}`}
                       >
-                        <Link
-                          href={`/deployment/assistant/${at.getAssistantid()}/sessions/${at.getAssistantconversationid()}`}
-                          className={`${typographyClassNames['body-01']} !inline-flex !items-center !gap-1`}
+                        <Access
+                          requirements={[
+                            ConsoleAccess.project.resources.read,
+                            ConsoleAccess.project.conversations.read,
+                          ]}
+                          fallback={at.getAssistantconversationid()}
                         >
-                          <span>{at.getAssistantconversationid()}</span>
-                          <Launch size={12} />
-                        </Link>
+                          <Link
+                            href={`/deployment/assistant/${at.getAssistantid()}/sessions/${at.getAssistantconversationid()}`}
+                            className={`${typographyClassNames['body-01']} !inline-flex !items-center !gap-1`}
+                          >
+                            <span>{at.getAssistantconversationid()}</span>
+                            <Launch size={12} />
+                          </Link>
+                        </Access>
                       </TableCell>
                     )}
                     {visibleColumn('event') && (
@@ -233,15 +249,22 @@ export function ListingPage() {
                       <TableCell
                         className={`${typographyClassNames['body-01']}`}
                       >
-                        <IconOnlyButton
-                          kind="ghost"
-                          size="md"
-                          renderIcon={Renew}
-                          iconDescription="Retry request"
-                          onClick={() =>
-                            showDialog(() => retryRequestLog(at.getId()))
-                          }
-                        />
+                        <Access
+                          requirements={[
+                            ConsoleAccess.project.observability.read,
+                            ConsoleAccess.project.resources.update,
+                          ]}
+                        >
+                          <IconOnlyButton
+                            kind="ghost"
+                            size="md"
+                            renderIcon={Renew}
+                            iconDescription="Retry request"
+                            onClick={() =>
+                              showDialog(() => retryRequestLog(at.getId()))
+                            }
+                          />
+                        </Access>
                         <IconOnlyButton
                           kind="ghost"
                           size="md"

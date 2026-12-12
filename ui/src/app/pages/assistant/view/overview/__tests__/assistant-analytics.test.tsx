@@ -181,6 +181,9 @@ describe('AssistantAnalytics sessions toggletip', () => {
       'md:px-8',
       'md:py-8',
     );
+    expect(screen.getByTestId('assistant-overview-content')).not.toHaveClass(
+      'min-h-full',
+    );
 
     await waitFor(() => {
       expect(screen.getByText('500 tokens used')).toBeInTheDocument();
@@ -325,14 +328,28 @@ describe('AssistantAnalytics sessions toggletip', () => {
     expect(screen.queryByText('Assistant activity')).not.toBeInTheDocument();
 
     const sessionsCard =
-      screen.getByText('Sessions').parentElement?.parentElement;
+      screen.getByText('Sessions').parentElement?.parentElement?.parentElement;
     const sessionDetailsCard =
       screen.getByText('Session details').parentElement?.parentElement
         ?.parentElement;
-    expect(sessionsCard).toHaveClass('!rounded-lg');
-    expect(sessionsCard).not.toHaveClass('!rounded-none');
-    expect(sessionDetailsCard).toHaveClass('!rounded-lg');
-    expect(sessionDetailsCard).not.toHaveClass('!rounded-none');
+    expect(sessionsCard).toHaveClass('!rounded-none');
+    expect(sessionsCard).toHaveClass('h-[176px]');
+    expect(sessionsCard?.children[1]).toHaveClass('min-h-0', 'flex-1', 'p-4');
+    expect(sessionsCard).not.toHaveClass('!rounded-lg');
+    expect(sessionDetailsCard).toHaveClass('!rounded-none');
+    expect(sessionDetailsCard).toHaveClass('!flex', 'flex-col');
+    expect(sessionDetailsCard).not.toHaveClass('h-[310px]');
+    expect(sessionDetailsCard?.children[1]).toHaveClass(
+      'min-h-0',
+      'flex-1',
+      'p-6',
+    );
+    expect(sessionDetailsCard?.children[1].firstElementChild).toHaveClass(
+      'h-full',
+      'flex',
+      'flex-col',
+    );
+    expect(sessionDetailsCard).not.toHaveClass('!rounded-lg');
 
     expect(screen.getByText('Total sessions')).toBeInTheDocument();
     expect(screen.getByText('Total messages')).toBeInTheDocument();

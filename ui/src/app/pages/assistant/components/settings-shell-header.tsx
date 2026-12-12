@@ -7,6 +7,7 @@ import {
 } from '@/app/components/ui/primitives/carbon';
 import { CompactPageHeader } from '@/app/components/layout/compact-page-header';
 import { Text } from '@/app/components/ui/primitives';
+import { Access, type AccessRequirements } from '@/access';
 
 interface AssistantSettingsShellHeaderProps {
   title: string;
@@ -18,6 +19,7 @@ interface AssistantSettingsShellHeaderProps {
     onClick: () => void;
     icon?: CarbonIconType;
   };
+  primaryActionRequirements?: AccessRequirements;
 }
 
 export function AssistantSettingsShellHeader({
@@ -26,7 +28,20 @@ export function AssistantSettingsShellHeader({
   onReload,
   reloadLabel = 'Reload',
   primaryAction,
+  primaryActionRequirements,
 }: AssistantSettingsShellHeaderProps) {
+  const primaryActionButton = primaryAction ? (
+    <Button
+      kind="primary"
+      size="lg"
+      renderIcon={primaryAction.icon ?? Add}
+      className="h-full! min-h-full! whitespace-nowrap"
+      onClick={primaryAction.onClick}
+    >
+      {primaryAction.label}
+    </Button>
+  ) : null;
+
   return (
     <CompactPageHeader aria-label={`${title} page header`}>
       <HeaderName href={href} prefix="" className="h-full px-0!">
@@ -50,16 +65,12 @@ export function AssistantSettingsShellHeader({
               <Renew size={16} />
             </HeaderGlobalAction>
           )}
-          {primaryAction && (
-            <Button
-              kind="primary"
-              size="lg"
-              renderIcon={primaryAction.icon ?? Add}
-              className="h-full! min-h-full! whitespace-nowrap"
-              onClick={primaryAction.onClick}
-            >
-              {primaryAction.label}
-            </Button>
+          {primaryActionRequirements && primaryActionButton ? (
+            <Access requirements={primaryActionRequirements}>
+              {primaryActionButton}
+            </Access>
+          ) : (
+            primaryActionButton
           )}
         </HeaderGlobalBar>
       )}

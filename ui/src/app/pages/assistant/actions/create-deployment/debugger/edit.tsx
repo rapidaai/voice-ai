@@ -71,7 +71,7 @@ export function EditAssistantDebuggerDeploymentPage() {
   void deploymentId;
   return (
     <>
-      <Helmet title="Edit debugger deployment" />
+      <Helmet title="Edit Debugger Deployment" />
       {assistantId && (
         <EditAssistantDebuggerDeployment assistantId={assistantId} />
       )}
@@ -329,8 +329,8 @@ const EditAssistantDebuggerDeployment: FC<{ assistantId: string }> = ({
       <ConfirmDialogComponent />
       <div className="flex flex-col flex-1 min-h-0 bg-surface ">
         <DeploymentEditHeader
-          eyebrow="Debugger deployment"
-          title="Edit debugger deployment"
+          eyebrow="Debugger Deployment"
+          title="Edit Debugger Deployment"
           description="Update general experience, voice input, and voice output."
         />
 

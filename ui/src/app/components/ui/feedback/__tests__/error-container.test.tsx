@@ -35,7 +35,7 @@ describe('ErrorContainer', () => {
         .closest('.c4p--empty-state-type--notFound'),
     ).toBeInTheDocument();
     expect(screen.queryByText('404')).not.toBeInTheDocument();
-    expect(screen.getByTestId('action-icon')).toBeInTheDocument();
+    expect(screen.queryByTestId('action-icon')).not.toBeInTheDocument();
   });
 
   it('runs the configured action', async () => {
@@ -55,6 +55,23 @@ describe('ErrorContainer', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders an explicitly configured action icon', () => {
+    const ActionIcon = () => <svg data-testid="custom-action-icon" />;
+
+    render(
+      <ErrorContainer
+        code="500"
+        title="Something went wrong"
+        description="Try again later."
+        actionLabel="Retry"
+        actionIcon={ActionIcon}
+        onAction={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('custom-action-icon')).toBeInTheDocument();
   });
 
   it('renders a Carbon unauthorized state for internal 403 errors', () => {

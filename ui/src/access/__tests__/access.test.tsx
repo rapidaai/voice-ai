@@ -2,7 +2,12 @@ import React from 'react';
 import { renderHook } from '@testing-library/react';
 
 import { AuthContext } from '@/context/auth-context';
-import { ConsoleAccess, Permission, useAccess } from '@/access';
+import {
+  ConsoleAccess,
+  Permission,
+  type PermissionKey,
+  useAccess,
+} from '@/access';
 
 type AuthValue = React.ContextType<typeof AuthContext>;
 
@@ -16,6 +21,33 @@ function authWrapper(value: AuthValue) {
       <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
     );
   };
+}
+
+function permissionWrapper({
+  organization = [],
+  project = [],
+}: {
+  organization?: PermissionKey[];
+  project?: PermissionKey[];
+}) {
+  return authWrapper({
+    getCurrentOrganization: () =>
+      ({
+        rolesList: [
+          {
+            permissionsList: organization.map(key => ({ key })),
+          },
+        ],
+      }) as never,
+    getCurrentProject: () =>
+      ({
+        rolesList: [
+          {
+            permissionsList: project.map(key => ({ key })),
+          },
+        ],
+      }) as never,
+  });
 }
 
 describe('useAccess', () => {
@@ -43,7 +75,7 @@ describe('useAccess', () => {
     });
 
     const { result } = renderHook(
-      () => useAccess(ConsoleAccess.organization.members.invite, 'ready'),
+      () => useAccess([ConsoleAccess.organization.members.invite]),
       { wrapper },
     );
 
@@ -64,7 +96,7 @@ describe('useAccess', () => {
     });
 
     const { result } = renderHook(
-      () => useAccess(ConsoleAccess.organization.members.invite, 'ready'),
+      () => useAccess([ConsoleAccess.organization.members.invite]),
       { wrapper },
     );
 
@@ -85,7 +117,41 @@ describe('useAccess', () => {
     });
 
     const { result } = renderHook(
-      () => useAccess(ConsoleAccess.project.resources.update, 'ready'),
+      () => useAccess([ConsoleAccess.project.resources.update]),
+      { wrapper },
+    );
+
+    expect(result.current).toBe('allowed');
+  });
+
+  it('evaluates project access against an explicitly targeted project', () => {
+    const wrapper = authWrapper({
+      getCurrentOrganization: () => ({ rolesList: [] }) as never,
+      getCurrentProject: () =>
+        ({
+          id: 'project-1',
+          rolesList: [{ permissionsList: [] }],
+        }) as never,
+      getProjects: () =>
+        [
+          {
+            id: 'project-1',
+            rolesList: [{ permissionsList: [] }],
+          },
+          {
+            id: 'project-2',
+            rolesList: [
+              {
+                permissionsList: [{ key: Permission.ProjectResourcesUpdate }],
+              },
+            ],
+          },
+        ] as never,
+    });
+
+    const { result } = renderHook(
+      () =>
+        useAccess([ConsoleAccess.project.resources.update], 'all', 'project-2'),
       { wrapper },
     );
 
@@ -108,7 +174,7 @@ describe('useAccess', () => {
     });
 
     const { result } = renderHook(
-      () => useAccess(ConsoleAccess.projectAccessTokens.revoke, 'ready'),
+      () => useAccess([ConsoleAccess.projectAccessTokens.revoke]),
       { wrapper },
     );
 
@@ -129,25 +195,77 @@ describe('useAccess', () => {
     });
 
     const { result } = renderHook(
-      () => useAccess(ConsoleAccess.projectAccessTokens.revoke, 'ready'),
+      () => useAccess([ConsoleAccess.projectAccessTokens.revoke]),
       { wrapper },
     );
 
     expect(result.current).toBe('allowed');
   });
 
-  it('reports loading when permissions for a required scope are unavailable', () => {
+  it('uses organization access management for project credential creation', () => {
+    const wrapper = permissionWrapper({
+      organization: [Permission.OrganizationAccessManage],
+    });
+
+    const { result } = renderHook(
+      () => useAccess([ConsoleAccess.projectAccessTokens.create]),
+      { wrapper },
+    );
+
+    expect(result.current).toBe('allowed');
+  });
+
+  it('uses project access management for project credential listing', () => {
+    const wrapper = permissionWrapper({
+      project: [Permission.ProjectAccessManage],
+    });
+
+    const { result } = renderHook(
+      () => useAccess([ConsoleAccess.projectAccessTokens.readMetadata]),
+      { wrapper },
+    );
+
+    expect(result.current).toBe('allowed');
+  });
+
+  it('does not substitute an unused token permission for the credential route policy', () => {
+    const wrapper = permissionWrapper({
+      project: [Permission.ProjectAccessTokensCreate],
+    });
+
+    const { result } = renderHook(
+      () => useAccess([ConsoleAccess.projectAccessTokens.create]),
+      { wrapper },
+    );
+
+    expect(result.current).toBe('denied');
+  });
+
+  it('does not use token metadata permission for project credential listing', () => {
+    const wrapper = permissionWrapper({
+      organization: [Permission.OrganizationProjectAccessTokensReadMetadata],
+    });
+
+    const { result } = renderHook(
+      () => useAccess([ConsoleAccess.projectAccessTokens.readMetadata]),
+      { wrapper },
+    );
+
+    expect(result.current).toBe('denied');
+  });
+
+  it('fails closed when permissions for a required scope are unavailable', () => {
     const wrapper = authWrapper({
       getCurrentOrganization: () => ({}) as never,
       getCurrentProject: () => ({ rolesList: [] }) as never,
     });
 
     const { result } = renderHook(
-      () => useAccess(ConsoleAccess.organization.roles.read, 'loading'),
+      () => useAccess([ConsoleAccess.organization.roles.read]),
       { wrapper },
     );
 
-    expect(result.current).toBe('loading');
+    expect(result.current).toBe('denied');
   });
 
   it('denies access when the required scope is ready without the permission', () => {
@@ -157,7 +275,7 @@ describe('useAccess', () => {
     });
 
     const { result } = renderHook(
-      () => useAccess(ConsoleAccess.organization.roles.create, 'ready'),
+      () => useAccess([ConsoleAccess.organization.roles.create]),
       { wrapper },
     );
 
@@ -171,7 +289,7 @@ describe('useAccess', () => {
     });
 
     const { result } = renderHook(
-      () => useAccess(ConsoleAccess.organization.roles.read, 'ready'),
+      () => useAccess([ConsoleAccess.organization.roles.read]),
       { wrapper },
     );
 

@@ -2,6 +2,11 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Version } from '../index';
 
+jest.mock('@/access', () => ({
+  ...jest.requireActual('@/access/console-access'),
+  Access: ({ children }: any) => children,
+}));
+
 const mockGetAssistantProviders = jest.fn();
 const mockReleaseVersion = jest.fn();
 const mockSetPage = jest.fn();

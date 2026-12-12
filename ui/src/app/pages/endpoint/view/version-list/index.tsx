@@ -32,6 +32,7 @@ import {
 } from '@/app/components/ui/primitives/carbon';
 import { Copy, Checkmark, Rocket, Renew } from '@carbon/icons-react';
 import { EmptyState } from '@/app/components/ui/feedback';
+import { Access, ConsoleAccess } from '@/access';
 
 const headers = [
   { key: 'description', header: 'Description' },
@@ -202,20 +203,24 @@ export function Version(props: {
             <>
               <TableToolbar {...getToolbarProps()}>
                 {selectedVersion && (
-                  <TableBatchActions
-                    {...batchActionProps}
-                    shouldShowBatchActions
+                  <Access
+                    requirements={[ConsoleAccess.project.resources.update]}
                   >
-                    <TableBatchAction
-                      renderIcon={Rocket}
-                      iconDescription="Deploy Version"
-                      onClick={() =>
-                        setPendingDeploymentId(selectedVersion.getId())
-                      }
+                    <TableBatchActions
+                      {...batchActionProps}
+                      shouldShowBatchActions
                     >
-                      Deploy Version
-                    </TableBatchAction>
-                  </TableBatchActions>
+                      <TableBatchAction
+                        renderIcon={Rocket}
+                        iconDescription="Deploy Version"
+                        onClick={() =>
+                          setPendingDeploymentId(selectedVersion.getId())
+                        }
+                      >
+                        Deploy Version
+                      </TableBatchAction>
+                    </TableBatchActions>
+                  </Access>
                 )}
                 <TableToolbarContent>
                   <TableToolbarSearch
@@ -327,27 +332,29 @@ export function Version(props: {
                 }}
               />
 
-              <ConfirmDialog
-                showing={pendingDeploymentId !== null}
-                type="info"
-                title="Deploy version?"
-                content={
-                  pendingDeploymentId
-                    ? `Deploying vrsn_${pendingDeploymentId} will replace the version currently in use.`
-                    : ''
-                }
-                confirmText="Deploy"
-                cancelText="Cancel"
-                onConfirm={() => {
-                  if (!pendingDeploymentId) return;
-                  const versionId = pendingDeploymentId;
-                  setPendingDeploymentId(null);
-                  batchActionProps.onCancel();
-                  deployRevision(versionId);
-                }}
-                onCancel={() => setPendingDeploymentId(null)}
-                onClose={() => setPendingDeploymentId(null)}
-              />
+              <Access requirements={[ConsoleAccess.project.resources.update]}>
+                <ConfirmDialog
+                  showing={pendingDeploymentId !== null}
+                  type="info"
+                  title="Deploy version?"
+                  content={
+                    pendingDeploymentId
+                      ? `Deploying vrsn_${pendingDeploymentId} will replace the version currently in use.`
+                      : ''
+                  }
+                  confirmText="Deploy"
+                  cancelText="Cancel"
+                  onConfirm={() => {
+                    if (!pendingDeploymentId) return;
+                    const versionId = pendingDeploymentId;
+                    setPendingDeploymentId(null);
+                    batchActionProps.onCancel();
+                    deployRevision(versionId);
+                  }}
+                  onCancel={() => setPendingDeploymentId(null)}
+                  onClose={() => setPendingDeploymentId(null)}
+                />
+              </Access>
             </>
           );
         }}

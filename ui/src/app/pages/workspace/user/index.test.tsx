@@ -1,6 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { UserPage } from './index';
+import { AuthContext } from '@/context/auth-context';
+import { Permission, type PermissionKey } from '@/access';
 
 const mockGetAllUser = jest.fn();
 const mockDeleteOrganizationUser = jest.fn();
@@ -131,6 +133,33 @@ jest.mock('react-hot-toast/headless', () => ({
   error: jest.fn(),
 }));
 
+function renderPage(
+  organizationPermissions: PermissionKey[] = [
+    Permission.OrganizationMembersInvite,
+    Permission.OrganizationAccessManage,
+    Permission.OrganizationMembersRemove,
+  ],
+) {
+  return render(
+    <AuthContext.Provider
+      value={
+        {
+          getCurrentOrganization: () => ({
+            rolesList: [
+              {
+                permissionsList: organizationPermissions.map(key => ({ key })),
+              },
+            ],
+          }),
+          getCurrentProject: () => ({ rolesList: [] }),
+        } as never
+      }
+    >
+      <UserPage />
+    </AuthContext.Provider>,
+  );
+}
+
 describe('UserPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -142,7 +171,7 @@ describe('UserPage', () => {
 
   it('uses Carbon radio selection and batch actions for user actions', async () => {
     const interaction = userEvent.setup();
-    const { container } = render(<UserPage />);
+    const { container } = renderPage();
 
     await screen.findByText('Ada Lovelace');
     const selection = screen.getByRole('radio', { name: 'Select row' });
@@ -170,7 +199,7 @@ describe('UserPage', () => {
 
   it('asks for confirmation before deleting the selected user', async () => {
     const interaction = userEvent.setup();
-    const { container } = render(<UserPage />);
+    const { container } = renderPage();
 
     await interaction.click(
       await screen.findByRole('radio', { name: 'Select row' }),
@@ -188,7 +217,7 @@ describe('UserPage', () => {
 
   it('opens multi-role management for a non-owner user', async () => {
     const interaction = userEvent.setup();
-    const { container } = render(<UserPage />);
+    const { container } = renderPage();
 
     await interaction.click(
       await screen.findByRole('radio', { name: 'Select row' }),
@@ -207,7 +236,7 @@ describe('UserPage', () => {
   it('does not expose owner mutation actions', async () => {
     mockStore.users = [ownerUser];
     const interaction = userEvent.setup();
-    const { container } = render(<UserPage />);
+    const { container } = renderPage();
 
     await interaction.click(
       await screen.findByRole('radio', { name: 'Select row' }),
@@ -217,9 +246,9 @@ describe('UserPage', () => {
     expect(batchActions).not.toHaveTextContent('Delete');
   });
 
-  it('keeps access actions available without a console permission projection', async () => {
+  it('keeps access actions available with their required permissions', async () => {
     const interaction = userEvent.setup();
-    const { container } = render(<UserPage />);
+    const { container } = renderPage();
 
     expect(await screen.findByText('Organization Member')).toBeInTheDocument();
     expect(
@@ -233,10 +262,26 @@ describe('UserPage', () => {
     expect(batchActions).toHaveTextContent('Delete');
   });
 
+  it('hides access actions without their required permissions', async () => {
+    const interaction = userEvent.setup();
+    const { container } = renderPage([]);
+
+    expect(await screen.findByText('Organization Member')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Invite user' }),
+    ).not.toBeInTheDocument();
+    await interaction.click(screen.getByRole('radio', { name: 'Select row' }));
+    const batchActions = container.querySelector('.cds--batch-actions');
+    expect(batchActions).not.toHaveTextContent('Invite to project');
+    expect(batchActions).not.toHaveTextContent('Manage roles');
+    expect(batchActions).not.toHaveTextContent('Delete');
+    expect(mockDeleteOrganizationUser).not.toHaveBeenCalled();
+  });
+
   it('keeps an in-place Carbon table skeleton while users load', async () => {
     mockGetAllUser.mockImplementation(() => undefined);
 
-    const { container } = render(<UserPage />);
+    const { container } = renderPage();
 
     await waitFor(() => expect(mockGetAllUser).toHaveBeenCalled());
     expect(
@@ -258,7 +303,7 @@ describe('UserPage', () => {
   });
 
   it('uses page scrolling while keeping horizontal table overflow local', async () => {
-    const { container } = render(<UserPage />);
+    const { container } = renderPage();
 
     await screen.findByText('Ada Lovelace');
     const pagination = container.querySelector('.cds--pagination');
@@ -283,7 +328,7 @@ describe('UserPage', () => {
 
   it('uses field-aware search to filter loaded users', async () => {
     const interaction = userEvent.setup();
-    render(<UserPage />);
+    renderPage();
 
     const search = await screen.findByPlaceholderText(
       'Search for name, email, role, status',

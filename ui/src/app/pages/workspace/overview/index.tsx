@@ -19,11 +19,12 @@ import {
   getWorkspaceOrganization,
   updateWorkspaceOrganization,
 } from '@/clients';
+import { Access, ConsoleAccess } from '@/access';
 
 export function OverviewPage() {
   const [organization, setOrganization] = useState<
     Partial<Organization.AsObject>
-  >({});
+  >({ id: '', name: '', industry: '', contact: '' });
   const { showLoader, hideLoader } = useRapidaStore();
   const [userId, token, , organizationId] = useCredential();
   const { register, handleSubmit } = useForm();
@@ -103,7 +104,7 @@ export function OverviewPage() {
       </div>
       <form
         className="space-y-8 py-4 px-4 border-t border-border-subtle"
-        onSubmit={handleSubmit(onUpdateOrganization)}
+        onSubmit={event => event.preventDefault()}
       >
         <fieldset>
           <input
@@ -185,17 +186,29 @@ export function OverviewPage() {
 
           <div className="md:mx-0 m-5 flex space-y-2 w-full flex-col">
             <div className="w-60">
-              <DangerTertiaryButton size="sm" type="button" onClick={() => {}}>
-                Archieve Organization
-              </DangerTertiaryButton>
+              <Access requirements={[ConsoleAccess.organization.delete]}>
+                <DangerTertiaryButton
+                  size="sm"
+                  type="button"
+                  onClick={() => {}}
+                >
+                  Archieve Organization
+                </DangerTertiaryButton>
+              </Access>
             </div>
           </div>
         </fieldset>
         <footer className="border-t pt-8 border-border-subtle">
           <ul className="flex justify-end">
-            <li className="ml-3">
-              <ArrowButton type="submit" label="Update details" />
-            </li>
+            <Access requirements={[ConsoleAccess.organization.update]}>
+              <li className="ml-3">
+                <ArrowButton
+                  type="button"
+                  label="Update details"
+                  onClick={handleSubmit(onUpdateOrganization)}
+                />
+              </li>
+            </Access>
           </ul>
         </footer>
       </form>

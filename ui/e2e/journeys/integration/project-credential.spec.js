@@ -49,7 +49,7 @@ test('project credential creation requires a searchable role assignment', async 
     ),
   ).toBeVisible();
   await dialog
-    .getByRole('textbox', { name: 'Application Name', exact: true })
+    .getByLabel('Application Name', { exact: true })
     .fill('Web widget');
   await selectProjectRole(dialog, 'Observer Client', 'observer_client');
   await expect(dialog.getByText('Observer Client permissions')).toHaveCount(0);
@@ -165,7 +165,7 @@ for (const colorMode of ['light', 'dark']) {
     await setColorMode(page, colorMode);
     const dialog = await openRoleSelector(page);
     await dialog
-      .getByRole('textbox', { name: 'Application Name', exact: true })
+      .getByLabel('Application Name', { exact: true })
       .fill('Web widget');
     await selectProjectRole(dialog, 'Observer Client', 'observer_client');
     await expect(page.locator('html')).toHaveAttribute(
@@ -195,7 +195,7 @@ for (const colorMode of ['light', 'dark']) {
     await setColorMode(page, colorMode);
     const dialog = await openRoleSelector(page);
     await dialog
-      .getByRole('textbox', { name: 'Application Name', exact: true })
+      .getByLabel('Application Name', { exact: true })
       .fill('Web widget');
     await selectProjectRole(dialog, 'Observer Client', 'observer_client');
     await dialog.getByRole('button', { name: 'Create API key' }).click();

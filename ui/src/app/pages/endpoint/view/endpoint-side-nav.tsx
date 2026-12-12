@@ -25,6 +25,7 @@ import {
 } from '@/app/components/layout/navigation/side-navigation-patterns';
 import { typographyClassNames } from '@/app/components/ui/primitives/text';
 import { cn } from '@/utils';
+import { Access, ConsoleAccess } from '@/access';
 
 export function EndpointSideNav(props: { endpointId: string }) {
   const [expanded, setExpanded] = useState(
@@ -81,13 +82,15 @@ export function EndpointSideNav(props: { endpointId: string }) {
           >
             Overview
           </SideNavLink>
-          <SideNavLink
-            renderIcon={Activity}
-            href={`${basePath}/logs`}
-            isActive={isActive('logs')}
-          >
-            Logs
-          </SideNavLink>
+          <Access requirements={[ConsoleAccess.project.observability.read]}>
+            <SideNavLink
+              renderIcon={Activity}
+              href={`${basePath}/logs`}
+              isActive={isActive('logs')}
+            >
+              Logs
+            </SideNavLink>
+          </Access>
           <SideNavMenu
             title="Versions"
             renderIcon={SourceControl}
@@ -100,12 +103,14 @@ export function EndpointSideNav(props: { endpointId: string }) {
             >
               View all
             </SideNavMenuItem>
-            <SideNavMenuItem
-              href={`${basePath}/create-endpoint-version`}
-              isActive={pathname.endsWith('/create-endpoint-version')}
-            >
-              Add new version
-            </SideNavMenuItem>
+            <Access requirements={[ConsoleAccess.project.resources.update]}>
+              <SideNavMenuItem
+                href={`${basePath}/create-endpoint-version`}
+                isActive={pathname.endsWith('/create-endpoint-version')}
+              >
+                Add new version
+              </SideNavMenuItem>
+            </Access>
           </SideNavMenu>
 
           <Fragment>
@@ -121,18 +126,20 @@ export function EndpointSideNav(props: { endpointId: string }) {
             </SideNavLink>
           </Fragment>
 
-          <Fragment>
-            <SideNavigationSectionLabel expanded={expanded}>
-              Playground
-            </SideNavigationSectionLabel>
-            <SideNavLink
-              renderIcon={Debug}
-              href={`${basePath}/playground`}
-              isActive={isActive('playground')}
-            >
-              Open playground
-            </SideNavLink>
-          </Fragment>
+          <Access requirements={[ConsoleAccess.project.runtime.invoke]}>
+            <Fragment>
+              <SideNavigationSectionLabel expanded={expanded}>
+                Playground
+              </SideNavigationSectionLabel>
+              <SideNavLink
+                renderIcon={Debug}
+                href={`${basePath}/playground`}
+                isActive={isActive('playground')}
+              >
+                Open playground
+              </SideNavLink>
+            </Fragment>
+          </Access>
         </SideNavItems>
       </SideNav>
 

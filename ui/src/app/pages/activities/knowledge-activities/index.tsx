@@ -38,6 +38,7 @@ import {
   Loading,
 } from '@/app/components/ui/primitives/carbon';
 import { TableLink } from '@/app/components/ui/table';
+import { Access, ConsoleAccess } from '@/access';
 
 export function ListingPage() {
   const { loading, showLoader, hideLoader } = useRapidaStore();
@@ -158,9 +159,14 @@ export function ListingPage() {
                   <TableRow key={idx}>
                     {visibleColumn('knowledge_id') && (
                       <TableCell>
-                        <TableLink href={`/knowledge/${at.getKnowledgeid()}`}>
-                          {at.getKnowledgeid()}
-                        </TableLink>
+                        <Access
+                          requirements={[ConsoleAccess.project.resources.read]}
+                          fallback={at.getKnowledgeid()}
+                        >
+                          <TableLink href={`/knowledge/${at.getKnowledgeid()}`}>
+                            {at.getKnowledgeid()}
+                          </TableLink>
+                        </Access>
                       </TableCell>
                     )}
                     {visibleColumn('retrieval_method') && (

@@ -20,6 +20,7 @@ import {
 import { CopyButton } from '@/app/components/ui/primitives';
 import { cn } from '@/utils';
 import { auditActorLabel, createdAuditActor } from '@/utils/audit-actor';
+import { Access, ConsoleAccess } from '@/access';
 
 interface SingleEndpointProps {
   endpoint: Endpoint;
@@ -178,17 +179,19 @@ export const SingleEndpoint: FC<SingleEndpointProps> = ({ endpoint }) => {
               iconDescription="View detail"
               onClick={() => navigate(`/deployment/endpoint/${endpointId}`)}
             />
-            <IconOnlyButton
-              kind="ghost"
-              size="md"
-              renderIcon={SourceControl}
-              iconDescription="Create new version"
-              onClick={() =>
-                navigate(
-                  `/deployment/endpoint/${endpointId}/create-endpoint-version`,
-                )
-              }
-            />
+            <Access requirements={[ConsoleAccess.project.resources.update]}>
+              <IconOnlyButton
+                kind="ghost"
+                size="md"
+                renderIcon={SourceControl}
+                iconDescription="Create new version"
+                onClick={() =>
+                  navigate(
+                    `/deployment/endpoint/${endpointId}/create-endpoint-version`,
+                  )
+                }
+              />
+            </Access>
           </div>
         </TableCell>
       )}

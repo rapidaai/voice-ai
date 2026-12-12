@@ -6,6 +6,11 @@ import '@testing-library/jest-dom';
 import { AssistantPage } from '@/app/pages/assistant/listing';
 import { EndpointPage } from '@/app/pages/endpoint/listing';
 
+jest.mock('@/access', () => ({
+  ...jest.requireActual('@/access/console-access'),
+  Access: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
 const mockNavigate = jest.fn();
 const mockShowLoader = jest.fn();
 const mockHideLoader = jest.fn();
@@ -276,6 +281,42 @@ describe('listing page create CTAs', () => {
     expect(
       screen.getAllByRole('button', { name: 'Create new endpoint' }),
     ).toHaveLength(2);
+  });
+
+  it('opens create flows from assistant and endpoint empty states', async () => {
+    const user = userEvent.setup({ writeToClipboard: false });
+    const assistantRender = render(<AssistantPage />);
+
+    await user.click(
+      screen.getAllByRole('button', { name: 'Create new assistant' })[1],
+    );
+    await user.click(screen.getByRole('button', { name: /From Prompt/ }));
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/deployment/assistant/create-assistant',
+    );
+
+    assistantRender.unmount();
+    render(<EndpointPage />);
+    await user.click(
+      screen.getAllByRole('button', { name: 'Create new endpoint' })[1],
+    );
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/deployment/endpoint/create-endpoint',
+    );
+  });
+
+  it('opens endpoint creation from filtered no-results', async () => {
+    const user = userEvent.setup({ writeToClipboard: false });
+    mockEndpointState.criteria = [{ key: 'name', value: 'missing' }];
+    render(<EndpointPage />);
+
+    await user.click(
+      screen.getAllByRole('button', { name: 'Create new endpoint' })[1],
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/deployment/endpoint/create-endpoint',
+    );
   });
 
   it('keeps the endpoint create action visible while the listing reloads', async () => {

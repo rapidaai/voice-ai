@@ -21,6 +21,7 @@ import {
 } from '@/app/components/layout/navigation/side-navigation-patterns';
 import { typographyClassNames } from '@/app/components/ui/primitives/text';
 import { cn } from '@/utils';
+import { Access } from '@/access';
 
 const getVisibleNavItems = (
   section: AssistantNavSection,
@@ -54,7 +55,7 @@ const NavItem: FC<{
 
   if (item.children && item.children.length > 0) {
     const isAnyChildActive = item.children.some(c => isPathActive(c.path));
-    return (
+    const menu = (
       <SideNavMenu
         key={item.key}
         title={item.label}
@@ -64,7 +65,7 @@ const NavItem: FC<{
       >
         {item.children.map(child => {
           const childAction = child.action ? actions[child.action] : undefined;
-          return (
+          const menuItem = (
             <SideNavMenuItem
               key={child.key}
               href={childAction ? undefined : `${basePath}/${child.path}`}
@@ -74,15 +75,28 @@ const NavItem: FC<{
               {child.label}
             </SideNavMenuItem>
           );
+          return child.requirements ? (
+            <Access key={child.key} requirements={child.requirements}>
+              {menuItem}
+            </Access>
+          ) : (
+            menuItem
+          );
         })}
       </SideNavMenu>
+    );
+
+    return item.requirements ? (
+      <Access requirements={item.requirements}>{menu}</Access>
+    ) : (
+      menu
     );
   }
 
   const active = isPathActive(item.path, item.exact);
   const actionFn = item.action ? actions[item.action] : undefined;
 
-  return (
+  const link = (
     <SideNavLink
       key={item.key}
       renderIcon={item.icon}
@@ -92,6 +106,12 @@ const NavItem: FC<{
     >
       {item.label}
     </SideNavLink>
+  );
+
+  return item.requirements ? (
+    <Access requirements={item.requirements}>{link}</Access>
+  ) : (
+    link
   );
 };
 

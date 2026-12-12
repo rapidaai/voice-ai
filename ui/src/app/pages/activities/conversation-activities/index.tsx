@@ -56,6 +56,7 @@ import {
 } from '@carbon/icons-react';
 import { EmptyState } from '@/app/components/ui/feedback';
 import { ConversationLogQuerySearch } from './conversation-query-search';
+import { Access, ConsoleAccess } from '@/access';
 
 export const ListingPage: FC<{}> = () => {
   const [userId, token, projectId] = useCredential();
@@ -260,14 +261,18 @@ export const ListingPage: FC<{}> = () => {
                 onChange={setQuerySearchValue}
                 onApply={conversationLogAction.setCriterias}
               />
-              <IconOnlyButton
-                kind="ghost"
-                size="lg"
-                renderIcon={Download}
-                iconDescription="Export as CSV"
-                isLoading={downloading}
-                onClick={() => onDownloadAllTraces()}
-              />
+              <Access
+                requirements={[ConsoleAccess.project.conversations.export]}
+              >
+                <IconOnlyButton
+                  kind="ghost"
+                  size="lg"
+                  renderIcon={Download}
+                  iconDescription="Export as CSV"
+                  isLoading={downloading}
+                  onClick={() => onDownloadAllTraces()}
+                />
+              </Access>
               <IconOnlyButton
                 kind="ghost"
                 size="lg"
@@ -317,26 +322,39 @@ export const ListingPage: FC<{}> = () => {
                       <TableCell
                         className={`${typographyClassNames['body-01']}`}
                       >
-                        <Link
-                          href={`/deployment/assistant/${row.getAssistantid()}/sessions/${row.getAssistantconversationid()}`}
-                          className={`${typographyClassNames['body-01']} inline-flex! items-center gap-1`}
+                        <Access
+                          requirements={[
+                            ConsoleAccess.project.resources.read,
+                            ConsoleAccess.project.conversations.read,
+                          ]}
+                          fallback={row.getAssistantconversationid()}
                         >
-                          <span>{row.getAssistantconversationid()}</span>
-                          <Launch size={12} />
-                        </Link>
+                          <Link
+                            href={`/deployment/assistant/${row.getAssistantid()}/sessions/${row.getAssistantconversationid()}`}
+                            className={`${typographyClassNames['body-01']} inline-flex! items-center gap-1`}
+                          >
+                            <span>{row.getAssistantconversationid()}</span>
+                            <Launch size={12} />
+                          </Link>
+                        </Access>
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('assistant_id') && (
                       <TableCell
                         className={`${typographyClassNames['body-01']}`}
                       >
-                        <Link
-                          href={`/deployment/assistant/${row.getAssistantid()}`}
-                          className={`${typographyClassNames['body-01']} inline-flex! items-center gap-1`}
+                        <Access
+                          requirements={[ConsoleAccess.project.resources.read]}
+                          fallback={row.getAssistantid()}
                         >
-                          <span>{row.getAssistantid()}</span>
-                          <Launch size={12} />
-                        </Link>
+                          <Link
+                            href={`/deployment/assistant/${row.getAssistantid()}`}
+                            className={`${typographyClassNames['body-01']} inline-flex! items-center gap-1`}
+                          >
+                            <span>{row.getAssistantid()}</span>
+                            <Launch size={12} />
+                          </Link>
+                        </Access>
                       </TableCell>
                     )}
                     {conversationLogAction.visibleColumn('source') && (
@@ -436,18 +454,25 @@ export const ListingPage: FC<{}> = () => {
                               }
                             />
                           )}
-                          <IconOnlyButton
-                            kind="ghost"
-                            size="md"
-                            renderIcon={Launch}
-                            iconDescription="View conversation"
-                            onClick={() => {
-                              navigation.goToAssistantSession(
-                                row.getAssistantid(),
-                                row.getAssistantconversationid(),
-                              );
-                            }}
-                          />
+                          <Access
+                            requirements={[
+                              ConsoleAccess.project.resources.read,
+                              ConsoleAccess.project.conversations.read,
+                            ]}
+                          >
+                            <IconOnlyButton
+                              kind="ghost"
+                              size="md"
+                              renderIcon={Launch}
+                              iconDescription="View conversation"
+                              onClick={() => {
+                                navigation.goToAssistantSession(
+                                  row.getAssistantid(),
+                                  row.getAssistantconversationid(),
+                                );
+                              }}
+                            />
+                          </Access>
                         </div>
                       </TableCell>
                     )}

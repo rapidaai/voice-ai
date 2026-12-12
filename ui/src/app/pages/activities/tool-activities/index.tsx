@@ -36,6 +36,7 @@ import {
 import { Renew, View, Launch, ToolKit } from '@carbon/icons-react';
 import { EmptyState } from '@/app/components/ui/feedback';
 import { ToolLogQuerySearch } from './tool-query-search';
+import { Access, ConsoleAccess } from '@/access';
 
 export function ListingPage() {
   const { loading, showLoader, hideLoader } = useRapidaStore();
@@ -150,26 +151,39 @@ export function ListingPage() {
                       <TableCell
                         className={`${typographyClassNames['body-01']}`}
                       >
-                        <Link
-                          href={`/deployment/assistant/${at.getAssistantid()}`}
-                          className={`${typographyClassNames['body-01']} !inline-flex !items-center !gap-1`}
+                        <Access
+                          requirements={[ConsoleAccess.project.resources.read]}
+                          fallback={at.getAssistantid()}
                         >
-                          <span>{at.getAssistantid()}</span>
-                          <Launch size={12} />
-                        </Link>
+                          <Link
+                            href={`/deployment/assistant/${at.getAssistantid()}`}
+                            className={`${typographyClassNames['body-01']} !inline-flex !items-center !gap-1`}
+                          >
+                            <span>{at.getAssistantid()}</span>
+                            <Launch size={12} />
+                          </Link>
+                        </Access>
                       </TableCell>
                     )}
                     {visibleColumn('assistant_conversation_id') && (
                       <TableCell
                         className={`${typographyClassNames['body-01']}`}
                       >
-                        <Link
-                          href={`/deployment/assistant/${at.getAssistantid()}/sessions/${at.getAssistantconversationid()}`}
-                          className={`${typographyClassNames['body-01']} !inline-flex !items-center !gap-1`}
+                        <Access
+                          requirements={[
+                            ConsoleAccess.project.resources.read,
+                            ConsoleAccess.project.conversations.read,
+                          ]}
+                          fallback={at.getAssistantconversationid()}
                         >
-                          <span>{at.getAssistantconversationid()}</span>
-                          <Launch size={12} />
-                        </Link>
+                          <Link
+                            href={`/deployment/assistant/${at.getAssistantid()}/sessions/${at.getAssistantconversationid()}`}
+                            className={`${typographyClassNames['body-01']} !inline-flex !items-center !gap-1`}
+                          >
+                            <span>{at.getAssistantconversationid()}</span>
+                            <Launch size={12} />
+                          </Link>
+                        </Access>
                       </TableCell>
                     )}
                     {visibleColumn('assistant_tool_name') && (
@@ -203,15 +217,22 @@ export function ListingPage() {
                               setShowLogModal(true);
                             }}
                           />
-                          <IconOnlyButton
-                            kind="ghost"
-                            size="md"
-                            renderIcon={Launch}
-                            iconDescription="View conversation"
-                            onClick={() => {
-                              window.location.href = `/deployment/assistant/${at.getAssistantid()}/sessions/${at.getAssistantconversationid()}`;
-                            }}
-                          />
+                          <Access
+                            requirements={[
+                              ConsoleAccess.project.resources.read,
+                              ConsoleAccess.project.conversations.read,
+                            ]}
+                          >
+                            <IconOnlyButton
+                              kind="ghost"
+                              size="md"
+                              renderIcon={Launch}
+                              iconDescription="View conversation"
+                              onClick={() => {
+                                window.location.href = `/deployment/assistant/${at.getAssistantid()}/sessions/${at.getAssistantconversationid()}`;
+                              }}
+                            />
+                          </Access>
                         </div>
                       </TableCell>
                     )}

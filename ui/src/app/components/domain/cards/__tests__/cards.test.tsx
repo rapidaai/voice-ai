@@ -6,6 +6,8 @@ import { ClickableKnowledgeCard, SelectKnowledgeCard } from '../knowledge-card';
 import { ProviderCard } from '../provider-card';
 import { RapidaCredentialCard } from '../rapida-credential-card';
 import { SelectToolCard } from '../tool-card';
+import { Permission, type PermissionKey } from '@/access';
+import { AuthContext } from '@/context/auth-context';
 
 const mockGoTo = jest.fn();
 const mockGetAllProjectCredential = jest.fn();
@@ -114,11 +116,15 @@ jest.mock('@/app/components/ui/composites', () => ({
 }));
 
 jest.mock('@/app/components/dialogs/provider', () => ({
-  CreateProviderCredentialDialog: ({ modalOpen }: any) =>
-    modalOpen ? <div>Create credential dialog</div> : null,
-  ViewProviderCredentialDialog: ({ modalOpen, onSetupCredential }: any) =>
+  CreateProviderCredentialDialog: ({ modalOpen, setModalOpen }: any) =>
     modalOpen ? (
-      <button type="button" onClick={onSetupCredential}>
+      <button type="button" onClick={() => setModalOpen(false)}>
+        Create credential dialog
+      </button>
+    ) : null,
+  ViewProviderCredentialDialog: ({ modalOpen, setModalOpen }: any) =>
+    modalOpen ? (
+      <button type="button" onClick={() => setModalOpen(false)}>
         View credential dialog
       </button>
     ) : null,
@@ -270,6 +276,27 @@ const makeCredential = (provider = 'openai') => ({
   getProvider: () => provider,
 });
 
+function renderProviderCard(organizationPermissions: PermissionKey[]) {
+  return render(
+    <AuthContext.Provider
+      value={
+        {
+          getCurrentOrganization: () => ({
+            rolesList: [
+              {
+                permissionsList: organizationPermissions.map(key => ({ key })),
+              },
+            ],
+          }),
+          getCurrentProject: () => ({ rolesList: [] }),
+        } as never
+      }
+    >
+      <ProviderCard provider={makeProvider()} />
+    </AuthContext.Provider>,
+  );
+}
+
 const makeTool = (executionMethod = 'mcp') =>
   ({
     getDescription: () => 'Runs a remote tool.',
@@ -353,7 +380,10 @@ describe('domain cards', () => {
     const user = userEvent.setup({ writeToClipboard: false });
     mockProviderCredentials = [makeCredential()];
 
-    render(<ProviderCard provider={makeProvider()} />);
+    renderProviderCard([
+      Permission.OrganizationProviderCredentialsCreate,
+      Permission.OrganizationProviderCredentialsReadMetadata,
+    ]);
 
     expect(screen.getByText('OpenAI')).toBeInTheDocument();
     expect(screen.getByText('Connected')).toBeInTheDocument();
@@ -367,21 +397,41 @@ describe('domain cards', () => {
 
   it('opens provider credential dialogs from card actions', async () => {
     const user = userEvent.setup({ writeToClipboard: false });
-    render(<ProviderCard provider={makeProvider()} />);
+    renderProviderCard([
+      Permission.OrganizationProviderCredentialsCreate,
+      Permission.OrganizationProviderCredentialsReadMetadata,
+    ]);
 
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     await user.click(
       screen.getByRole('button', { name: 'Create a credential' }),
     );
     expect(screen.getByText('Create credential dialog')).toBeInTheDocument();
+    await user.click(screen.getByText('Create credential dialog'));
 
     await user.click(screen.getByRole('button', { name: 'View credential' }));
     expect(screen.getByText('View credential dialog')).toBeInTheDocument();
     await user.click(screen.getByText('View credential dialog'));
-    expect(screen.getByText('Create credential dialog')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Setup Credential' }));
     expect(screen.getByText('Create credential dialog')).toBeInTheDocument();
+  });
+
+  it('hides provider credential actions without credential access', () => {
+    renderProviderCard([]);
+
+    expect(
+      screen.queryByRole('button', { name: 'Create a credential' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'View credential' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Setup Credential' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Create credential dialog'),
+    ).not.toBeInTheDocument();
   });
 
   it('renders tool metadata and dispatches edit/delete actions', async () => {

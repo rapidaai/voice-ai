@@ -4,6 +4,8 @@ import '@testing-library/jest-dom';
 import { MemoryRouter } from 'react-router-dom';
 
 import { CartesiaModelInformationPage } from './cartesia';
+import { AuthContext } from '@/context/auth-context';
+import { Permission, type PermissionKey } from '@/access';
 
 jest.mock('@/app/components/app-shell/helmet', () => ({
   Helmet: ({ title }: any) => <div data-testid="helmet">{title}</div>,
@@ -124,10 +126,31 @@ jest.mock('@carbon/icons-react', () => ({
   ModelAlt: (props: any) => <svg {...props} />,
 }));
 
-const renderPage = (path = '/providers/cartesia') =>
+const renderPage = (
+  path = '/providers/cartesia',
+  projectPermissions: PermissionKey[] = [
+    Permission.ProjectProviderCredentialsReadMetadata,
+    Permission.ProjectProviderCredentialsCreate,
+  ],
+) =>
   render(
     <MemoryRouter initialEntries={[path]}>
-      <CartesiaModelInformationPage />
+      <AuthContext.Provider
+        value={
+          {
+            getCurrentOrganization: () => ({ rolesList: [] }),
+            getCurrentProject: () => ({
+              rolesList: [
+                {
+                  permissionsList: projectPermissions.map(key => ({ key })),
+                },
+              ],
+            }),
+          } as never
+        }
+      >
+        <CartesiaModelInformationPage />
+      </AuthContext.Provider>
     </MemoryRouter>,
   );
 
@@ -175,5 +198,16 @@ describe('CartesiaModelInformationPage', () => {
     });
 
     expect(screen.getByTestId('provider-logo-fallback')).toBeInTheDocument();
+  });
+
+  it('hides provider credential actions without credential permissions', () => {
+    renderPage('/providers/cartesia', []);
+
+    expect(
+      screen.queryByRole('button', { name: /add new credential/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /manage credentials/i }),
+    ).not.toBeInTheDocument();
   });
 });

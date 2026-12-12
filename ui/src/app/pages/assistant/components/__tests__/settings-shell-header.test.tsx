@@ -2,6 +2,34 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { AssistantSettingsShellHeader } from '../settings-shell-header';
+import { ConsoleAccess, Permission, type PermissionKey } from '@/access';
+import { AuthContext } from '@/context/auth-context';
+
+function renderProtectedHeader(permissions: PermissionKey[]) {
+  return render(
+    <AuthContext.Provider
+      value={
+        {
+          getCurrentOrganization: () => ({ rolesList: [] }),
+          getCurrentProject: () => ({
+            rolesList: [
+              {
+                permissionsList: permissions.map(key => ({ key })),
+              },
+            ],
+          }),
+        } as never
+      }
+    >
+      <AssistantSettingsShellHeader
+        title="Tools"
+        href="/deployment/assistant/assistant-1/configure-tool"
+        primaryAction={{ label: 'Add tool', onClick: jest.fn() }}
+        primaryActionRequirements={[ConsoleAccess.project.resources.create]}
+      />
+    </AuthContext.Provider>,
+  );
+}
 
 describe('AssistantSettingsShellHeader', () => {
   it('uses the shared shell header surface and preserves its actions', async () => {
@@ -74,5 +102,18 @@ describe('AssistantSettingsShellHeader', () => {
 
     expect(header).toBeInTheDocument();
     expect(within(header as HTMLElement).queryByRole('button')).toBeNull();
+  });
+
+  it('renders a protected primary action only with its resource permission', () => {
+    const denied = renderProtectedHeader([Permission.ProjectResourcesRead]);
+
+    expect(screen.queryByRole('button', { name: 'Add tool' })).toBeNull();
+
+    denied.unmount();
+    renderProtectedHeader([Permission.ProjectResourcesCreate]);
+
+    expect(
+      screen.getByRole('button', { name: 'Add tool' }),
+    ).toBeInTheDocument();
   });
 });

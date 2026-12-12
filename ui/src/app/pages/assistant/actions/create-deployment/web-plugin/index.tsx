@@ -76,7 +76,7 @@ export function ConfigureAssistantWebDeploymentPage() {
   const { assistantId } = useParams();
   return (
     <>
-      <Helmet title="Configure web-plugin deployment" />
+      <Helmet title="Configure Web-Plugin Deployment" />
       {assistantId && (
         <ConfigureAssistantWebDeployment assistantId={assistantId} />
       )}
@@ -412,7 +412,7 @@ const ConfigureAssistantWebDeployment: FC<{ assistantId: string }> = ({
       <div className="flex flex-col flex-1 min-h-0 bg-surface ">
         <CreateFullPageWithHeader
           alignHeaderWithStepRail
-          title="Deploy web widget"
+          title="Deploy Web Widget"
           eyebrow="Deployment"
           description="Complete all steps to configure your web widget deployment."
           activeStep={activeTab}

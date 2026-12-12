@@ -10,6 +10,24 @@ const mockGetDefaultVADConfig = jest.fn();
 const mockGetDefaultEOSConfig = jest.fn();
 const mockGetDefaultNoiseCancellationConfig = jest.fn();
 
+jest.mock('../advanced-settings-tile', () => {
+  const React = require('react');
+  return {
+    AdvancedSettingsTile: ({ children, summary, title }: any) => {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(!open)}>
+            {title}
+          </button>
+          <div>{summary}</div>
+          {open && children}
+        </div>
+      );
+    },
+  };
+});
+
 jest.mock('@/utils', () => ({
   cn: (...inputs: any[]) => inputs.filter(Boolean).join(' '),
 }));
@@ -221,8 +239,10 @@ describe('ConfigureAudioInputProvider design integration', () => {
     );
 
     await user.click(
-      screen.getByRole('button', { name: /show advanced settings/i }),
+      screen.getByRole('button', { name: 'Voice Activity Detection' }),
     );
+    await user.click(screen.getByRole('button', { name: 'Background Noise' }));
+    await user.click(screen.getByRole('button', { name: 'End of Speech' }));
     await user.click(screen.getByRole('button', { name: 'change vad' }));
     await user.click(screen.getByRole('button', { name: 'change noise' }));
     await user.click(screen.getByRole('button', { name: 'change eos' }));
@@ -273,23 +293,31 @@ describe('ConfigureAudioInputProvider design integration', () => {
       />,
     );
 
+    expect(
+      screen.getByRole('button', { name: 'Barge-in' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Voice Activity Detection' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Background Noise' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'End of Speech' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'change vad' })).toBeNull();
 
     await user.click(
-      screen.getByRole('button', { name: /show advanced settings/i }),
+      screen.getByRole('button', { name: 'Voice Activity Detection' }),
     );
     expect(
       screen.getByRole('button', { name: 'change vad' }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'change eos' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'change noise' }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'change eos' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'change noise' })).toBeNull();
 
     await user.click(
-      screen.getByRole('button', { name: /hide advanced settings/i }),
+      screen.getByRole('button', { name: 'Voice Activity Detection' }),
     );
     expect(screen.queryByRole('button', { name: 'change vad' })).toBeNull();
   });

@@ -56,7 +56,7 @@ export function EditAssistantApiDeploymentPage() {
   void deploymentId;
   return (
     <>
-      <Helmet title="Edit API deployment" />
+      <Helmet title="Edit SDK / API Deployment" />
       {assistantId && <EditAssistantApiDeployment assistantId={assistantId} />}
     </>
   );
@@ -309,8 +309,8 @@ const EditAssistantApiDeployment: FC<{ assistantId: string }> = ({
       <ConfirmDialogComponent />
       <div className="flex flex-col flex-1 min-h-0 bg-surface ">
         <DeploymentEditHeader
-          eyebrow="SDK / API deployment"
-          title="Edit SDK / API deployment"
+          eyebrow="SDK / API Deployment"
+          title="Edit SDK / API Deployment"
           description="Update general experience, voice input, and voice output."
         />
 

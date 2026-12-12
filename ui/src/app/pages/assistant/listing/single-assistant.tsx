@@ -17,6 +17,7 @@ import {
 } from '@/app/components/ui/primitives';
 import { CopyButton } from '@/app/components/ui/primitives';
 import { VersionIndicator } from '@/app/components/domain/indicators/version';
+import { Access, ConsoleAccess } from '@/access';
 
 const SingleAssistant: FC<{ assistant: Assistant }> = ({ assistant }) => {
   const gn = useGlobalNavigation();
@@ -107,29 +108,40 @@ const SingleAssistant: FC<{ assistant: Assistant }> = ({ assistant }) => {
             onClick={() => gn.goToAssistant(assistantId)}
           />
           {hasDeployment ? (
-            <IconOnlyButton
-              kind="ghost"
-              size="md"
-              renderIcon={Rocket}
-              iconDescription="Manage deployments"
-              onClick={() => gn.goToManageAssistant(assistantId)}
-            />
+            <Access requirements={[ConsoleAccess.project.deployments.read]}>
+              <IconOnlyButton
+                kind="ghost"
+                size="md"
+                renderIcon={Rocket}
+                iconDescription="Manage deployments"
+                onClick={() => gn.goToManageAssistant(assistantId)}
+              />
+            </Access>
           ) : (
+            <Access
+              requirements={[
+                ConsoleAccess.project.deployments.read,
+                ConsoleAccess.project.deployments.manage,
+              ]}
+            >
+              <IconOnlyButton
+                kind="ghost"
+                size="md"
+                renderIcon={Rocket}
+                iconDescription="Set up deployment"
+                onClick={() => gn.goToManageAssistant(assistantId)}
+              />
+            </Access>
+          )}
+          <Access requirements={[ConsoleAccess.project.resources.create]}>
             <IconOnlyButton
               kind="ghost"
               size="md"
-              renderIcon={Rocket}
-              iconDescription="Set up deployment"
-              onClick={() => gn.goToManageAssistant(assistantId)}
+              renderIcon={SourceControl}
+              iconDescription="Create new version"
+              onClick={() => gn.goToCreateAssistantVersion(assistantId)}
             />
-          )}
-          <IconOnlyButton
-            kind="ghost"
-            size="md"
-            renderIcon={SourceControl}
-            iconDescription="Create new version"
-            onClick={() => gn.goToCreateAssistantVersion(assistantId)}
-          />
+          </Access>
         </div>
       </TableCell>
 

@@ -174,8 +174,8 @@ test('organization user listing opens the invite subjourney and validates input'
   ).toBe(true);
 
   await page
+    .getByRole('dialog')
     .getByRole('button', { name: 'Invite user', exact: true })
-    .last()
     .click();
   await expect(
     page.getByText('Please provide a valid email to invite user.'),

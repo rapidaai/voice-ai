@@ -12,6 +12,7 @@ import { useGlobalNavigation } from '@/hooks/use-global-navigator';
 import { SourceControl } from '@carbon/icons-react';
 import { ResourceDetailHeader } from '@/app/components/layout/resource-detail-header';
 import { useTheme } from '@/theme/theme-provider';
+import { Access, ConsoleAccess } from '@/access';
 
 const uncheckedChecklistTask = 'unchecked' as ChecklistTaskKind;
 const checkedChecklistTask = 'checked' as ChecklistTaskKind;
@@ -59,59 +60,71 @@ export const Overview: FC<{ currentAssistant: Assistant }> = ({
           icon: SourceControl,
           onClick: () => navigation.goToCreateAssistantVersion(assistantId),
         }}
+        primaryActionRequirements={[ConsoleAccess.project.resources.create]}
       />
 
       {!hasActiveDeployment && (
-        <Checklist
-          chartLabel={`${deploymentProgress}% complete`}
-          chartValue={deploymentProgress / 100}
-          checklistAriaLabel="Assistant deployment checklist"
-          checklistToggleAriaLabel="Toggle assistant deployment checklist"
-          className="app-onboarding-checklist fixed bottom-4 right-4 z-30 max-h-[calc(100vh-2rem)] w-[calc(100%_-_5rem)] max-w-[400px] overflow-auto border border-border-strong shadow-xl"
-          onClickViewAll={() => navigation.goToDeploymentAssistant(assistantId)}
-          taskLists={[
-            {
-              title: 'Deployment setup',
-              tasks: [
-                {
-                  kind: checkedChecklistTask,
-                  label: 'Assistant created',
-                },
-                {
-                  kind: hasConfiguredDeployment
-                    ? checkedChecklistTask
-                    : uncheckedChecklistTask,
-                  label: 'Choose a deployment channel',
-                  onClick: () =>
-                    navigation.goToDeploymentAssistant(assistantId),
-                },
-                {
-                  kind: hasConfiguredDeployment
-                    ? checkedChecklistTask
-                    : uncheckedChecklistTask,
-                  label: 'Configure deployment settings',
-                  onClick: () =>
-                    navigation.goToDeploymentAssistant(assistantId),
-                },
-                {
-                  kind: hasConfiguredDeployment
-                    ? indeterminateChecklistTask
-                    : uncheckedChecklistTask,
-                  label: 'Enable your deployment',
-                  onClick: () =>
-                    navigation.goToDeploymentAssistant(assistantId),
-                },
-              ],
-            },
+        <Access
+          requirements={[
+            ConsoleAccess.project.deployments.read,
+            ConsoleAccess.project.deployments.manage,
           ]}
-          title="Deploy your assistant"
-          theme={resolvedMode as ChecklistTheme}
-          toggleLabel="Collapse or expand deployment setup"
-          viewAllLabel="View deployment options"
-        />
+        >
+          <Checklist
+            chartLabel={`${deploymentProgress}% complete`}
+            chartValue={deploymentProgress / 100}
+            checklistAriaLabel="Assistant deployment checklist"
+            checklistToggleAriaLabel="Toggle assistant deployment checklist"
+            className="app-onboarding-checklist fixed bottom-4 right-4 z-30 max-h-[calc(100vh-2rem)] w-[calc(100%_-_5rem)] max-w-[400px] overflow-auto border border-border-strong shadow-xl"
+            onClickViewAll={() =>
+              navigation.goToDeploymentAssistant(assistantId)
+            }
+            taskLists={[
+              {
+                title: 'Deployment setup',
+                tasks: [
+                  {
+                    kind: checkedChecklistTask,
+                    label: 'Assistant created',
+                  },
+                  {
+                    kind: hasConfiguredDeployment
+                      ? checkedChecklistTask
+                      : uncheckedChecklistTask,
+                    label: 'Choose a deployment channel',
+                    onClick: () =>
+                      navigation.goToDeploymentAssistant(assistantId),
+                  },
+                  {
+                    kind: hasConfiguredDeployment
+                      ? checkedChecklistTask
+                      : uncheckedChecklistTask,
+                    label: 'Configure deployment settings',
+                    onClick: () =>
+                      navigation.goToDeploymentAssistant(assistantId),
+                  },
+                  {
+                    kind: hasConfiguredDeployment
+                      ? indeterminateChecklistTask
+                      : uncheckedChecklistTask,
+                    label: 'Enable your deployment',
+                    onClick: () =>
+                      navigation.goToDeploymentAssistant(assistantId),
+                  },
+                ],
+              },
+            ]}
+            title="Deploy your assistant"
+            theme={resolvedMode as ChecklistTheme}
+            toggleLabel="Collapse or expand deployment setup"
+            viewAllLabel="View deployment options"
+          />
+        </Access>
       )}
 
-      <AssistantAnalytics assistant={currentAssistant} />
+      <Access requirements={[ConsoleAccess.project.observability.read]}>
+        <AssistantAnalytics assistant={currentAssistant} />
+      </Access>
     </div>
   );
 };

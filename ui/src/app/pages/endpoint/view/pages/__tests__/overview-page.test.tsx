@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 
 import { EndpointOverviewPage } from '../overview-page';
+import { Permission, type PermissionKey } from '@/access';
+import { AuthContext } from '@/context/auth-context';
 
 const mockNavigate = jest.fn();
 const mockListEndpointLogs = jest.fn();
@@ -106,6 +108,31 @@ const currentEndpointProviderModel = {
   getModelprovidername: () => 'OpenAI',
 } as any;
 
+const renderOverview = (
+  permissions: PermissionKey[] = [
+    Permission.ProjectResourcesUpdate,
+    Permission.ProjectObservabilityRead,
+    Permission.ProjectRuntimeInvoke,
+  ],
+) =>
+  render(
+    <AuthContext.Provider
+      value={
+        {
+          getCurrentOrganization: () => ({ rolesList: [] }),
+          getCurrentProject: () => ({
+            rolesList: [{ permissionsList: permissions.map(key => ({ key })) }],
+          }),
+        } as never
+      }
+    >
+      <EndpointOverviewPage
+        currentEndpoint={currentEndpoint}
+        currentEndpointProviderModel={currentEndpointProviderModel}
+      />
+    </AuthContext.Provider>,
+  );
+
 describe('EndpointOverviewPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -115,12 +142,7 @@ describe('EndpointOverviewPage', () => {
   });
 
   it('builds an activity dashboard from endpoint logs', async () => {
-    const { container } = render(
-      <EndpointOverviewPage
-        currentEndpoint={currentEndpoint}
-        currentEndpointProviderModel={currentEndpointProviderModel}
-      />,
-    );
+    const { container } = renderOverview();
 
     expect(screen.getByTestId('endpoint-page-header')).toHaveTextContent(
       'Customer support analysis',
@@ -159,7 +181,7 @@ describe('EndpointOverviewPage', () => {
         ?.parentElement;
       expect(card).toHaveClass(
         'overflow-hidden',
-        'rounded-lg',
+        'rounded-none',
         'border',
         'border-border-subtle',
         'bg-layer',
@@ -210,12 +232,7 @@ describe('EndpointOverviewPage', () => {
         callback(null, successfulLogResponse),
       );
 
-    render(
-      <EndpointOverviewPage
-        currentEndpoint={currentEndpoint}
-        currentEndpointProviderModel={currentEndpointProviderModel}
-      />,
-    );
+    renderOverview();
 
     expect(
       await screen.findByText('Endpoint activity is unavailable'),
@@ -243,12 +260,7 @@ describe('EndpointOverviewPage', () => {
       }),
     );
 
-    render(
-      <EndpointOverviewPage
-        currentEndpoint={currentEndpoint}
-        currentEndpointProviderModel={currentEndpointProviderModel}
-      />,
-    );
+    renderOverview();
 
     const usageTile = (await screen.findByRole('heading', { name: 'Usage' }))
       .parentElement?.parentElement;
@@ -258,12 +270,7 @@ describe('EndpointOverviewPage', () => {
 
   it('opens integration instructions and the create version flow from adjacent header actions', async () => {
     const user = userEvent.setup({ writeToClipboard: false });
-    render(
-      <EndpointOverviewPage
-        currentEndpoint={currentEndpoint}
-        currentEndpointProviderModel={currentEndpointProviderModel}
-      />,
-    );
+    renderOverview();
 
     const toolbar = screen.getByLabelText('Endpoint overview header actions');
     const actions = within(toolbar).getAllByRole('button');
@@ -283,5 +290,45 @@ describe('EndpointOverviewPage', () => {
     expect(mockNavigate).toHaveBeenCalledWith(
       '/deployment/endpoint/endpoint-1/create-endpoint-version',
     );
+  });
+
+  it('opens endpoint logs and the playground from activity actions', async () => {
+    const user = userEvent.setup({ writeToClipboard: false });
+    const firstRender = renderOverview();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'View all logs' }),
+    );
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/deployment/endpoint/endpoint-1/logs',
+    );
+
+    firstRender.unmount();
+    mockListEndpointLogs.mockImplementation(({ callback }) =>
+      callback(null, {
+        getSuccess: () => true,
+        getDataList: () => [],
+        getPaginated: () => ({ getTotalitem: () => 0 }),
+      }),
+    );
+    renderOverview();
+    await user.click(
+      await screen.findByRole('button', { name: 'Open playground' }),
+    );
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/deployment/endpoint/endpoint-1/playground',
+    );
+  });
+
+  it('keeps read-only overview actions and data behind their permissions', () => {
+    renderOverview([Permission.ProjectResourcesRead]);
+
+    expect(
+      screen.getByRole('button', { name: 'View integration' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Create new version' }),
+    ).not.toBeInTheDocument();
+    expect(mockListEndpointLogs).not.toHaveBeenCalled();
   });
 });

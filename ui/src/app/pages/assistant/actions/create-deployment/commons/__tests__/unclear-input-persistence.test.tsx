@@ -34,6 +34,24 @@ import { useDeploymentSectionEdit } from '../../hooks/use-deployment-section-edi
 
 let mockSearchParams = new URLSearchParams();
 
+jest.mock('../advanced-settings-tile', () => {
+  const React = require('react');
+  return {
+    AdvancedSettingsTile: ({ children, summary, title }: any) => {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(!open)}>
+            {title}
+          </button>
+          <div>{summary}</div>
+          {open && children}
+        </div>
+      );
+    },
+  };
+});
+
 jest.mock('../configure-experience', () => {
   const actual = jest.requireActual('../configure-experience');
   return {
@@ -149,6 +167,9 @@ jest.mock('@/app/components/ui/primitives', () => ({
   ),
   TextInput: ({ labelText, value, onChange }: any) => (
     <input aria-label={labelText} value={value} onChange={onChange} />
+  ),
+  FormLabel: ({ children, ...props }: any) => (
+    <label {...props}>{children}</label>
   ),
   InputCheckbox: () => null,
 }));
@@ -278,7 +299,7 @@ describe.each(deployments)('$type unclear speech persistence', config => {
         }
         if (config.type === 'web') {
           await user.click(
-            screen.getByRole('button', { name: 'Show advanced settings' }),
+            screen.getByRole('button', { name: 'Unclear Speech' }),
           );
           if (state === 'new') {
             await user.click(screen.getByLabelText('Greeting'));
@@ -355,7 +376,7 @@ describe.each(deployments)('$type unclear speech persistence', config => {
       );
       if (config.type === 'web') {
         await user.click(
-          screen.getByRole('button', { name: 'Show advanced settings' }),
+          screen.getByRole('button', { name: 'Unclear Speech' }),
         );
       }
       if (state === 'cleared') {

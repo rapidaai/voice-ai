@@ -40,6 +40,7 @@ import {
 } from '@/app/components/ui/primitives';
 import { TableSection } from '@/app/components/layout/sections/table-section';
 import { AssistantSettingsShellHeader } from '@/app/pages/assistant/components/settings-shell-header';
+import { Access, ConsoleAccess } from '@/access';
 
 export function ConfigureAssistantStoragePage() {
   const { assistantId } = useParams();
@@ -210,45 +211,53 @@ const ConfigureAssistantStorage: FC<{ assistantId: string }> = ({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-surface">
-      <ComposedModal
-        open={Boolean(pendingStorageAction)}
-        onClose={() => setPendingStorageAction(null)}
-        size="sm"
-        danger={pendingStorageAction?.kind !== 'enable'}
+      <Access
+        requirements={[
+          pendingStorageAction?.kind === 'delete'
+            ? ConsoleAccess.project.resources.delete
+            : ConsoleAccess.project.resources.update,
+        ]}
       >
-        <ModalHeader title={modalTitle} />
-        <ModalBody>
-          <p>{modalContent}</p>
-        </ModalBody>
-        <ModalFooter danger={pendingStorageAction?.kind !== 'enable'}>
-          <Button
-            kind="secondary"
-            size="md"
-            onClick={() => setPendingStorageAction(null)}
-          >
-            Cancel
-          </Button>
-          <Button
-            kind={
-              pendingStorageAction?.kind === 'enable' ? 'primary' : 'danger'
-            }
-            size="md"
-            onClick={() => {
-              if (!pendingStorageAction) return;
-              if (pendingStorageAction.kind === 'delete') {
-                deleteStorage(pendingStorageAction.storage.getId());
-                return;
+        <ComposedModal
+          open={Boolean(pendingStorageAction)}
+          onClose={() => setPendingStorageAction(null)}
+          size="sm"
+          danger={pendingStorageAction?.kind !== 'enable'}
+        >
+          <ModalHeader title={modalTitle} />
+          <ModalBody>
+            <p>{modalContent}</p>
+          </ModalBody>
+          <ModalFooter danger={pendingStorageAction?.kind !== 'enable'}>
+            <Button
+              kind="secondary"
+              size="md"
+              onClick={() => setPendingStorageAction(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              kind={
+                pendingStorageAction?.kind === 'enable' ? 'primary' : 'danger'
               }
-              updateStorageEnabled(
-                pendingStorageAction.storage,
-                pendingStorageAction.kind === 'enable',
-              );
-            }}
-          >
-            {modalPrimaryLabel}
-          </Button>
-        </ModalFooter>
-      </ComposedModal>
+              size="md"
+              onClick={() => {
+                if (!pendingStorageAction) return;
+                if (pendingStorageAction.kind === 'delete') {
+                  deleteStorage(pendingStorageAction.storage.getId());
+                  return;
+                }
+                updateStorageEnabled(
+                  pendingStorageAction.storage,
+                  pendingStorageAction.kind === 'enable',
+                );
+              }}
+            >
+              {modalPrimaryLabel}
+            </Button>
+          </ModalFooter>
+        </ComposedModal>
+      </Access>
 
       <AssistantSettingsShellHeader
         title="Storage"
@@ -259,6 +268,7 @@ const ConfigureAssistantStorage: FC<{ assistantId: string }> = ({
           label: 'Create new storage',
           onClick: () => navigation.goToCreateAssistantStorage(assistantId),
         }}
+        primaryActionRequirements={[ConsoleAccess.project.resources.create]}
       />
 
       {isFetching ? (
@@ -303,49 +313,67 @@ const ConfigureAssistantStorage: FC<{ assistantId: string }> = ({
                         {...batchActionProps}
                         shouldShowBatchActions
                       >
-                        <TableBatchAction
-                          renderIcon={Edit}
-                          iconDescription="Edit"
-                          onClick={() => {
-                            navigation.goToEditAssistantStorage(
-                              assistantId,
-                              selectedStorage.getId(),
-                            );
-                            batchActionProps.onCancel();
-                          }}
+                        <Access
+                          requirements={[
+                            ConsoleAccess.project.resources.update,
+                          ]}
                         >
-                          Edit
-                        </TableBatchAction>
-                        <TableBatchAction
-                          renderIcon={Power}
-                          iconDescription={
-                            selectedStorage.getEnabled() ? 'Disable' : 'Enable'
-                          }
-                          onClick={() => {
-                            setPendingStorageAction({
-                              kind: selectedStorage.getEnabled()
-                                ? 'disable'
-                                : 'enable',
-                              storage: selectedStorage,
-                            });
-                            batchActionProps.onCancel();
-                          }}
+                          <>
+                            <TableBatchAction
+                              renderIcon={Edit}
+                              iconDescription="Edit"
+                              onClick={() => {
+                                navigation.goToEditAssistantStorage(
+                                  assistantId,
+                                  selectedStorage.getId(),
+                                );
+                                batchActionProps.onCancel();
+                              }}
+                            >
+                              Edit
+                            </TableBatchAction>
+                            <TableBatchAction
+                              renderIcon={Power}
+                              iconDescription={
+                                selectedStorage.getEnabled()
+                                  ? 'Disable'
+                                  : 'Enable'
+                              }
+                              onClick={() => {
+                                setPendingStorageAction({
+                                  kind: selectedStorage.getEnabled()
+                                    ? 'disable'
+                                    : 'enable',
+                                  storage: selectedStorage,
+                                });
+                                batchActionProps.onCancel();
+                              }}
+                            >
+                              {selectedStorage.getEnabled()
+                                ? 'Disable'
+                                : 'Enable'}
+                            </TableBatchAction>
+                          </>
+                        </Access>
+                        <Access
+                          requirements={[
+                            ConsoleAccess.project.resources.delete,
+                          ]}
                         >
-                          {selectedStorage.getEnabled() ? 'Disable' : 'Enable'}
-                        </TableBatchAction>
-                        <TableBatchAction
-                          renderIcon={TrashCan}
-                          iconDescription="Delete"
-                          onClick={() => {
-                            setPendingStorageAction({
-                              kind: 'delete',
-                              storage: selectedStorage,
-                            });
-                            batchActionProps.onCancel();
-                          }}
-                        >
-                          Delete
-                        </TableBatchAction>
+                          <TableBatchAction
+                            renderIcon={TrashCan}
+                            iconDescription="Delete"
+                            onClick={() => {
+                              setPendingStorageAction({
+                                kind: 'delete',
+                                storage: selectedStorage,
+                              });
+                              batchActionProps.onCancel();
+                            }}
+                          >
+                            Delete
+                          </TableBatchAction>
+                        </Access>
                       </TableBatchActions>
                     )}
                     <TableToolbarContent>

@@ -78,7 +78,7 @@ export function EditAssistantCallDeploymentPage() {
   void deploymentId;
   return (
     <>
-      <Helmet title="Edit phone deployment" />
+      <Helmet title="Edit Phone Deployment" />
       {assistantId && <EditAssistantCallDeployment assistantId={assistantId} />}
     </>
   );
@@ -358,8 +358,8 @@ const EditAssistantCallDeployment: FC<{ assistantId: string }> = ({
     <div className="flex flex-col flex-1 min-h-0 bg-surface ">
       <ConfirmDialogComponent />
       <DeploymentEditHeader
-        eyebrow="Phone deployment"
-        title="Edit phone deployment"
+        eyebrow="Phone Deployment"
+        title="Edit Phone Deployment"
         description="Update telephony, voice input, general experience, and voice output."
       />
 

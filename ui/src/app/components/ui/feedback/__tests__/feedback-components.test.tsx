@@ -298,7 +298,7 @@ describe('feedback components', () => {
         .getByRole('heading', { name: 'Access denied' })
         .closest('.c4p--empty-state-type--unauthorized'),
     ).toBeInTheDocument();
-    expect(screen.getByTestId('button-icon')).toBeInTheDocument();
+    expect(screen.queryByTestId('button-icon')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Go back' }));
 
@@ -558,6 +558,8 @@ describe('feedback components', () => {
 
     const wrapper = screen.getByText('Saved').closest('.absolute');
     expect(wrapper).toBeInTheDocument();
+    expect(wrapper).toHaveClass('bottom-4', 'z-20');
+    expect(wrapper).not.toHaveClass('z-10');
     await user.hover(wrapper!);
     await user.unhover(wrapper!);
 

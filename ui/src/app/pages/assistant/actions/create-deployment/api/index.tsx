@@ -72,7 +72,7 @@ export function ConfigureAssistantApiDeploymentPage() {
   const { assistantId } = useParams();
   return (
     <>
-      <Helmet title="Configure api deployment" />
+      <Helmet title="Configure API Deployment" />
       {assistantId && (
         <ConfigureAssistantApiDeployment assistantId={assistantId} />
       )}
