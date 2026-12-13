@@ -18,5 +18,6 @@ create-endpoint-provider
 project-api-key-invoke
 create-vault
 assistant-text-conversation
+telephony-websocket-authentication
 create-assistant-deployment-phone-call
 assistant-deployment-lifecycle
