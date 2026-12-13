@@ -152,6 +152,9 @@ just ci-flows-rest
 `just ci-flows` remains the combined local CI entry point. In GitHub Actions,
 each client suite is divided into two isolated shards. `FLOW_SHARD_INDEX` and
 `FLOW_SHARD_TOTAL` select a deterministic manifest subset and default to `1`.
+CI sets `FLOW_DEFAULT_EXCLUDED_JOURNEYS` to omit the Knowledge journey because
+its successful service path requires OpenSearch, which is not part of the flow
+stack. Explicitly naming that journey still runs it for targeted environments.
 Flow/client combinations are shown in collapsible log groups, unsupported
 clients are reported explicitly, durations appear in the result table, and
 every shard uploads its report artifact. After all shards finish, the summary

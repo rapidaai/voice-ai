@@ -74,6 +74,11 @@ if [[ "$mode" == build ]]; then
   exit
 fi
 
+"${compose[@]}" run --rm --no-deps --user root --entrypoint sh integration-api \
+  -ec 'mkdir -p /app/rapida-data/assets && chown -R rapida-app:rapida-app /app/rapida-data/assets'
+"${compose[@]}" run --rm --no-deps --entrypoint sh integration-api \
+  -ec 'test -w /app/rapida-data/assets || { printf "shared asset volume is not writable\n" >&2; exit 1; }'
+
 "${compose[@]}" up -d --wait --wait-timeout 60 postgres redis
 "${compose[@]}" run --rm migrate-web up
 "${compose[@]}" run --rm migrate-integration up
