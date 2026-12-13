@@ -22,15 +22,6 @@ function requireSuccess(response, action) {
   }
 }
 
-function call(invoke) {
-  return new Promise((resolve, reject) => {
-    invoke((error, response) => {
-      if (error) reject(error);
-      else resolve(response);
-    });
-  });
-}
-
 async function expectTransportError(action, wantedCode, invoke) {
   let observedError;
   try {
