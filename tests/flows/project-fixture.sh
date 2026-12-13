@@ -81,6 +81,7 @@ CREATE TEMP TABLE flow_conversations AS
 SELECT id FROM assistant_conversations WHERE project_id = :'project_id';
 
 DELETE FROM call_contexts WHERE project_id = :'project_id';
+DELETE FROM assistant_tool_logs WHERE project_id = :'project_id';
 DELETE FROM assistant_conversation_telephony_events
 WHERE assistant_conversation_id IN (SELECT id FROM flow_conversations);
 DELETE FROM assistant_conversation_action_metrics
@@ -111,13 +112,37 @@ DELETE FROM assistant_deployment_audio_options
 WHERE assistant_deployment_audio_id IN (
   SELECT id FROM assistant_deployment_audios
   WHERE assistant_deployment_id IN (
+    SELECT id FROM assistant_api_deployments
+    WHERE assistant_id IN (SELECT id FROM flow_assistants)
+    UNION ALL
+    SELECT id FROM assistant_debugger_deployments
+    WHERE assistant_id IN (SELECT id FROM flow_assistants)
+    UNION ALL
     SELECT id FROM assistant_phone_deployments
+    WHERE assistant_id IN (SELECT id FROM flow_assistants)
+    UNION ALL
+    SELECT id FROM assistant_web_plugin_deployments
+    WHERE assistant_id IN (SELECT id FROM flow_assistants)
+    UNION ALL
+    SELECT id FROM assistant_whatsapp_deployments
     WHERE assistant_id IN (SELECT id FROM flow_assistants)
   )
 );
 DELETE FROM assistant_deployment_audios
 WHERE assistant_deployment_id IN (
+  SELECT id FROM assistant_api_deployments
+  WHERE assistant_id IN (SELECT id FROM flow_assistants)
+  UNION ALL
+  SELECT id FROM assistant_debugger_deployments
+  WHERE assistant_id IN (SELECT id FROM flow_assistants)
+  UNION ALL
   SELECT id FROM assistant_phone_deployments
+  WHERE assistant_id IN (SELECT id FROM flow_assistants)
+  UNION ALL
+  SELECT id FROM assistant_web_plugin_deployments
+  WHERE assistant_id IN (SELECT id FROM flow_assistants)
+  UNION ALL
+  SELECT id FROM assistant_whatsapp_deployments
   WHERE assistant_id IN (SELECT id FROM flow_assistants)
 );
 DELETE FROM assistant_deployment_telephony_options
@@ -125,7 +150,20 @@ WHERE assistant_deployment_telephony_id IN (
   SELECT id FROM assistant_phone_deployments
   WHERE assistant_id IN (SELECT id FROM flow_assistants)
 );
+DELETE FROM assistant_deployment_whatsapp_options
+WHERE assistant_deployment_whatsapp_id IN (
+  SELECT id FROM assistant_whatsapp_deployments
+  WHERE assistant_id IN (SELECT id FROM flow_assistants)
+);
+DELETE FROM assistant_api_deployments
+WHERE assistant_id IN (SELECT id FROM flow_assistants);
+DELETE FROM assistant_debugger_deployments
+WHERE assistant_id IN (SELECT id FROM flow_assistants);
 DELETE FROM assistant_phone_deployments
+WHERE assistant_id IN (SELECT id FROM flow_assistants);
+DELETE FROM assistant_web_plugin_deployments
+WHERE assistant_id IN (SELECT id FROM flow_assistants);
+DELETE FROM assistant_whatsapp_deployments
 WHERE assistant_id IN (SELECT id FROM flow_assistants);
 
 DELETE FROM assistant_provider_model_options
@@ -190,17 +228,22 @@ format_flow_ari_host() {
 }
 
 seed_project_api_key_fixture() {
-  project_api_key_role=${FLOW_API_KEY_ROLE_KEY:-project_token_full_access}
+  project_api_key_role=${1:-${FLOW_API_KEY_ROLE_KEY:-project_token_full_access}}
+  project_api_key_id=${2:-${FLOW_API_KEY_ID:-$FLOW_FIXTURE_ID}}
+  project_api_key_name=${3:-${FLOW_API_KEY_NAME:-CI flow project API key}}
+  project_api_key_value=${4:-$FLOW_API_KEY}
   psql -v ON_ERROR_STOP=1 -h "${FLOW_POSTGRES_HOST:-postgres}" -U rapida_user -d web_db \
     -v fixture_id="$FLOW_FIXTURE_ID" \
     -v project_id="$FLOW_PROJECT_ID" \
-    -v api_key="$FLOW_API_KEY" \
+    -v api_key_id="$project_api_key_id" \
+    -v api_key_name="$project_api_key_name" \
+    -v api_key="$project_api_key_value" \
     -v role_key="$project_api_key_role" >/dev/null <<'SQL'
 INSERT INTO project_credentials (
   id, organization_id, project_id, name, key, status, created_actor_type,
   role_definition_id, role_subject_type
 ) VALUES (
-  :'fixture_id', :'fixture_id', :'project_id', 'CI flow project API key', :'api_key', 'ACTIVE', 'unknown',
+  :'api_key_id', :'fixture_id', :'project_id', :'api_key_name', :'api_key', 'ACTIVE', 'unknown',
   (SELECT id FROM role_definitions
    WHERE organization_id IS NULL
      AND key = :'role_key'
@@ -332,6 +375,7 @@ verify_assistant_components_fixture() {
   expected_assistants=${FLOW_EXPECTED_ASSISTANTS:-1}
   expected_tools=${FLOW_EXPECTED_TOOLS:-1}
   expected_configurations=${FLOW_EXPECTED_CONFIGURATIONS:-5}
+  expected_configuration_types=${FLOW_EXPECTED_CONFIGURATION_TYPES:-$expected_configurations}
   counts=$(psql -v ON_ERROR_STOP=1 -At -F '|' -h "${FLOW_POSTGRES_HOST:-postgres}" -U rapida_user -d assistant_db \
     -v project_id="$FLOW_PROJECT_ID" \
     -v fixture_id="$FLOW_FIXTURE_ID" <<'SQL'
@@ -376,7 +420,7 @@ SELECT
      AND status = 'ARCHIEVE');
 SQL
 )
-  expected="$expected_assistants|$expected_tools|0|$expected_tools|$expected_configurations|0|$expected_configurations|$expected_configurations"
+  expected="$expected_assistants|$expected_tools|0|$expected_tools|$expected_configurations|0|$expected_configuration_types|$expected_configurations"
   if [ "$counts" != "$expected" ]; then
     printf 'unexpected assistant component counts: %s\n' "$counts" >&2
     return 1
@@ -421,7 +465,8 @@ verify_endpoint_provider_fixture() {
   expected_count=${FLOW_EXPECTED_COUNT:-1}
   counts=$(psql -v ON_ERROR_STOP=1 -At -F '|' -h "${FLOW_POSTGRES_HOST:-postgres}" -U rapida_user -d endpoint_db \
     -v project_id="$FLOW_PROJECT_ID" \
-    -v fixture_id="$FLOW_FIXTURE_ID" <<'SQL'
+    -v fixture_id="$FLOW_FIXTURE_ID" \
+    -v endpoint_name="$FLOW_ENDPOINT 1 updated" <<'SQL'
 SELECT
   (SELECT count(*) FROM endpoints
    WHERE project_id = :'project_id'
@@ -452,10 +497,29 @@ SELECT
        AND model_provider_name = 'anthropic'
    )
      AND key = 'model'
-     AND value = 'claude-3-5-sonnet');
+     AND value = 'claude-3-5-sonnet'),
+  (SELECT count(*) FROM endpoints
+   WHERE project_id = :'project_id'
+     AND name = :'endpoint_name'
+     AND description = 'CI updated React SDK endpoint'),
+  (SELECT count(*) FROM endpoint_tags
+   WHERE endpoint_id IN (SELECT id FROM endpoints WHERE project_id = :'project_id')
+     AND tag = '["ci","flow"]'),
+  (SELECT count(*) FROM endpoint_retries
+   WHERE endpoint_id IN (SELECT id FROM endpoints WHERE project_id = :'project_id')
+     AND retry_type = 'retry-on-status'
+     AND max_attempts = 3
+     AND delay_seconds = 1
+     AND exponential_backoff = true
+     AND retryables = '["5XX"]'),
+  (SELECT count(*) FROM endpoint_cachings
+   WHERE endpoint_id IN (SELECT id FROM endpoints WHERE project_id = :'project_id')
+     AND cache_type = 'standard'
+     AND expiry_interval = 60
+     AND abs(match_threshold - 0.9) < 0.0001);
 SQL
 )
-  expected="$expected_count|$expected_count|$expected_count|$expected_count|$expected_count|$expected_count"
+  expected="$expected_count|$expected_count|$expected_count|$expected_count|$expected_count|$expected_count|1|1|1|1"
   if [ "$counts" != "$expected" ]; then
     printf 'unexpected endpoint provider counts: %s\n' "$counts" >&2
     return 1
@@ -511,6 +575,12 @@ SQL
 
 verify_assistant_phone_call_fixture() {
   expected_count=${FLOW_EXPECTED_COUNT:-2}
+  expected_active_deployments=${FLOW_EXPECTED_ACTIVE_PHONE_DEPLOYMENTS:-$expected_count}
+  expected_inactive_deployments=${FLOW_EXPECTED_INACTIVE_PHONE_DEPLOYMENTS:-0}
+  expected_phone_options=${FLOW_EXPECTED_PHONE_OPTIONS:-$expected_count}
+  expected_conversation_metrics=${FLOW_EXPECTED_CONVERSATION_METRICS:-0}
+  expected_conversations=${FLOW_EXPECTED_CONVERSATIONS:-$expected_count}
+  expected_call_contexts=${FLOW_EXPECTED_CALL_CONTEXTS:-$expected_conversations}
   counts=$(psql -v ON_ERROR_STOP=1 -At -F '|' -h "${FLOW_POSTGRES_HOST:-postgres}" -U rapida_user -d assistant_db \
     -v project_id="$FLOW_PROJECT_ID" \
     -v fixture_id="$FLOW_FIXTURE_ID" \
@@ -523,6 +593,10 @@ SELECT
    WHERE assistant_id IN (SELECT id FROM assistants WHERE project_id = :'project_id')
      AND telephony_provider = 'asterisk'
      AND status = 'ACTIVE'),
+  (SELECT count(*) FROM assistant_phone_deployments
+   WHERE assistant_id IN (SELECT id FROM assistants WHERE project_id = :'project_id')
+     AND telephony_provider = 'asterisk'
+     AND status = 'INACTIVE'),
   (SELECT count(*) FROM assistant_deployment_telephony_options
    WHERE assistant_deployment_telephony_id IN (
      SELECT id FROM assistant_phone_deployments
@@ -535,6 +609,14 @@ SELECT
      AND organization_id = :'fixture_id'
      AND source = 'phone-call'
      AND direction = 'outbound'),
+  (SELECT count(*) FROM assistant_conversation_metrics
+   WHERE assistant_conversation_id IN (
+     SELECT id FROM assistant_conversations
+     WHERE project_id = :'project_id'
+       AND organization_id = :'fixture_id'
+   )
+     AND name = 'custom.ci.flow.score'
+     AND value = '1'),
   (SELECT count(*) FROM call_contexts
    WHERE project_id = :'project_id'
      AND organization_id = :'fixture_id'
@@ -543,9 +625,70 @@ SELECT
      AND channel_uuid != '');
 SQL
 )
-  expected="$expected_count|$expected_count|$expected_count|$expected_count|$expected_count"
+  expected="$expected_count|$expected_active_deployments|$expected_inactive_deployments|$expected_phone_options|$expected_conversations|$expected_conversation_metrics|$expected_call_contexts"
   if [ "$counts" != "$expected" ]; then
     printf 'unexpected assistant deployment call counts: %s\n' "$counts" >&2
+    return 1
+  fi
+}
+
+verify_assistant_deployment_lifecycle_fixture() {
+  expected_assistants=${FLOW_EXPECTED_ASSISTANTS:-2}
+  expected_deployments=${FLOW_EXPECTED_DEPLOYMENTS:-2}
+  expected_active_deployments=${FLOW_EXPECTED_ACTIVE_DEPLOYMENTS:-$expected_deployments}
+  expected_inactive_deployments=${FLOW_EXPECTED_INACTIVE_DEPLOYMENTS:-0}
+  expected_whatsapp_options=${FLOW_EXPECTED_WHATSAPP_OPTIONS:-$expected_deployments}
+  counts=$(psql -v ON_ERROR_STOP=1 -At -F '|' -h "${FLOW_POSTGRES_HOST:-postgres}" -U rapida_user -d assistant_db \
+    -v project_id="$FLOW_PROJECT_ID" \
+    -v fixture_id="$FLOW_FIXTURE_ID" <<'SQL'
+SELECT
+  (SELECT count(*) FROM assistants
+   WHERE project_id = :'project_id'
+     AND organization_id = :'fixture_id'),
+  (SELECT count(*) FROM assistant_api_deployments
+   WHERE assistant_id IN (SELECT id FROM assistants WHERE project_id = :'project_id')),
+  (SELECT count(*) FROM assistant_api_deployments
+   WHERE assistant_id IN (SELECT id FROM assistants WHERE project_id = :'project_id')
+     AND status = 'ACTIVE'),
+  (SELECT count(*) FROM assistant_api_deployments
+   WHERE assistant_id IN (SELECT id FROM assistants WHERE project_id = :'project_id')
+     AND status = 'INACTIVE'),
+  (SELECT count(*) FROM assistant_debugger_deployments
+   WHERE assistant_id IN (SELECT id FROM assistants WHERE project_id = :'project_id')),
+  (SELECT count(*) FROM assistant_debugger_deployments
+   WHERE assistant_id IN (SELECT id FROM assistants WHERE project_id = :'project_id')
+     AND status = 'ACTIVE'),
+  (SELECT count(*) FROM assistant_debugger_deployments
+   WHERE assistant_id IN (SELECT id FROM assistants WHERE project_id = :'project_id')
+     AND status = 'INACTIVE'),
+  (SELECT count(*) FROM assistant_web_plugin_deployments
+   WHERE assistant_id IN (SELECT id FROM assistants WHERE project_id = :'project_id')),
+  (SELECT count(*) FROM assistant_web_plugin_deployments
+   WHERE assistant_id IN (SELECT id FROM assistants WHERE project_id = :'project_id')
+     AND status = 'ACTIVE'),
+  (SELECT count(*) FROM assistant_web_plugin_deployments
+   WHERE assistant_id IN (SELECT id FROM assistants WHERE project_id = :'project_id')
+     AND status = 'INACTIVE'),
+  (SELECT count(*) FROM assistant_whatsapp_deployments
+   WHERE assistant_id IN (SELECT id FROM assistants WHERE project_id = :'project_id')),
+  (SELECT count(*) FROM assistant_whatsapp_deployments
+   WHERE assistant_id IN (SELECT id FROM assistants WHERE project_id = :'project_id')
+     AND status = 'ACTIVE'),
+  (SELECT count(*) FROM assistant_whatsapp_deployments
+   WHERE assistant_id IN (SELECT id FROM assistants WHERE project_id = :'project_id')
+     AND status = 'INACTIVE'),
+  (SELECT count(*) FROM assistant_deployment_whatsapp_options
+   WHERE assistant_deployment_whatsapp_id IN (
+     SELECT id FROM assistant_whatsapp_deployments
+     WHERE assistant_id IN (SELECT id FROM assistants WHERE project_id = :'project_id')
+   )
+     AND key = 'ci.option'
+     AND value = 'ci-value');
+SQL
+)
+  expected="$expected_assistants|$expected_deployments|$expected_active_deployments|$expected_inactive_deployments|$expected_deployments|$expected_active_deployments|$expected_inactive_deployments|$expected_deployments|$expected_active_deployments|$expected_inactive_deployments|$expected_deployments|$expected_active_deployments|$expected_inactive_deployments|$expected_whatsapp_options"
+  if [ "$counts" != "$expected" ]; then
+    printf 'unexpected assistant deployment lifecycle counts: %s\n' "$counts" >&2
     return 1
   fi
 }

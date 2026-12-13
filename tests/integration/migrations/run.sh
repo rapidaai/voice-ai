@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
+repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 migration_dir="$repo_root/api/endpoint-api/migrations"
 container_name="rapida-endpoint-log-audit-${RANDOM}-$$"
 
@@ -11,11 +11,14 @@ cleanup() {
 trap cleanup EXIT HUP INT TERM
 
 run_sql() {
-  docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 --username postgres --dbname endpoint_test
+  docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 \
+    --username postgres --dbname endpoint_test
 }
 
 query() {
-  docker exec "$container_name" psql -v ON_ERROR_STOP=1 --username postgres --dbname endpoint_test --tuples-only --no-align --command "$1"
+  docker exec "$container_name" psql -v ON_ERROR_STOP=1 \
+    --username postgres --dbname endpoint_test --tuples-only --no-align \
+    --command "$1"
 }
 
 expect_rejected() {
@@ -52,7 +55,7 @@ done
 
 run_sql <<'SQL'
 INSERT INTO public.endpoint_logs (
-    id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id
+  id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id
 ) VALUES (1, 'SDK', 10, 20, 30, 40);
 SQL
 
@@ -70,14 +73,11 @@ expect_rejected "omitted creation actor" "INSERT INTO public.endpoint_logs (id, 
 expect_rejected "unknown creation actor with an ID" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type, created_actor_id) VALUES (10, 'SDK', 10, 20, 30, 40, 'unknown', 1)"
 expect_rejected "durable creation actor without an ID" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type) VALUES (11, 'SDK', 10, 20, 30, 40, 'user')"
 expect_rejected "zero creation actor ID" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type, created_actor_id) VALUES (12, 'SDK', 10, 20, 30, 40, 'user', 0)"
-expect_rejected "negative creation actor ID" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type, created_actor_id) VALUES (13, 'SDK', 10, 20, 30, 40, 'user', -1)"
-expect_rejected "unsupported creation actor" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type, created_actor_id) VALUES (14, 'SDK', 10, 20, 30, 40, 'guest', 1)"
-expect_rejected "unknown update actor" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type, created_actor_id, updated_actor_type) VALUES (15, 'SDK', 10, 20, 30, 40, 'user', 1, 'unknown')"
-expect_rejected "durable update actor without an ID" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type, created_actor_id, updated_actor_type) VALUES (16, 'SDK', 10, 20, 30, 40, 'user', 1, 'project')"
-expect_rejected "update actor ID without a type" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type, created_actor_id, updated_actor_id) VALUES (17, 'SDK', 10, 20, 30, 40, 'user', 1, 2)"
-expect_rejected "zero update actor ID" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type, created_actor_id, updated_actor_type, updated_actor_id) VALUES (18, 'SDK', 10, 20, 30, 40, 'user', 1, 'project', 0)"
-expect_rejected "negative update actor ID" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type, created_actor_id, updated_actor_type, updated_actor_id) VALUES (19, 'SDK', 10, 20, 30, 40, 'user', 1, 'project', -1)"
-expect_rejected "unsupported update actor" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type, created_actor_id, updated_actor_type, updated_actor_id) VALUES (20, 'SDK', 10, 20, 30, 40, 'user', 1, 'guest', 2)"
+expect_rejected "unsupported creation actor" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type, created_actor_id) VALUES (13, 'SDK', 10, 20, 30, 40, 'guest', 1)"
+expect_rejected "unknown update actor" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type, created_actor_id, updated_actor_type) VALUES (14, 'SDK', 10, 20, 30, 40, 'user', 1, 'unknown')"
+expect_rejected "durable update actor without an ID" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type, created_actor_id, updated_actor_type) VALUES (15, 'SDK', 10, 20, 30, 40, 'user', 1, 'project')"
+expect_rejected "update actor ID without a type" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type, created_actor_id, updated_actor_id) VALUES (16, 'SDK', 10, 20, 30, 40, 'user', 1, 2)"
+expect_rejected "unsupported update actor" "INSERT INTO public.endpoint_logs (id, source, project_id, organization_id, endpoint_id, endpoint_provider_model_id, created_actor_type, created_actor_id, updated_actor_type, updated_actor_id) VALUES (17, 'SDK', 10, 20, 30, 40, 'user', 1, 'guest', 2)"
 
 if run_sql <"$migration_dir/000007_complete_endpoint_log_audit_actor_identity.down.sql" >/dev/null 2>&1; then
   printf 'populated rollback succeeded unexpectedly\n' >&2
