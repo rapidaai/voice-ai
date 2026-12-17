@@ -14,7 +14,10 @@ const mockOnSendText = jest.fn();
 const mockSetInputChannel = jest.fn();
 const mockDisconnect = jest.fn();
 const mockToggleMute = jest.fn();
+const mockUnmute = jest.fn();
 const mockSetActiveMediaDevice = jest.fn();
+const mockSetOutputMediaDevice = jest.fn();
+const mockGetLocalDevices = jest.fn();
 const mockAddArgument = jest.fn();
 const mockWriteText = jest.fn();
 const mockGetAssistant = jest.fn();
@@ -28,6 +31,11 @@ let mockIsSmallViewport = false;
 let mockAgentCallback: Record<string, (...args: any[]) => void>;
 let mockConnectionStateHandler: ((state: string) => void) | undefined;
 let mockAgentErrorHandler: ((type: string, error: string) => void) | undefined;
+let mockMuteStateHandler: ((isMuted: boolean) => void) | undefined;
+let mockInputChannelChangeHandler: ((channel: string) => void) | undefined;
+let mockActiveDeviceId = 'built-in';
+let mockMicrophoneFrequencies = Array.from({ length: 7 }, () => [0.25]);
+let mockSpeakerFrequencies = Array.from({ length: 7 }, () => [0]);
 let resolveVoiceConnection: (() => void) | undefined;
 
 const mockModelOptions = [
@@ -107,6 +115,9 @@ const mockVoiceAgent = {
   setInputChannel: mockSetInputChannel,
   disconnect: mockDisconnect,
   toggleMute: mockToggleMute,
+  setOutputMediaDevice: mockSetOutputMediaDevice,
+  unmute: mockUnmute,
+  isMuted: false,
 };
 
 jest.mock('@/hooks/use-credential', () => ({
@@ -154,16 +165,43 @@ jest.mock('@rapidaai/react', () => {
     Channel: { Audio: 'audio', Text: 'text' },
     InputOptions,
     StringToAny: (value: string) => value,
-    VoiceAgent: jest.fn((_connection, agentConfiguration) => {
-      mockVoiceAgent.agentConfiguration = agentConfiguration;
-      return mockVoiceAgent;
+    VoiceAgent: Object.assign(
+      jest.fn((_connection, agentConfiguration) => {
+        mockVoiceAgent.agentConfiguration = agentConfiguration;
+        return mockVoiceAgent;
+      }),
+      { getLocalDevices: (...args: unknown[]) => mockGetLocalDevices(...args) },
+    ),
+    MultibandAudioVisualizerComponent: ({
+      barColor,
+      frequencies,
+      state,
+    }: {
+      barColor: string;
+      frequencies: number[][];
+      state: string;
+    }) => (
+      <div
+        data-testid="voice-visualizer"
+        data-bar-color={barColor}
+        data-band-count={frequencies.length}
+        data-state={state}
+      />
+    ),
+    useMultibandMicrophoneTrackVolume: () => mockMicrophoneFrequencies,
+    useMultiband3DSpeakerTrackVolume: () => ({
+      frequencyBands: mockSpeakerFrequencies,
+      xNorm: 0,
+      yNorm: 0,
+      zNorm: 0,
+      elapsedTimeSec: 0,
     }),
     useSelectInputDeviceAgent: () => ({
       devices: [
         { deviceId: 'built-in', label: 'Built-in Microphone' },
         { deviceId: 'usb', label: 'USB Microphone' },
       ],
-      activeDeviceId: 'built-in',
+      activeDeviceId: mockActiveDeviceId,
       setActiveMediaDevice: mockSetActiveMediaDevice,
     }),
   };
@@ -173,6 +211,7 @@ jest.mock(
   '@carbon/ai-chat',
   () => ({
     CarbonTheme: { G100: 'g100', WHITE: 'white' },
+    CornersType: { ROUND: 'round', SQUARE: 'square' },
     ChatCustomElement: (props: Record<string, any>) => {
       mockCarbonChatProps = props;
       return (
@@ -231,8 +270,24 @@ describe('PreviewVoiceAgentV2', () => {
       mockVoiceAgent.isConnected = false;
       mockConnectionStateHandler?.('disconnected');
     });
-    mockToggleMute.mockReset().mockReturnValue(true);
-    mockSetActiveMediaDevice.mockReset().mockResolvedValue(undefined);
+    mockToggleMute.mockReset().mockImplementation(() => {
+      mockVoiceAgent.isMuted = !mockVoiceAgent.isMuted;
+      mockMuteStateHandler?.(mockVoiceAgent.isMuted);
+      return mockVoiceAgent.isMuted;
+    });
+    mockUnmute.mockReset().mockImplementation(() => {
+      if (!mockVoiceAgent.isMuted) return;
+      mockVoiceAgent.isMuted = false;
+      mockMuteStateHandler?.(false);
+    });
+    mockSetActiveMediaDevice.mockReset().mockImplementation(async deviceId => {
+      mockActiveDeviceId = deviceId;
+    });
+    mockSetOutputMediaDevice.mockReset().mockResolvedValue(undefined);
+    mockGetLocalDevices.mockReset().mockResolvedValue([
+      { deviceId: 'default', label: 'Default speakers' },
+      { deviceId: 'usb-speaker', label: 'USB speakers' },
+    ]);
     mockAddArgument
       .mockReset()
       .mockImplementation(() => mockAgentConfiguration);
@@ -248,6 +303,10 @@ describe('PreviewVoiceAgentV2', () => {
         mockConnectionStateHandler = handler;
       } else if (event === 'onErrorEvent') {
         mockAgentErrorHandler = handler;
+      } else if (event === 'onMuteStateEvent') {
+        mockMuteStateHandler = handler;
+      } else if (event === 'onInputChannelChangeEvent') {
+        mockInputChannelChangeHandler = handler;
       }
     });
     mockOffAgentEvent.mockReset();
@@ -275,6 +334,12 @@ describe('PreviewVoiceAgentV2', () => {
     mockAgentCallback = {};
     mockConnectionStateHandler = undefined;
     mockAgentErrorHandler = undefined;
+    mockMuteStateHandler = undefined;
+    mockInputChannelChangeHandler = undefined;
+    mockActiveDeviceId = 'built-in';
+    mockMicrophoneFrequencies = Array.from({ length: 7 }, () => [0.25]);
+    mockSpeakerFrequencies = Array.from({ length: 7 }, () => [0]);
+    mockVoiceAgent.isMuted = false;
     resolveVoiceConnection = undefined;
     mockCarbonChatProps = {};
     mockResolvedMode = 'light';
@@ -316,6 +381,14 @@ describe('PreviewVoiceAgentV2', () => {
       await screen.findByRole('heading', { name: 'Delivery concierge' }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Carbon AI chat')).toBeInTheDocument();
+    expect(mockCarbonChatProps.assistantName).toBe('Bot');
+    expect(mockCarbonChatProps.aiEnabled).toBe(false);
+    expect(mockCarbonChatProps.strings.input_placeholder).toBe(
+      'Type a message…',
+    );
+    expect(
+      mockCarbonChatProps.renderWriteableElements.beforeInputElement,
+    ).toBeNull();
     expect(mockCarbonChatProps.openChatByDefault).toBe(true);
     expect(mockCarbonChatProps.injectCarbonTheme).toBe('white');
     expect(mockCarbonChatProps.header).toEqual({ isOn: false });
@@ -326,15 +399,18 @@ describe('PreviewVoiceAgentV2', () => {
     expect(mockCarbonChatProps.messaging.skipWelcome).toBe(false);
     expect(mockCarbonChatProps.layout).toMatchObject({
       showFrame: false,
-      hasContentMaxWidth: true,
+      hasContentMaxWidth: false,
       customProperties: {
         'messages-max-width': '45rem',
         '$chat-shell-background': 'var(--color-surface)',
-        '$chat-prompt-background': 'var(--color-chat-prompt)',
-        '$ai-aura-start-sm': 'var(--color-surface)',
-        '$ai-aura-end': 'var(--color-surface)',
       },
     });
+    expect(mockCarbonChatProps.layout.customProperties).not.toHaveProperty(
+      '$ai-aura-start-sm',
+    );
+    expect(mockCarbonChatProps.layout.customProperties).not.toHaveProperty(
+      '$ai-aura-end',
+    );
     const toolbar = screen.getByRole('toolbar', {
       name: 'Conversation toolbar',
     });
@@ -379,15 +455,19 @@ describe('PreviewVoiceAgentV2', () => {
     const configurationButton = within(toolbar).getByRole('button', {
       name: 'Configuration',
     });
-    expect(configurationButton).toHaveAttribute('aria-expanded', 'false');
+    expect(configurationButton).toHaveAttribute('aria-expanded', 'true');
     expect(
       within(toolbar).queryByRole('button', { name: 'Arguments' }),
     ).not.toBeInTheDocument();
     expect(mockCarbonChatProps.input.expanded).toBe(true);
+    expect(mockCarbonChatProps.input.isDisabled).toBe(false);
+    expect(mockCarbonChatProps.input.isSendDisabled).toBe(false);
     const startVoiceButton = screen.getByRole('button', {
       name: 'Start voice conversation',
     });
     expect(startVoiceButton).toBeInTheDocument();
+    expect(startVoiceButton).toHaveClass('cds--btn--ghost');
+    expect(startVoiceButton.querySelectorAll('svg path')).toHaveLength(1);
     expect(startVoiceButton).not.toHaveTextContent('Start voice conversation');
     expect(
       within(screen.getByLabelText('Composer controls')).getByRole('button', {
@@ -409,14 +489,11 @@ describe('PreviewVoiceAgentV2', () => {
       send: mockSend,
     });
     expect(history).toEqual([]);
-    await user.click(configurationButton);
-
-    expect(configurationButton).toHaveAttribute('aria-expanded', 'true');
     expect(
-      screen.getByRole('complementary', { name: 'Session configuration' }),
+      screen.getByRole('complementary', { name: 'Session Configuration' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Session configuration' }),
+      screen.getByRole('heading', { name: 'Session Configuration' }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('heading', { name: 'Model and voice' }),
@@ -636,7 +713,7 @@ describe('PreviewVoiceAgentV2', () => {
       screen.getByRole('button', { name: 'Close session configuration' }),
     );
     expect(
-      screen.queryByRole('complementary', { name: 'Session configuration' }),
+      screen.queryByRole('complementary', { name: 'Session Configuration' }),
     ).not.toBeInTheDocument();
     await waitFor(() => expect(configurationButton).toHaveFocus());
   });
@@ -939,7 +1016,7 @@ describe('PreviewVoiceAgentV2', () => {
     ).toBeInTheDocument();
   });
 
-  it('disconnects an active text chat session beside the send control', async () => {
+  it('ends an active text chat session beside the send control', async () => {
     const user = userEvent.setup({
       pointerEventsCheck: PointerEventsCheckLevel.Never,
       skipHover: true,
@@ -969,12 +1046,12 @@ describe('PreviewVoiceAgentV2', () => {
     const composerControls = screen.getByLabelText('Composer controls');
     expect(
       within(conversationToolbar).queryByRole('button', {
-        name: 'Stop chat session',
+        name: 'End session',
       }),
     ).not.toBeInTheDocument();
     expect(
       within(composerControls).queryByRole('button', {
-        name: 'Stop chat session',
+        name: 'End session',
       }),
     ).not.toBeInTheDocument();
     await act(async () => {
@@ -988,27 +1065,61 @@ describe('PreviewVoiceAgentV2', () => {
 
     expect(
       within(conversationToolbar).queryByRole('button', {
-        name: 'Stop chat session',
+        name: 'End session',
       }),
     ).not.toBeInTheDocument();
     const chatInputControls = within(composerControls).getByRole('group', {
       name: 'Chat input controls',
     });
-    expect(chatInputControls).toHaveClass('flex', 'h-8', 'items-center');
+    expect(chatInputControls).toHaveClass(
+      'flex',
+      'h-8',
+      'items-center',
+      'gap-1',
+    );
+    expect(chatInputControls).not.toHaveClass('border-t', 'pt-2', 'w-full');
     expect(
       within(chatInputControls)
         .getByRole('button', { name: 'Start voice conversation' })
         .querySelector('svg'),
-    ).toHaveClass('fill-link');
+    ).toHaveAttribute('fill', 'currentColor');
     expect(
       within(chatInputControls)
-        .getByRole('button', { name: 'Stop chat session' })
+        .getByRole('button', { name: 'End session' })
         .querySelector('svg'),
-    ).toHaveClass('fill-support-error');
+    ).toBeInTheDocument();
+    const textEndButton = within(chatInputControls).getByRole('button', {
+      name: 'End session',
+    });
+    expect(textEndButton).toHaveClass(
+      'cds--btn--danger--ghost',
+      'cds--btn--icon-only',
+    );
+    expect(within(chatInputControls).getAllByRole('button').at(-1)).toBe(
+      textEndButton,
+    );
     await user.click(
       within(chatInputControls).getByRole('button', {
-        name: 'Stop chat session',
+        name: 'End session',
       }),
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'End session?' }),
+    ).toBeInTheDocument();
+    const endSessionDialog = screen
+      .getByRole('heading', { name: 'End session?' })
+      .closest('.cds--modal');
+    expect(endSessionDialog).not.toBeNull();
+    await user.click(
+      within(endSessionDialog as HTMLElement).getByRole('button', {
+        name: 'End session',
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'End session?' }),
+      ).not.toBeInTheDocument(),
     );
 
     expect(mockDisconnect).toHaveBeenCalledTimes(1);
@@ -1030,7 +1141,7 @@ describe('PreviewVoiceAgentV2', () => {
     );
     expect(
       within(composerControls).queryByRole('button', {
-        name: 'Stop chat session',
+        name: 'End session',
       }),
     ).not.toBeInTheDocument();
   });
@@ -1106,7 +1217,6 @@ describe('PreviewVoiceAgentV2', () => {
     );
 
     await screen.findByRole('heading', { name: 'Delivery concierge' });
-    await user.click(screen.getByRole('button', { name: 'Configuration' }));
     await user.click(
       screen.getByRole('button', { name: 'Arguments, 0 variables' }),
     );
@@ -1156,7 +1266,6 @@ describe('PreviewVoiceAgentV2', () => {
     );
 
     await screen.findByRole('heading', { name: 'Delivery concierge' });
-    await user.click(screen.getByRole('button', { name: 'Configuration' }));
     await user.click(
       screen.getByRole('button', { name: 'Arguments, 2 variables' }),
     );
@@ -1212,6 +1321,8 @@ describe('PreviewVoiceAgentV2', () => {
     const unavailableVoiceButton = screen.getByRole('button', {
       name: 'Voice is not configured',
     });
+    expect(unavailableVoiceButton).toHaveClass('text-link');
+    expect(unavailableVoiceButton).not.toHaveClass('border-primary!');
     expect(unavailableVoiceButton).toHaveAttribute('aria-expanded', 'false');
     expect(
       screen.queryByRole('button', { name: 'Start voice conversation' }),
@@ -1251,38 +1362,48 @@ describe('PreviewVoiceAgentV2', () => {
     );
 
     await screen.findByRole('heading', { name: 'Delivery concierge' });
+    const carbonChatProps = mockCarbonChatProps;
     await user.click(
       screen.getByRole('button', { name: 'Start voice conversation' }),
     );
 
-    const connectingStatus = screen.getByText('Connecting voice...');
+    const connectingStatus = screen.getByText('Connecting voice…');
     expect(connectingStatus).toBeInTheDocument();
-    expect(connectingStatus.closest('.border-t')).toBeNull();
-    expect(connectingStatus.closest('.cds--inline-loading')).toHaveClass(
-      'whitespace-nowrap',
-    );
-    expect(screen.getByTestId('voice-session-dock')).toHaveClass(
-      'bg-chat-prompt',
+    expect(screen.queryByTestId('voice-status-strip')).not.toBeInTheDocument();
+    expect(mockCarbonChatProps.layout.corners).toBe('square');
+    expect(
+      mockCarbonChatProps.renderWriteableElements.beforeInputElement,
+    ).toBeNull();
+    expect(screen.getByTestId('voice-connecting-actions')).toHaveClass(
+      'flex',
+      'h-8',
+      'items-center',
     );
     expect(screen.getByTestId('voice-connecting-row')).toHaveClass(
       'flex',
-      'flex-nowrap',
-      'h-10',
-      'w-full',
+      'h-8',
       'items-center',
     );
-    expect(connectingStatus.closest('.cds--inline-loading')).toHaveStyle({
-      inlineSize: 'max-content',
-      whiteSpace: 'nowrap',
-    });
+    expect(screen.getByTestId('voice-connecting-row')).not.toHaveClass('gap-1');
+    expect(screen.getByTestId('voice-connecting-row')).not.toHaveClass(
+      'border-t',
+      'pt-2',
+      'w-full',
+    );
     const cancelConnection = screen.getByRole('button', {
       name: 'Cancel voice connection',
     });
-    expect(cancelConnection).not.toHaveTextContent('Cancel');
-    expect(mockCarbonChatProps.input.isVisible).toBe(false);
+    expect(cancelConnection).toHaveTextContent('Cancel');
+    expect(mockCarbonChatProps.input.isVisible).toBe(true);
+    expect(mockCarbonChatProps.input.expanded).toBe(true);
+    expect(mockCarbonChatProps.input.isDisabled).toBe(true);
+    expect(mockCarbonChatProps.input.isSendDisabled).toBe(true);
+    expect(screen.queryByTestId('voice-session-dock')).not.toBeInTheDocument();
     await act(async () => resolveVoiceConnection?.());
     expect(await screen.findByText('Listening')).toBeInTheDocument();
-    await mockCarbonChatProps.messaging.customLoadHistory({
+    expect(mockCarbonChatProps.input.isDisabled).toBe(false);
+    expect(mockCarbonChatProps.input.isSendDisabled).toBe(false);
+    await carbonChatProps.messaging.customLoadHistory({
       messaging: {
         addMessage: mockAddMessage,
       },
@@ -1302,7 +1423,7 @@ describe('PreviewVoiceAgentV2', () => {
       }),
     );
     await act(async () => {
-      await mockCarbonChatProps.messaging.customSendMessage(
+      await carbonChatProps.messaging.customSendMessage(
         {
           id: 'voice-user-1',
           input: { message_type: 'text', text: 'Where is my delivery?' },
@@ -1332,48 +1453,590 @@ describe('PreviewVoiceAgentV2', () => {
     expect(mockAddMessage).toHaveBeenCalledWith(
       expect.objectContaining({ request_id: 'voice-user-1' }),
     );
-    expect(screen.getByText('Built-in Microphone')).toBeInTheDocument();
-    const microphoneDropdown = screen.getByRole('combobox', {
-      name: 'Microphone',
-    });
-    expect(microphoneDropdown.closest('.cds--list-box')).toHaveClass(
-      'cds--list-box--up',
+    const voiceSessionActions = screen.getByTestId('voice-session-actions');
+    expect(voiceSessionActions).toHaveClass(
+      'flex',
+      'h-8',
+      'min-w-0',
+      'items-center',
+      'gap-1',
     );
-    const voiceControls = screen.getByRole('toolbar', {
+    expect(voiceSessionActions).not.toHaveClass('border-t', 'pt-2', 'w-full');
+    const visualizer = screen.getByTestId('voice-visualizer');
+    expect(visualizer).toHaveAttribute('data-band-count', '7');
+    expect(visualizer).toHaveAttribute('data-state', 'listening');
+    expect(visualizer).toHaveAttribute('data-bar-color', 'bg-link');
+    expect(mockCarbonChatProps.strings.input_placeholder).toBe(
+      'Type a message…',
+    );
+    const deviceTrigger = screen.getByRole('button', {
+      name: 'Audio devices',
+    });
+    expect(deviceTrigger).toHaveAttribute('aria-expanded', 'false');
+    expect(deviceTrigger).toHaveClass('cds--btn--ghost', 'cds--btn--icon-only');
+    expect(deviceTrigger).toHaveClass('hover:bg-layer-selected!');
+    expect(deviceTrigger).toHaveClass(
+      'border-t-2!',
+      'border-t-transparent!',
+      'focus-visible:border-t-primary!',
+    );
+    expect(deviceTrigger).not.toHaveClass('cds--btn--selected');
+    expect(deviceTrigger).not.toHaveTextContent('Built-in Microphone');
+    expect(deviceTrigger).toHaveAccessibleName('Audio devices');
+    expect(deviceTrigger).toHaveAttribute(
+      'aria-description',
+      'Microphone: Built-in Microphone. Speaker: Default speakers',
+    );
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    const voiceControls = screen.getByRole('group', {
       name: 'Voice conversation controls',
     });
     const muteButton = within(voiceControls).getByRole('button', {
       name: 'Mute microphone',
     });
-    const switchToTextButton = within(voiceControls).getByRole('button', {
-      name: 'Switch to text',
-    });
     const endButton = within(voiceControls).getByRole('button', {
-      name: 'End voice conversation',
+      name: 'End session',
     });
-    expect(muteButton).not.toHaveTextContent('Mute microphone');
-    expect(switchToTextButton).not.toHaveTextContent('Switch to text');
+    expect(within(voiceControls).getAllByRole('button')).toEqual([
+      deviceTrigger,
+      muteButton,
+      endButton,
+    ]);
+    expect(muteButton).not.toHaveTextContent('Mute');
+    expect(muteButton).toHaveClass('cds--btn--ghost', 'cds--btn--icon-only');
+    expect(muteButton).toHaveClass(
+      'border-t-2!',
+      'border-t-transparent!',
+      'focus-visible:border-t-primary!',
+    );
+    expect(muteButton).toHaveAttribute('aria-pressed', 'false');
     expect(endButton).not.toHaveTextContent('End');
+    expect(endButton).toHaveClass(
+      'cds--btn--danger--ghost',
+      'cds--btn--icon-only',
+    );
+    expect(endButton).toHaveClass(
+      'border-t-2!',
+      'border-t-transparent!',
+      'focus-visible:border-t-primary!',
+    );
 
-    await user.click(microphoneDropdown);
-    await user.keyboard('{ArrowDown}{Enter}');
+    await user.click(deviceTrigger);
+    expect(deviceTrigger).toHaveAttribute('aria-expanded', 'true');
+    expect(deviceTrigger).toHaveClass('cds--btn--ghost', 'cds--btn--selected');
+    expect(deviceTrigger).toHaveClass('border-t-primary!');
+    expect(deviceTrigger).toHaveFocus();
+    expect(deviceTrigger).toHaveAttribute('aria-haspopup', 'dialog');
+    const audioDevicesDialog = screen.getByRole('dialog', {
+      name: 'Audio devices',
+    });
+    const speakersHeading = within(audioDevicesDialog).getByText('Speakers');
+    const microphonesHeading =
+      within(audioDevicesDialog).getByText('Microphones');
+    expect(speakersHeading).toBeInTheDocument();
+    expect(microphonesHeading).toBeInTheDocument();
+    expect(speakersHeading.closest('header')?.querySelector('svg')).toHaveClass(
+      'text-icon-secondary',
+    );
+    expect(
+      microphonesHeading.closest('header')?.querySelector('svg'),
+    ).toHaveClass('text-icon-secondary');
+    const defaultSpeaker =
+      within(audioDevicesDialog).getByLabelText('Default speakers');
+    const builtInMicrophone = within(audioDevicesDialog).getByLabelText(
+      'Built-in Microphone',
+    );
+    expect(defaultSpeaker).toBeChecked();
+    expect(defaultSpeaker.previousElementSibling).toHaveTextContent(
+      'Default speakers',
+    );
+    expect(builtInMicrophone).toBeChecked();
+    expect(builtInMicrophone.previousElementSibling).toHaveTextContent(
+      'Built-in Microphone',
+    );
+
+    await user.click(within(audioDevicesDialog).getByLabelText('USB speakers'));
+    expect(mockSetOutputMediaDevice).toHaveBeenCalledWith('usb-speaker');
+    expect(
+      screen.getByRole('dialog', { name: 'Audio devices' }),
+    ).toBeInTheDocument();
+    expect(
+      within(audioDevicesDialog).getByLabelText('USB speakers'),
+    ).toBeChecked();
+
+    await user.click(
+      within(audioDevicesDialog).getByLabelText('USB Microphone'),
+    );
     expect(mockSetActiveMediaDevice).toHaveBeenCalledWith('usb');
+    expect(
+      screen.getByRole('dialog', { name: 'Audio devices' }),
+    ).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('dialog', { name: 'Audio devices' }),
+    ).not.toBeInTheDocument();
+    await waitFor(() => expect(deviceTrigger).toHaveFocus());
 
     await user.click(muteButton);
     expect(mockToggleMute).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('Microphone muted')).toBeInTheDocument();
+    expect(screen.getByText('Muted')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Unmute microphone' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByRole('button', { name: 'Unmute microphone' }),
+    ).toHaveClass('cds--btn--ghost', 'cds--btn--selected');
+    expect(
+      screen.getByRole('button', { name: 'Unmute microphone' }),
+    ).toHaveClass('border-t-primary!');
+    expect(screen.getByTestId('voice-visualizer')).toHaveAttribute(
+      'data-state',
+      'disconnected',
+    );
+    expect(screen.getByTestId('voice-visualizer')).toHaveAttribute(
+      'data-bar-color',
+      'bg-icon-disabled',
+    );
+    expect(mockCarbonChatProps.strings.input_placeholder).toBe(
+      'Type a message…',
+    );
+
+    await user.click(endButton);
+
+    expect(
+      screen.getByRole('heading', { name: 'End session?' }),
     ).toBeInTheDocument();
+  });
 
-    await user.click(switchToTextButton);
+  it('switches to text before sending a typed message during voice', async () => {
+    const user = userEvent.setup({
+      pointerEventsCheck: PointerEventsCheckLevel.Never,
+      skipHover: true,
+    });
+    render(
+      <MemoryRouter initialEntries={['/preview/v2/chat/assistant-123']}>
+        <Routes>
+          <Route
+            path="/preview/v2/chat/:assistantId"
+            element={<PreviewVoiceAgentV2 />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
 
+    await screen.findByRole('heading', { name: 'Delivery concierge' });
+    await user.click(
+      screen.getByRole('button', { name: 'Start voice conversation' }),
+    );
+    await act(async () => resolveVoiceConnection?.());
+    expect(screen.getByText('Listening')).toBeInTheDocument();
+
+    mockSetInputChannel.mockClear();
+    mockOnSendText.mockClear();
+    mockSend.mockClear();
+    let resolveTextTransition: (() => void) | undefined;
+    mockSetInputChannel.mockImplementation(channel => {
+      mockVoiceAgent.agentConfiguration.inputOptions.channel = channel;
+      mockVoiceAgent.agentConfiguration.outputOptions.channel = channel;
+      return new Promise<void>(resolve => {
+        resolveTextTransition = resolve;
+      });
+    });
+    const chatInstance = {
+      messaging: { addMessage: mockAddMessage },
+      send: mockSend,
+    };
+    let firstSend: Promise<void> | undefined;
+    act(() => {
+      firstSend = mockCarbonChatProps.messaging.customSendMessage(
+        {
+          id: 'typed-during-voice',
+          input: { message_type: 'text', text: 'Can you repeat that?' },
+        },
+        { signal: new AbortController().signal, silent: false },
+        chatInstance,
+      );
+    });
+
+    await waitFor(() => expect(mockSetInputChannel).toHaveBeenCalledTimes(1));
     expect(mockSetInputChannel).toHaveBeenCalledWith('text');
+    expect(mockOnSendText).not.toHaveBeenCalled();
+    expect(screen.getByText('Listening')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Start voice conversation' }),
+    ).not.toBeInTheDocument();
+
+    let secondSend: Promise<void> | undefined;
+    act(() => {
+      secondSend = mockCarbonChatProps.messaging.customSendMessage(
+        {
+          id: 'second-typed-during-switch',
+          input: { message_type: 'text', text: 'One more detail' },
+        },
+        { signal: new AbortController().signal, silent: false },
+        chatInstance,
+      );
+    });
+    expect(mockSetInputChannel).toHaveBeenCalledTimes(1);
+    expect(mockOnSendText).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveTextTransition?.();
+      await Promise.all([firstSend, secondSend]);
+    });
+
+    expect(mockOnSendText.mock.calls).toEqual([
+      ['Can you repeat that?'],
+      ['One more detail'],
+    ]);
+    expect(mockSetInputChannel.mock.invocationCallOrder[0]).toBeLessThan(
+      mockOnSendText.mock.invocationCallOrder[0],
+    );
+    expect(screen.queryByText('Listening')).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Start voice conversation' }),
     ).toBeInTheDocument();
-    expect(mockCarbonChatProps.input.isVisible).toBe(true);
+
+    act(() => {
+      mockAgentCallback.onUserMessage?.({
+        id: 'server-echo-with-a-different-id',
+        messageText: 'Can you repeat that?',
+        completed: true,
+      });
+    });
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it('resets the session when switching from voice to text fails', async () => {
+    const user = userEvent.setup({
+      pointerEventsCheck: PointerEventsCheckLevel.Never,
+      skipHover: true,
+    });
+    render(
+      <MemoryRouter initialEntries={['/preview/v2/chat/assistant-123']}>
+        <Routes>
+          <Route
+            path="/preview/v2/chat/:assistantId"
+            element={<PreviewVoiceAgentV2 />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Delivery concierge' });
+    await user.click(
+      screen.getByRole('button', { name: 'Start voice conversation' }),
+    );
+    await act(async () => resolveVoiceConnection?.());
+    mockSetInputChannel.mockImplementationOnce(async channel => {
+      mockVoiceAgent.agentConfiguration.inputOptions.channel = channel;
+      mockVoiceAgent.agentConfiguration.outputOptions.channel = channel;
+      throw new Error('Unable to stop the microphone');
+    });
+
+    await act(async () => {
+      await expect(
+        mockCarbonChatProps.messaging.customSendMessage(
+          {
+            id: 'typed-during-failed-switch',
+            input: { message_type: 'text', text: 'Send as text' },
+          },
+          { signal: new AbortController().signal, silent: false },
+          {
+            messaging: { addMessage: mockAddMessage },
+            send: mockSend,
+          },
+        ),
+      ).rejects.toThrow('Unable to stop the microphone');
+    });
+
+    expect(mockOnSendText).not.toHaveBeenCalled();
+    expect(mockDisconnect).toHaveBeenCalled();
     expect(screen.queryByText('Listening')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Start voice conversation' }),
+    ).toBeInTheDocument();
+  });
+
+  it('does not resume a typed send after the session ends', async () => {
+    const user = userEvent.setup({
+      pointerEventsCheck: PointerEventsCheckLevel.Never,
+      skipHover: true,
+    });
+    render(
+      <MemoryRouter initialEntries={['/preview/v2/chat/assistant-123']}>
+        <Routes>
+          <Route
+            path="/preview/v2/chat/:assistantId"
+            element={<PreviewVoiceAgentV2 />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Delivery concierge' });
+    await user.click(
+      screen.getByRole('button', { name: 'Start voice conversation' }),
+    );
+    await act(async () => resolveVoiceConnection?.());
+    mockSetInputChannel.mockClear();
+    mockOnSendText.mockClear();
+    let resolveTextTransition: (() => void) | undefined;
+    mockSetInputChannel.mockImplementation(channel => {
+      mockVoiceAgent.agentConfiguration.inputOptions.channel = channel;
+      mockVoiceAgent.agentConfiguration.outputOptions.channel = channel;
+      return new Promise<void>(resolve => {
+        resolveTextTransition = resolve;
+      });
+    });
+
+    let pendingSend: Promise<void> | undefined;
+    act(() => {
+      pendingSend = mockCarbonChatProps.messaging.customSendMessage(
+        {
+          id: 'typed-before-ending',
+          input: { message_type: 'text', text: 'Do not send this' },
+        },
+        { signal: new AbortController().signal, silent: false },
+        {
+          messaging: { addMessage: mockAddMessage },
+          send: mockSend,
+        },
+      );
+    });
+    await waitFor(() => expect(mockSetInputChannel).toHaveBeenCalledTimes(1));
+
+    await user.click(screen.getByRole('button', { name: 'End session' }));
+    const endSessionDialog = screen
+      .getByRole('heading', { name: 'End session?' })
+      .closest('.cds--modal');
+    await user.click(
+      within(endSessionDialog as HTMLElement).getByRole('button', {
+        name: 'End session',
+      }),
+    );
+    await waitFor(() => expect(mockDisconnect).toHaveBeenCalled());
+
+    await act(async () => {
+      resolveTextTransition?.();
+      await pendingSend;
+    });
+
+    expect(mockOnSendText).not.toHaveBeenCalled();
+    expect(mockVoiceAgent.isConnected).toBe(false);
+    expect(
+      screen.getByRole('button', { name: 'Start voice conversation' }),
+    ).toBeInTheDocument();
+  });
+
+  it('projects SDK mute changes into the voice controls', async () => {
+    mockSpeakerFrequencies = Array.from({ length: 7 }, () => [0.2]);
+    const user = userEvent.setup({
+      pointerEventsCheck: PointerEventsCheckLevel.Never,
+      skipHover: true,
+    });
+    render(
+      <MemoryRouter initialEntries={['/preview/v2/chat/assistant-123']}>
+        <Routes>
+          <Route
+            path="/preview/v2/chat/:assistantId"
+            element={<PreviewVoiceAgentV2 />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Delivery concierge' });
+    await user.click(
+      screen.getByRole('button', { name: 'Start voice conversation' }),
+    );
+    await act(async () => resolveVoiceConnection?.());
+
+    expect(screen.getByTestId('voice-visualizer')).toHaveAttribute(
+      'data-state',
+      'speaking',
+    );
+
+    act(() => mockMuteStateHandler?.(true));
+
+    expect(screen.getByText('Muted')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Unmute microphone' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps audio controls compact on small viewports', async () => {
+    mockIsSmallViewport = true;
+    const user = userEvent.setup({
+      pointerEventsCheck: PointerEventsCheckLevel.Never,
+      skipHover: true,
+    });
+    render(
+      <MemoryRouter initialEntries={['/preview/v2/chat/assistant-123']}>
+        <Routes>
+          <Route
+            path="/preview/v2/chat/:assistantId"
+            element={<PreviewVoiceAgentV2 />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Delivery concierge' });
+    await user.click(
+      screen.getByRole('button', { name: 'Start voice conversation' }),
+    );
+    await act(async () => resolveVoiceConnection?.());
+
+    const controls = screen.getByRole('group', {
+      name: 'Voice conversation controls',
+    });
+    expect(screen.getByRole('button', { name: 'Audio devices' })).toHaveClass(
+      'cds--btn--icon-only',
+    );
+    const muteButton = within(controls).getByRole('button', {
+      name: 'Mute microphone',
+    });
+    const endButton = within(controls).getByRole('button', {
+      name: 'End session',
+    });
+    expect(muteButton).toHaveClass('cds--btn--icon-only');
+    expect(endButton).toHaveClass('cds--btn--icon-only');
+    expect(endButton).not.toHaveTextContent('End');
+
+    await user.click(muteButton);
+
+    expect(muteButton).toHaveClass('cds--btn--ghost', 'cds--btn--selected');
+    expect(muteButton).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('returns to text controls when audio falls back without ending the session', async () => {
+    const user = userEvent.setup({
+      pointerEventsCheck: PointerEventsCheckLevel.Never,
+      skipHover: true,
+    });
+    render(
+      <MemoryRouter initialEntries={['/preview/v2/chat/assistant-123']}>
+        <Routes>
+          <Route
+            path="/preview/v2/chat/:assistantId"
+            element={<PreviewVoiceAgentV2 />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Delivery concierge' });
+    await user.click(
+      screen.getByRole('button', { name: 'Start voice conversation' }),
+    );
+    await act(async () => resolveVoiceConnection?.());
+
+    act(() => {
+      mockVoiceAgent.agentConfiguration.inputOptions.channel = 'text';
+      mockInputChannelChangeHandler?.('text');
+    });
+
+    expect(screen.queryByText('Listening')).not.toBeInTheDocument();
+    expect(mockCarbonChatProps.input.isVisible).toBe(true);
+    expect(
+      screen.getByRole('button', { name: 'Start voice conversation' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'End session' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Voice disconnected. You can keep chatting by text or try voice again.',
+      ),
+    ).toBeInTheDocument();
+    expect(mockDisconnect).not.toHaveBeenCalled();
+  });
+
+  it('keeps a connected session available after a recoverable runtime error', async () => {
+    const user = userEvent.setup({
+      pointerEventsCheck: PointerEventsCheckLevel.Never,
+      skipHover: true,
+    });
+    render(
+      <MemoryRouter initialEntries={['/preview/v2/chat/assistant-123']}>
+        <Routes>
+          <Route
+            path="/preview/v2/chat/:assistantId"
+            element={<PreviewVoiceAgentV2 />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Delivery concierge' });
+    await user.click(
+      screen.getByRole('button', { name: 'Start voice conversation' }),
+    );
+    await act(async () => resolveVoiceConnection?.());
+
+    act(() => mockAgentErrorHandler?.('client', 'Audio reconnect failed'));
+
+    expect(screen.getByText('Debugger Error')).toBeInTheDocument();
+    expect(screen.getByText('Audio reconnect failed')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'End session' }),
+    ).toBeInTheDocument();
+    expect(mockVoiceAgent.isConnected).toBe(true);
+    expect(mockDisconnect).not.toHaveBeenCalled();
+  });
+
+  it('keeps the session active after a conversation error until the server disconnects', async () => {
+    const user = userEvent.setup({
+      pointerEventsCheck: PointerEventsCheckLevel.Never,
+      skipHover: true,
+    });
+    render(
+      <MemoryRouter initialEntries={['/preview/v2/chat/assistant-123']}>
+        <Routes>
+          <Route
+            path="/preview/v2/chat/:assistantId"
+            element={<PreviewVoiceAgentV2 />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Delivery concierge' });
+    await user.click(
+      screen.getByRole('button', { name: 'Start voice conversation' }),
+    );
+    await act(async () => resolveVoiceConnection?.());
+
+    act(() => {
+      mockAgentCallback.onConversationError?.({
+        message: 'The provider could not complete this turn',
+      });
+    });
+
+    expect(screen.getByText('Debugger Error')).toBeInTheDocument();
+    expect(
+      screen.getByText('The provider could not complete this turn'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Listening')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'End session' }),
+    ).toBeInTheDocument();
+    expect(mockVoiceAgent.isConnected).toBe(true);
+    expect(mockVoiceAgent.agentConfiguration.inputOptions.channel).toBe(
+      'audio',
+    );
+    expect(mockDisconnect).not.toHaveBeenCalled();
+
+    act(() => {
+      mockVoiceAgent.isConnected = false;
+      mockConnectionStateHandler?.('disconnected');
+    });
+
+    expect(screen.queryByText('Listening')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Start voice conversation' }),
+    ).toBeInTheDocument();
   });
 
   it('shows the latest partial user transcript before the assistant reply', async () => {
@@ -1489,7 +2152,7 @@ describe('PreviewVoiceAgentV2', () => {
       screen.queryByRole('button', { name: 'Cancel voice connection' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'End voice conversation' }),
+      screen.getByRole('button', { name: 'End session' }),
     ).toBeInTheDocument();
   });
 
@@ -1622,7 +2285,6 @@ describe('PreviewVoiceAgentV2', () => {
       { signal: new AbortController().signal, silent: false },
       chatInstance,
     );
-    await user.click(screen.getByRole('button', { name: 'Configuration' }));
     await user.click(
       screen.getByRole('button', { name: 'Arguments, 2 variables' }),
     );
@@ -1673,6 +2335,7 @@ describe('PreviewVoiceAgentV2', () => {
       screen.getByRole('button', { name: 'Cancel voice connection' }),
     );
     await act(async () => resolveVoiceConnection?.());
+    act(() => mockInputChannelChangeHandler?.('audio'));
 
     await waitFor(() => expect(mockDisconnect).toHaveBeenCalledTimes(2));
     expect(screen.queryByText('Listening')).not.toBeInTheDocument();
@@ -1768,27 +2431,36 @@ describe('PreviewVoiceAgentV2', () => {
     await act(async () => resolveVoiceConnection?.());
     expect(await screen.findByText('Listening')).toBeInTheDocument();
 
-    await user.click(
-      screen.getByRole('button', { name: 'End voice conversation' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'End session' }));
 
     expect(
-      screen.getByRole('heading', { name: 'End voice conversation?' }),
+      screen.getByRole('heading', { name: 'End session?' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Listening')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
       expect(
-        screen.queryByRole('heading', { name: 'End voice conversation?' }),
+        screen.queryByRole('heading', { name: 'End session?' }),
       ).not.toBeInTheDocument(),
     );
     expect(screen.getByText('Listening')).toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: 'End session' }));
+    const endSessionDialog = screen
+      .getByRole('heading', { name: 'End session?' })
+      .closest('.cds--modal');
+    expect(endSessionDialog).not.toBeNull();
     await user.click(
-      screen.getByRole('button', { name: 'End voice conversation' }),
+      within(endSessionDialog as HTMLElement).getByRole('button', {
+        name: 'End session',
+      }),
     );
-    await user.click(screen.getByRole('button', { name: /End conversation/ }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'End session?' }),
+      ).not.toBeInTheDocument(),
+    );
 
     expect(mockDisconnect).toHaveBeenCalledTimes(1);
     expect(
@@ -1854,7 +2526,7 @@ describe('PreviewVoiceAgentV2', () => {
     await user.click(configurationButton);
 
     expect(
-      screen.getByRole('dialog', { name: 'Session configuration' }),
+      screen.getByRole('dialog', { name: 'Session Configuration' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('region', { name: 'Conversation' }),
@@ -1868,7 +2540,7 @@ describe('PreviewVoiceAgentV2', () => {
     await user.keyboard('{Escape}');
 
     expect(
-      screen.queryByRole('dialog', { name: 'Session configuration' }),
+      screen.queryByRole('dialog', { name: 'Session Configuration' }),
     ).not.toBeInTheDocument();
     await waitFor(() => expect(configurationButton).toHaveFocus());
   });
@@ -1895,7 +2567,7 @@ describe('PreviewVoiceAgentV2', () => {
     await user.click(screen.getByRole('button', { name: 'Configuration' }));
 
     const dialog = screen.getByRole('dialog', {
-      name: 'Session configuration',
+      name: 'Session Configuration',
     });
     const closeButton = within(dialog).getByRole('button', {
       name: 'Close session configuration',
@@ -1934,7 +2606,7 @@ describe('PreviewVoiceAgentV2', () => {
     await screen.findByRole('heading', { name: 'Delivery concierge' });
     await user.click(screen.getByRole('button', { name: 'Configuration' }));
     const dialog = screen.getByRole('dialog', {
-      name: 'Session configuration',
+      name: 'Session Configuration',
     });
     const closeButton = within(dialog).getByRole('button', {
       name: 'Close session configuration',
@@ -1970,10 +2642,13 @@ describe('PreviewVoiceAgentV2', () => {
     expect(mockCarbonChatProps.injectCarbonTheme).toBe('g100');
     expect(mockCarbonChatProps.layout.customProperties).toMatchObject({
       '$chat-shell-background': 'var(--color-surface)',
-      '$chat-prompt-background': 'var(--color-chat-prompt)',
-      '$ai-aura-start-sm': 'var(--color-surface)',
-      '$ai-aura-end': 'var(--color-surface)',
     });
+    expect(mockCarbonChatProps.layout.customProperties).not.toHaveProperty(
+      '$ai-aura-start-sm',
+    );
+    expect(mockCarbonChatProps.layout.customProperties).not.toHaveProperty(
+      '$ai-aura-end',
+    );
   });
 
   it('surfaces assistant loading failures and disconnects on cleanup', async () => {
