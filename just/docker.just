@@ -4,12 +4,18 @@ core_services := "ui web-api integration-api endpoint-api assistant-api"
 knowledge_services := core_services + " document-api"
 process_compose_port := "8090"
 
-# Create local data directories and permissions.
+# Prepare data directories, Go modules, UI dependencies, and the Pipecat Smart Turn model.
 setup-local:
-    @echo "Creating local data directories..."
-    mkdir -p "${HOME}/rapida-data/assets/opensearch" "${HOME}/rapida-data/assets/db" "${HOME}/rapida-data/assets/redis"
-    chmod u+rwx "${HOME}/rapida-data" "${HOME}/rapida-data/assets" "${HOME}/rapida-data/assets/opensearch" "${HOME}/rapida-data/assets/db" "${HOME}/rapida-data/assets/redis" 2>/dev/null || true
-    @echo "Setup complete. Run 'just up-all'."
+    mkdir -p "${HOME}"/rapida-data/assets/{opensearch,db,redis}
+    chmod u+rwx "${HOME}"/rapida-data{,/assets,/assets/opensearch,/assets/db,/assets/redis} 2>/dev/null || true
+    go mod download
+    @just ui-setup
+    @just setup-pipecat-model
+    @echo "Setup complete. Run 'just dev-local' for host-native services or 'just up-all' for Docker."
+
+# Install the pinned Pipecat Smart Turn model; pass --force to reinstall it.
+setup-pipecat-model *flags:
+    bash just/setup-pipecat-model.sh {{flags}}
 
 # Validate Docker, disk, directories, and ports.
 doctor:
@@ -256,11 +262,6 @@ full: up-all
 dev: rebuild-all
     {{compose}} up -d --no-build
     {{compose}} logs -f
-
-# Prepare dependencies for host-native development.
-dev-local-setup: setup-local
-    go mod download
-    @just ui-setup
 
 _process-compose-bin:
     #!/usr/bin/env bash

@@ -23,6 +23,7 @@ else
     just/ci-stack.sh
     just/doctor.sh
     just/require-docker.sh
+    just/setup-pipecat-model.sh
     just/shellcheck.sh
     scripts/contracts/check-compatibility.sh
     scripts/contracts/materialize-baseline-test.sh
