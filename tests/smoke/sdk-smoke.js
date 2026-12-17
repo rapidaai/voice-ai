@@ -4,7 +4,7 @@ const {
   GetAllAssistantRequest,
   Paginate,
 } = require("@rapidaai/nodejs");
-const { projectCredentialAuth } = require("./tests/flows/project-credential-auth");
+const { projectCredentialAuth } = require("../flows/project-credential-auth");
 
 const assistantEndpoint = "assistant-api:9007";
 // Smoke credentials are run-scoped and stay inside the isolated Compose network.

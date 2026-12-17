@@ -24,27 +24,15 @@ else
     just/doctor.sh
     just/require-docker.sh
     just/shellcheck.sh
-    tests/flows/check-contract.sh
-    tests/flows/check-contract-test.sh
-    tests/flows/project-fixture-test.sh
-    tests/flows/project-lifecycle-fixture-test.sh
-    tests/flows/process-lifecycle.sh
-    tests/flows/run-local-test.sh
-    tests/flows/signal-lifecycle-test.sh
-    tests/flows/run-test.sh
-    tests/flows/summarize-results.sh
-    tests/flows/summarize-results-test.sh
-    tests/flows/*/fixture.sh
-    tests/flows/run.sh
-    tests/flows/*/run.sh
-    tests/flows/*/*/run.sh
-    tests/smoke/run.sh
     scripts/contracts/check-compatibility.sh
     scripts/contracts/materialize-baseline-test.sh
     scripts/contracts/materialize-baseline.sh
     scripts/contracts/bin/buf
     scripts/contracts/bin/oasdiff
   )
+  while IFS= read -r shell_script; do
+    files+=("$shell_script")
+  done < <(find tests -type f -name '*.sh' -not -path '*/node_modules/*' -print | sort)
 fi
 
 if command -v shellcheck >/dev/null 2>&1; then

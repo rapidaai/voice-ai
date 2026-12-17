@@ -49,7 +49,7 @@ read_lock_value() {
 
 expect_line "docker/base/rapida-golang-alpine.Dockerfile" "FROM golang:${BOOTSTRAP_GO_VERSION}-alpine"
 expect_line "docker/base/rapida-golang-bookworm.Dockerfile" "FROM golang:${BOOTSTRAP_GO_VERSION}-bookworm AS base"
-expect_match "tests/smoke/Dockerfile" "FROM golang:${BOOTSTRAP_GO_VERSION}-alpine@"
+expect_match "tests/runner/Dockerfile" "FROM golang:${BOOTSTRAP_GO_VERSION}-alpine@"
 expect_line "docker/web-api/Dockerfile" "FROM rapidaai/rapida-golang:${BOOTSTRAP_GO_VERSION}-alpine AS builder"
 expect_line "docker/integration-api/Dockerfile" "FROM rapidaai/rapida-golang:${BOOTSTRAP_GO_VERSION}-alpine AS builder"
 expect_line "docker/endpoint-api/Dockerfile" "FROM rapidaai/rapida-golang:${BOOTSTRAP_GO_VERSION}-alpine AS builder"
@@ -57,7 +57,7 @@ expect_line "docker/web-api/Dockerfile" "ENV GOTOOLCHAIN=auto"
 expect_line "docker/integration-api/Dockerfile" "ENV GOTOOLCHAIN=auto"
 expect_line "docker/endpoint-api/Dockerfile" "ENV GOTOOLCHAIN=auto"
 expect_line "docker/assistant-api/Dockerfile" "ENV GOTOOLCHAIN=auto"
-expect_line "tests/smoke/Dockerfile" "ENV GOTOOLCHAIN=auto"
+expect_line "tests/runner/Dockerfile" "ENV GOTOOLCHAIN=auto"
 
 if [ ! -f "$native_lock" ]; then
   echo "Missing assistant native dependency lock: $native_lock" >&2

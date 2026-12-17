@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM golang:1.25.13-alpine@sha256:1e0126852075c9c60731c8ba49088448b91f63e2aed97ca9d1a9791622a05946 AS smoke-go-builder
+FROM golang:1.25.13-alpine@sha256:1e0126852075c9c60731c8ba49088448b91f63e2aed97ca9d1a9791622a05946 AS test-go-builder
 ENV GOTOOLCHAIN=auto
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -24,17 +24,18 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY tests/flows/package.json tests/flows/package-lock.json /workspace/tests/flows/
 RUN npm ci --omit=dev --prefix /workspace/tests/flows && npm cache clean --force
 
-COPY tests/smoke/run.sh /usr/local/bin/run-ci-tests
-COPY tests/smoke/sdk-smoke.js /workspace/sdk-smoke.js
+COPY tests/runner/entrypoint.sh /usr/local/bin/run-ci-tests
+COPY tests/smoke/run.sh tests/smoke/sdk-smoke.js /workspace/tests/smoke/
 COPY tests/flows /workspace/tests/flows
+COPY tests/integration/stack /workspace/tests/integration/stack
 COPY tests/integration/telephony /workspace/tests/integration/telephony
 COPY openapi/postman/assistant-api/assistant-api.smoke.postman_collection.json /workspace/openapi/postman/assistant-api/assistant-api.smoke.postman_collection.json
-COPY --from=smoke-go-builder /out/access-management-smoke /usr/local/bin/access-management-smoke
-COPY --from=smoke-go-builder /out/product-usage-smoke /usr/local/bin/product-usage-smoke
+COPY --from=test-go-builder /out/access-management-smoke /usr/local/bin/access-management-smoke
+COPY --from=test-go-builder /out/product-usage-smoke /usr/local/bin/product-usage-smoke
 
-RUN chmod 0755 /usr/local/bin/run-ci-tests && \
+RUN chmod 0755 /usr/local/bin/run-ci-tests /workspace/tests/smoke/run.sh \
+      /workspace/tests/integration/stack/run.sh /workspace/tests/integration/telephony/callbacks/run.sh && \
     find /workspace/tests/flows -name run.sh -exec chmod 0755 {} + && \
-    find /workspace/tests/integration/telephony -name run.sh -exec chmod 0755 {} + && \
     mkdir -p /reports && \
     chown node:node /reports
 

@@ -55,16 +55,12 @@ mkdir -p "$CI_STACK_DIAGNOSTICS_DIR" "$CI_STACK_REPORTS_DIR"
 chmod 0777 "$CI_STACK_REPORTS_DIR"
 
 "${compose[@]}" config --quiet
-for shell_script in \
-  tests/smoke/run.sh \
-  tests/flows/*.sh \
-  tests/flows/*/fixture.sh \
-  tests/flows/*/run.sh \
-  tests/flows/*/*/run.sh \
-  tests/integration/telephony/*/run.sh; do
+test_shell_scripts=()
+while IFS= read -r shell_script; do
   bash -n "$shell_script"
-done
-bash just/shellcheck.sh tests/smoke/run.sh tests/flows/*.sh tests/flows/*/fixture.sh tests/flows/*/run.sh tests/flows/*/*/run.sh tests/integration/telephony/*/run.sh
+  test_shell_scripts+=("$shell_script")
+done < <(find tests -type f -name '*.sh' -not -path '*/node_modules/*' -print | sort)
+bash just/shellcheck.sh "${test_shell_scripts[@]}"
 ./bin/check-go-version-consistency
 ./docker/assistant-api/scripts/verify-native-deps.sh docker/assistant-api/native-deps.lock
 bash just/ci-python.sh openapi/scripts/generate_assistant_postman_collection.py --check
