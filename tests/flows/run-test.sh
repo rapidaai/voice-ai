@@ -54,23 +54,6 @@ cut -f1 "$report_directory/flows.tsv" > "$temporary_directory/shard-two.txt"
 printf '%s\n' Beta Delta > "$temporary_directory/expected-shard-two.txt"
 diff -u "$temporary_directory/expected-shard-two.txt" "$temporary_directory/shard-two.txt"
 
-FLOW_REPORT_DIRECTORY="$report_directory" FLOW_DEFAULT_EXCLUDED_JOURNEYS=alpha \
-  "$framework_directory/run.sh" nodejs >/dev/null
-cut -f1 "$report_directory/flows.tsv" > "$temporary_directory/default-exclusions.txt"
-printf '%s\n' Beta Gamma Delta > "$temporary_directory/expected-default-exclusions.txt"
-diff -u "$temporary_directory/expected-default-exclusions.txt" "$temporary_directory/default-exclusions.txt"
-
-FLOW_REPORT_DIRECTORY="$report_directory" FLOW_DEFAULT_EXCLUDED_JOURNEYS=alpha \
-  "$framework_directory/run.sh" nodejs alpha >/dev/null
-grep -Eq '^Alpha[[:space:]]+nodejs[[:space:]]+passed[[:space:]]+[0-9]+$' "$report_directory/flows.tsv"
-
-if FLOW_REPORT_DIRECTORY="$report_directory" FLOW_DEFAULT_EXCLUDED_JOURNEYS=unknown \
-  "$framework_directory/run.sh" nodejs >"$temporary_directory/unknown-exclusion.log" 2>&1; then
-  printf 'unknown default exclusion unexpectedly passed\n' >&2
-  exit 1
-fi
-grep -Fq 'unknown default-excluded flow journey: unknown' "$temporary_directory/unknown-exclusion.log"
-
 if FLOW_REPORT_DIRECTORY="$report_directory" \
   "$framework_directory/run.sh" nodejs unknown >"$temporary_directory/unknown.log" 2>&1; then
   printf 'unknown journey unexpectedly passed\n' >&2

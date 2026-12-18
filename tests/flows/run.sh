@@ -20,7 +20,6 @@ fi
 readonly flow_manifest="$script_directory/manifest.txt"
 readonly shard_index="${FLOW_SHARD_INDEX:-1}"
 readonly shard_total="${FLOW_SHARD_TOTAL:-1}"
-readonly default_excluded_journeys="${FLOW_DEFAULT_EXCLUDED_JOURNEYS:-}"
 
 case "$shard_index:$shard_total" in
   *[!0-9:]* | :* | *:) printf 'flow shard values must be positive integers\n' >&2; exit 2 ;;
@@ -37,13 +36,6 @@ for requested_journey in "$@"; do
   fi
 done
 
-for default_excluded_journey in $default_excluded_journeys; do
-  if ! grep -Fqx "$default_excluded_journey" "$flow_manifest"; then
-    printf 'unknown default-excluded flow journey: %s\n' "$default_excluded_journey" >&2
-    exit 2
-  fi
-done
-
 journey_requested() {
   candidate=$1
   shift
@@ -52,16 +44,6 @@ journey_requested() {
   fi
   for requested_journey in "$@"; do
     if [ "$candidate" = "$requested_journey" ]; then
-      return 0
-    fi
-  done
-  return 1
-}
-
-journey_default_excluded() {
-  candidate=$1
-  for default_excluded_journey in $default_excluded_journeys; do
-    if [ "$candidate" = "$default_excluded_journey" ]; then
       return 0
     fi
   done
@@ -88,9 +70,6 @@ executed_journeys=0
 
 while IFS= read -r flow || [ -n "$flow" ]; do
   if ! journey_requested "$flow" "$@"; then
-    continue
-  fi
-  if [ "$#" -eq 0 ] && journey_default_excluded "$flow"; then
     continue
   fi
   selected_journeys=$((selected_journeys + 1))

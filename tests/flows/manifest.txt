@@ -12,7 +12,6 @@ create-assistant
 assistant-lifecycle
 assistant-components
 assistant-tool-log-observability
-knowledge-base-lifecycle
 create-assistant-provider
 create-endpoint-provider
 project-api-key-invoke

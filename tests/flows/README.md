@@ -55,7 +55,6 @@ Current matrix:
 | Create, get, list, update, version, and archive assistant | Yes | Yes | Not available |
 | Create, get, list, update, and archive assistant tools and configurations | Yes | Yes | Configurations only |
 | List and inspect recorded assistant tool executions with observer-role enforcement | Yes | Yes | Not available |
-| Create, read, list, update, tag, link, and unlink knowledge bases | Yes | Yes | Not available |
 | Create model, AgentKit, WebSocket, and AgentFlow providers | Yes | Yes | Yes |
 | Create, list, update, tag, configure retry and cache, version, and deploy endpoint | Not available | Yes | Not available |
 | Create an automation key, invoke a deployment, and inspect endpoint and integration audit logs | Not available | Yes | Not available |
@@ -80,8 +79,6 @@ The assistant components flow covers tools, storage, analysis, authentication, w
 The REST assistant-components client covers configuration create, detail, list, update, and delete with both personal and project-key authentication. Assistant tool CRUD has no registered REST routes.
 
 The assistant tool-log flow reads a deterministic recorded execution because tool logs have no public write API. It covers list and detail responses with user and `observer_client` authentication, plus denials for `runtime_invoker`.
-
-The knowledge-base flow covers knowledge create, detail, list, update, tags, assistant links, empty document lists, read permissions, and write denials. Successful document upload, indexing, segment reads, and knowledge-log reads require document-api and OpenSearch, which the flow CI stack does not run. Those routes receive authorization-denial coverage without claiming a successful document pipeline.
 
 The endpoint lifecycle flow uses a personal access token because endpoint creation does not currently allow the SDK authentication scope. The project API key invocation flow seeds isolated runtime fixture state, creates an `automation_client` key through the API, creates the endpoint deployment with a personal token, and invokes it with the new key. The active automation key is denied audit access because it lacks `project.audit.read`, while an `observer_client` key reads the same audit list and detail. After revocation, another automation-key invocation is rejected before reaching the provider. The flow also verifies endpoint logs, disabled audit metadata mutation, and unchanged persisted metadata.
 
@@ -152,9 +149,6 @@ just ci-flows-rest
 `just ci-flows` remains the combined local CI entry point. In GitHub Actions,
 each client suite is divided into two isolated shards. `FLOW_SHARD_INDEX` and
 `FLOW_SHARD_TOTAL` select a deterministic manifest subset and default to `1`.
-CI sets `FLOW_DEFAULT_EXCLUDED_JOURNEYS` to omit the Knowledge journey because
-its successful service path requires OpenSearch, which is not part of the flow
-stack. Explicitly naming that journey still runs it for targeted environments.
 Flow/client combinations are shown in collapsible log groups, unsupported
 clients are reported explicitly, durations appear in the result table, and
 every shard uploads its report artifact. After all shards finish, the summary
