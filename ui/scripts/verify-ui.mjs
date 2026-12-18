@@ -9,6 +9,7 @@ export const verificationSteps = ({ includeE2E = false } = {}) => {
     ['tooling-tests', ['yarn', 'test:tooling']],
     ['docs', ['yarn', 'check:docs']],
     ['theme-contract', ['yarn', 'check:theme-contract']],
+    ['component-contract', ['yarn', 'check:component-contract']],
     ['public-assets', ['yarn', 'check:public-assets']],
     ['dependencies', ['yarn', 'check:dependencies']],
     ['lint', ['yarn', 'lint']],

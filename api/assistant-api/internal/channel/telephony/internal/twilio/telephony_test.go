@@ -19,6 +19,8 @@ import (
 	"github.com/rapidaai/api/assistant-api/config"
 	internal_twilio "github.com/rapidaai/api/assistant-api/internal/channel/telephony/internal/twilio/internal"
 	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
+	configs "github.com/rapidaai/config"
+	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/protos"
 	"github.com/stretchr/testify/assert"
@@ -33,6 +35,20 @@ func testVaultCredential(t *testing.T, values map[string]interface{}) *protos.Va
 		t.Fatalf("failed to create vault credential: %v", err)
 	}
 	return &protos.VaultCredential{Value: v}
+}
+
+// Twilio receives context-only media and event URLs without a continuation credential.
+func TestInboundCallUsesContextOnlyPaths(t *testing.T) {
+	telephony := &twilioTelephony{appCfg: &config.AssistantConfig{AppConfig: configs.AppConfig{Assistant: configs.ServiceHostConfig{Public: "voice.example"}}}}
+	recorder := httptest.NewRecorder()
+	ginContext, _ := gin.CreateTestContext(recorder)
+	ginContext.Set("contextId", "00000000-0000-4000-8000-000000000010")
+
+	require.NoError(t, telephony.InboundCall(ginContext, authentication.Principal{}, 11, "+15550001111", 22))
+
+	assert.Contains(t, recorder.Body.String(), "wss://voice.example/v1/talk/calls/00000000-0000-4000-8000-000000000010/media")
+	assert.Contains(t, recorder.Body.String(), "https://voice.example/v1/talk/calls/00000000-0000-4000-8000-000000000010/events")
+	assert.NotContains(t, recorder.Body.String(), "token")
 }
 
 func TestTwilioClientParams_ValidCredentials(t *testing.T) {
@@ -400,7 +416,7 @@ func TestStatusCallback(t *testing.T) {
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			c.Request = req
 
-			statusInfo, err := telephony.StatusCallback(c, nil, 1, 1)
+			statusInfo, err := telephony.StatusCallback(c, authentication.Principal{}, 1, 1)
 
 			require.NoError(t, err)
 			tt.checkStatus(t, statusInfo)

@@ -264,12 +264,19 @@ jest.mock('@carbon/react', () => {
         ),
         decorator,
       ),
-    Slider: ({ id, value, onChange, labelText }: any) =>
+    Slider: ({ id, value, onChange, labelText, hideLabel }: any) =>
       React.createElement(
         'div',
         { 'data-testid': `${id}-field` },
         labelText
-          ? React.createElement('label', { htmlFor: id }, labelText)
+          ? React.createElement(
+              'label',
+              {
+                className: hideLabel ? 'cds--visually-hidden' : '',
+                htmlFor: id,
+              },
+              labelText,
+            )
           : null,
         React.createElement('input', {
           id,
@@ -660,16 +667,29 @@ describe('ConfigRenderer', () => {
         />,
       );
 
-      expect(screen.getByText('Threshold')).toBeInTheDocument();
+      expect(screen.getAllByText('Threshold')).toHaveLength(2);
       expect(
         screen.getByRole('button', { name: 'Threshold information' }),
       ).toBeInTheDocument();
       expect(
         screen.getByText('Set the confidence threshold.'),
       ).toBeInTheDocument();
-      expect(
-        screen.getByTestId('slider-listen.threshold-field').parentElement,
-      ).toHaveClass('[&_.cds--label]:pe-8');
+      const sliderField = screen.getByTestId(
+        'slider-listen.threshold-field',
+      ).parentElement;
+      const visibleLabel = within(sliderField!)
+        .getAllByText('Threshold')
+        .find(element => element.classList.contains('text-xs'));
+
+      expect(visibleLabel).toHaveClass('font-medium');
+      expect(visibleLabel?.parentElement).toHaveClass(
+        'mb-2',
+        'inline-flex',
+        'w-fit',
+        'items-center',
+        'gap-1',
+      );
+      expect(sliderField?.querySelector('.absolute')).not.toBeInTheDocument();
     });
 
     it('renders slider control with current value', () => {

@@ -14,7 +14,10 @@ import { getTimeTakenMetric, getTotalTokenMetric } from '@/utils/metadata';
 import { EndpointTraceModal } from '@/app/components/dialogs/endpoint';
 import { useEndpointLogPage } from '@/stores/endpoint/endpoint-log.store';
 import { CarbonStatusIndicator } from '@/app/components/ui/feedback';
-import { Pagination } from '@/app/components/ui/primitives';
+import {
+  Pagination,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { IconOnlyButton } from '@/app/components/ui/primitives';
 import { CopyButton } from '@/app/components/ui/primitives';
 import { DateFilter } from '@/app/components/ui/composites';
@@ -33,7 +36,7 @@ import {
   TableToolbarContent,
   TableToolbarSearch,
   Loading,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 
 export const EndpointTraces: FC<{ currentEndpoint: Endpoint }> = props => {
   const { loading, showLoader, hideLoader } = useRapidaStore();
@@ -162,14 +165,22 @@ export const EndpointTraces: FC<{ currentEndpoint: Endpoint }> = props => {
                 return (
                   <TableRow key={idx}>
                     {visibleColumn('id') && (
-                      <TableCell className="text-[13px]">
-                        <span className="font-mono">{row.getId()}</span>
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
+                        <span className={`${typographyClassNames['code-02']}`}>
+                          {row.getId()}
+                        </span>
                       </TableCell>
                     )}
                     {visibleColumn('version') && (
-                      <TableCell className="text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <div className="flex min-w-0 items-center gap-1">
-                          <span className="font-mono">
+                          <span
+                            className={`${typographyClassNames['code-02']}`}
+                          >
                             {`vrsn_${row.getEndpointprovidermodelid()}`}
                           </span>
                           {row.getEndpointprovidermodelid() && (
@@ -181,12 +192,16 @@ export const EndpointTraces: FC<{ currentEndpoint: Endpoint }> = props => {
                       </TableCell>
                     )}
                     {visibleColumn('source') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <SourceIndicator source={row.getSource()} />
                       </TableCell>
                     )}
                     {visibleColumn('status') && (
-                      <TableCell className="text-sm">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']}`}
+                      >
                         <CarbonStatusIndicator state={row.getStatus()} />
                       </TableCell>
                     )}
@@ -205,24 +220,32 @@ export const EndpointTraces: FC<{ currentEndpoint: Endpoint }> = props => {
                       </TableCell>
                     )}
                     {visibleColumn('timetaken') && (
-                      <TableCell className="font-mono text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['code-02']}`}
+                      >
                         {formatNanoToReadableMilli(row.getTimetaken())}
                       </TableCell>
                     )}
                     {visibleColumn('total_token') && (
-                      <TableCell className="font-mono text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['code-02']}`}
+                      >
                         {getTotalTokenMetric(row.getMetricsList())}
                       </TableCell>
                     )}
                     {visibleColumn('time_taken') && (
-                      <TableCell className="font-mono text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['code-02']}`}
+                      >
                         {formatNanoToReadableMilli(
                           getTimeTakenMetric(row.getMetricsList()),
                         )}
                       </TableCell>
                     )}
                     {visibleColumn('created_date') && (
-                      <TableCell className="text-[13px] whitespace-nowrap">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                      >
                         {row.getCreateddate() &&
                           toHumanReadableDateTime(row.getCreateddate()!)}
                       </TableCell>

@@ -43,7 +43,10 @@ import {
   GhostButton,
 } from '@/app/components/ui/primitives';
 import { InputCheckbox } from '@/app/components/ui/primitives';
-import { ButtonSet, CheckboxGroup } from '@carbon/react';
+import {
+  ButtonSet,
+  CheckboxGroup,
+} from '@/app/components/ui/primitives/carbon';
 import {
   createAssistantDeploymentByType,
   getAssistantDeploymentByType,
@@ -73,7 +76,7 @@ export function ConfigureAssistantWebDeploymentPage() {
   const { assistantId } = useParams();
   return (
     <>
-      <Helmet title="Configure web-plugin deployment" />
+      <Helmet title="Configure Web-Plugin Deployment" />
       {assistantId && (
         <ConfigureAssistantWebDeployment assistantId={assistantId} />
       )}
@@ -408,7 +411,8 @@ const ConfigureAssistantWebDeployment: FC<{ assistantId: string }> = ({
       />
       <div className="flex flex-col flex-1 min-h-0 bg-surface ">
         <CreateFullPageWithHeader
-          title="Deploy web widget"
+          alignHeaderWithStepRail
+          title="Deploy Web Widget"
           eyebrow="Deployment"
           description="Complete all steps to configure your web widget deployment."
           activeStep={activeTab}
@@ -418,6 +422,7 @@ const ConfigureAssistantWebDeployment: FC<{ assistantId: string }> = ({
             {
               code: 'experience',
               name: 'General Experience',
+              hideHeader: true,
               description:
                 'Define the greeting, quick-start questions, and session behaviour.',
               body: (
@@ -453,6 +458,7 @@ const ConfigureAssistantWebDeployment: FC<{ assistantId: string }> = ({
             {
               code: 'voice-input',
               name: 'Voice Input',
+              hideHeader: true,
               description:
                 'Configure the speech-to-text provider for capturing user audio.',
               body: (
@@ -512,6 +518,7 @@ const ConfigureAssistantWebDeployment: FC<{ assistantId: string }> = ({
             {
               code: 'voice-output',
               name: 'Voice Output',
+              hideHeader: true,
               description:
                 'Configure the text-to-speech provider for audio responses.',
               body: (

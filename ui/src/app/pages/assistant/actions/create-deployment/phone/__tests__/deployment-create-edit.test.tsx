@@ -176,15 +176,18 @@ jest.mock('@/clients/assistant.client', () => ({
 jest.mock('@/app/components/app-shell/helmet', () => ({ Helmet: () => null }));
 
 jest.mock('@/app/components/ui/composites/create-full-page', () => ({
+  CreateFullPageHeader: ({ title }: any) => <h1>{title}</h1>,
   CreateFullPageWithHeader: ({
     activeStep,
     steps,
     errorMessage,
     onChangeStep,
+    title,
   }: any) => {
     const active = steps.find((x: any) => x.code === activeStep);
     return (
       <div>
+        <h1>{title}</h1>
         <div>
           {steps.map((item: any) => (
             <button
@@ -456,6 +459,17 @@ describe('Phone deployment create and edit flows', () => {
     });
 
     render(<EditAssistantCallDeploymentPage />);
+    expect(
+      screen.getByRole('heading', { name: 'Edit Phone Deployment' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('telephony')).toBeInTheDocument();
+  });
+
+  it('uses a title-case create deployment heading', () => {
+    render(<ConfigureAssistantCallDeploymentPage />);
+
+    expect(
+      screen.getByRole('heading', { name: 'Deploy Phone' }),
+    ).toBeInTheDocument();
   });
 });

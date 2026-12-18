@@ -54,7 +54,13 @@ describe('EOS provider runtime parity', () => {
 
       for (const parameter of loadProviderConfig(provider)!.eos!.parameters) {
         if (parameter.type === 'slider') {
-          expect(screen.getByText(parameter.label)).toBeVisible();
+          const visibleLabels = screen
+            .getAllByText(parameter.label)
+            .filter(
+              element => !element.classList.contains('cds--visually-hidden'),
+            );
+          expect(visibleLabels).toHaveLength(1);
+          expect(visibleLabels[0]).toBeVisible();
           expect(
             screen
               .getAllByRole('slider')
@@ -118,7 +124,11 @@ describe('EOS provider runtime parity', () => {
             slider => slider.id === 'slider-microphone.eos.extended_timeout',
           ),
       ).toHaveAttribute('aria-valuenow', '2000');
-      expect(screen.getByText(label)).toBeVisible();
+      const visibleLabels = screen
+        .getAllByText(label)
+        .filter(element => !element.classList.contains('cds--visually-hidden'));
+      expect(visibleLabels).toHaveLength(1);
+      expect(visibleLabels[0]).toBeVisible();
       const input = container.querySelector(
         `input[id="slider-microphone.eos.${key}-input-for-slider"]`,
       );

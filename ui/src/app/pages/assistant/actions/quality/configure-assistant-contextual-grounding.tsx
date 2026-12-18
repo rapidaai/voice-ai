@@ -1,7 +1,10 @@
 import { PageActionButtonBlock } from '@/app/components/layout/blocks/page-action-button-block';
 import { CompactPageHeader } from '@/app/components/layout/compact-page-header';
 import { PageTitleBlock } from '@/app/components/layout/blocks/page-title-block';
-import { FormLabel } from '@/app/components/ui/primitives';
+import {
+  FormLabel,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import {
   PrimaryButton,
   TertiaryButton,
@@ -94,7 +97,7 @@ export const ConfigureAssistantContextualGroundingPage = () => {
                     onChange={e => {
                       setGroundingAction(e.target.value);
                     }}
-                    className="text-sm! bg-light-background"
+                    className={`${typographyClassNames['body-01']} bg-light-background`}
                     value={groundingAction}
                     options={[
                       { name: 'Block', value: 'block' },
@@ -165,7 +168,7 @@ export const ConfigureAssistantContextualGroundingPage = () => {
                     onChange={e => {
                       setRelevanceAction(e.target.value);
                     }}
-                    className="text-sm! bg-light-background"
+                    className={`${typographyClassNames['body-01']} bg-light-background`}
                     value={relevanceAction}
                     options={[
                       { name: 'Block', value: 'block' },

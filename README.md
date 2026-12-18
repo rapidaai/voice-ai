@@ -1,413 +1,259 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rapidaai/voice-ai/main/.github/banner-02.jpg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/rapidaai/voice-ai/main/.github/banner-02.jpg">
-  <img style="width:100%;" src="https://raw.githubusercontent.com/rapidaai/voice-ai/main/.github/banner-02.jpg" alt="Banner">
+  <img style="width:100%;" src="https://raw.githubusercontent.com/rapidaai/voice-ai/main/.github/banner-02.jpg" alt="Rapida banner">
 </picture>
 
-# Rapida: End-to-End Voice Orchestration Platform
+<h1 align="center">Rapida</h1>
 
-[Rapida](https://rapida.ai) is an open-source voice AI orchestration platform for agencies that need ownership and enterprises that need scale, control, and deploy-anywhere flexibility.  
-It’s built around three core principles:
+<p align="center">
+  <strong>Open-source voice AI orchestration you can own, control, and scale.</strong><br>
+  Build, deploy, and observe real-time voice agents on your own infrastructure.
+</p>
 
-- **Ownership** — run managed or self-hosted while keeping control of data, credentials, branding, and deployment boundaries
-- **Control** — choose your models, prompts, tools, and integrations without vendor lock-in
-- **Scale** — operate real-time voice workloads with observability, governance, and production-grade reliability
+<p align="center">
+  <a href="https://doc.rapida.ai">Documentation</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#integrations">Integrations</a> ·
+  <a href="https://discord.gg/ZTZPsxD4St">Discord</a> ·
+  <a href="https://rapida.ai">Website</a>
+</p>
 
-Rapida provides both a **platform** and a **framework** for teams building white-label client deployments, internal AI operations, and enterprise voice infrastructure.
-
-Rapida is written in **Go**, using the highly optimized [gRPC](https://github.com/grpc/grpc-go) protocol for fast, efficient, bidirectional communication.
-
-[![GitHub stars](https://img.shields.io/github/stars/rapidaai/voice-ai?style=social&label=Star&maxAge=2592000)](https://github.com/rapidaai/voice-ai/stargazers/)
-[![Twitter Follow](https://img.shields.io/twitter/follow/rapidaai)](https://twitter.com/rapidaai)
-[![Discord](https://img.shields.io/badge/Discord-Join%20Us-5865F2?logo=discord&logoColor=white)](https://discord.gg/ZTZPsxD4St)
-[![Book a Meeting](https://img.shields.io/badge/Book%20a%20Meeting-Cal.com-blue)](https://cal.com/prashant-srivastav-u8duzh/30min)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/rapidaai/voice-ai)
-[![CodeQL](https://github.com/rapidaai/voice-ai/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/rapidaai/voice-ai/actions/workflows/github-code-scanning/codeql)
-[![GitHub release (latest SemVer)](https://img.shields.io/github/v/release/rapidaai/voice-ai)](https://github.com/rapidaai/voice-ai/releases/latest)
-
----
-
-## Architecture
-
-![Rapida Platform Architecture](.github/rapida-platform-architecture.svg)
+<p align="center">
+  <a href="https://github.com/rapidaai/voice-ai/stargazers/"><img src="https://img.shields.io/github/stars/rapidaai/voice-ai?style=social&label=Star" alt="GitHub stars"></a>
+  <a href="https://github.com/rapidaai/voice-ai/releases/latest"><img src="https://img.shields.io/github/v/release/rapidaai/voice-ai" alt="Latest release"></a>
+  <a href="https://github.com/rapidaai/voice-ai/actions/workflows/github-code-scanning/codeql"><img src="https://github.com/rapidaai/voice-ai/actions/workflows/github-code-scanning/codeql/badge.svg" alt="CodeQL"></a>
+  <a href="https://discord.gg/ZTZPsxD4St"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
+  <a href="https://twitter.com/rapidaai"><img src="https://img.shields.io/twitter/follow/rapidaai" alt="Follow on X"></a>
+  <a href="https://deepwiki.com/rapidaai/voice-ai"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
+</p>
 
 ---
+
+## Why Rapida
+
+Rapida is a platform and a framework for production voice agents. It connects speech
+recognition, language models, speech synthesis, and telephony into one real-time
+pipeline, and gives you the dashboard, APIs, and observability to run it.
+
+- **Own it.** Self-host or run managed. Data, credentials, branding, and deployment
+  boundaries stay under your control.
+- **Control it.** Pick your models, voices, prompts, and tools per assistant. Swap
+  providers without rewriting your agent.
+- **Scale it.** A Go and gRPC core built for low-latency streaming, with call logs,
+  traces, metrics, and role-based access for teams.
+
+Rapida is used to build white-label voice products for clients, internal AI operations,
+and enterprise voice infrastructure.
 
 ## Features
 
-- **Real-time Voice Orchestration**  
-  Stream and process audio with low latency using gRPC.
+| | |
+| --- | --- |
+| **Real-time voice pipeline** | Streaming STT → LLM → TTS with voice activity detection, end-of-speech detection, interruptions, and noise reduction. |
+| **Phone and web channels** | Inbound and outbound calls over telephony providers and SIP, plus WebRTC and WebSocket for web and app clients. |
+| **Bring your own models** | Hosted LLMs, speech providers, or your own endpoints through custom LLM, STT, and TTS providers. |
+| **Tools and knowledge** | Give assistants tools to call and, in knowledge mode, retrieval over your documents. |
+| **Observability** | Conversation logs, tool traces, latency breakdowns, and export to OpenTelemetry, Datadog, and cloud tracing. |
+| **Teams and access control** | Organizations, projects, roles, and project API keys for multi-client delivery. |
 
-- **Ownership by Default**  
-  Self-host or run managed while keeping control of infrastructure, credentials, and runtime behavior.
+## Quick start
 
-- **Provider and Model Control**  
-  Bring your own model—OpenAI, Anthropic, open-source models, or custom inference.
+Run the full platform with Docker in two commands.
 
-- **Production-grade Reliability**  
-  Built-in retries, error handling, call lifecycle management, and health checks.
-
-- **Full Observability**  
-  Call logs, streaming events, tool traces, latency breakdowns, metrics, and dashboards.
-
-- **Governance-ready Tooling**  
-  Build custom tools, lock down API surfaces, and manage deployments with audit-friendly controls.
-
-- **Built for Agencies and Enterprise**  
-  Support multi-client delivery, private deployments, and large-scale internal operations from the same platform.
-
-## Documentation & Guides
-
-<https://doc.rapida.ai>
-
-## Prerequisites
-
-- **Docker** & **Docker Compose** ([Install](https://www.docker.com/))
-- **Just** command runner ([Install](https://github.com/casey/just#installation))
-- **Go 1.26.11**, **Node.js 22**, and **Yarn 1.22.22** for `just ci`
-- **Process Compose** ([Install](https://f1bonacc1.github.io/process-compose/installation/)) for host-native development
-- **16GB+ RAM** (for all services)
-
----
-
-## Quick Start
-
-Get all services running in 4 commands:
+**You need:** [Docker](https://docs.docker.com/get-docker/) with Compose,
+[just](https://github.com/casey/just#installation), 16 GB of RAM, and 20 GB of free disk.
 
 ```bash
-# Clone repo
 git clone https://github.com/rapidaai/voice-ai.git && cd voice-ai
-
-# Setup & build
-just setup-local build-all
-
-# Start all services
 just up-all
-
-# View running services
-docker compose ps
 ```
 
-**Services Ready (`just up-all`):**
+`just up-all` checks your environment, creates data directories under `~/rapida-data`,
+builds every image, and starts the stack. The first build takes a while; later starts
+reuse the cache.
 
-- UI: <http://localhost:3000>
-- API Gateway (nginx): <http://localhost:8080>
-- Web API: internal-only by default (container network)
-- Assistant API: <http://localhost:9007>
-- Endpoint API: <http://localhost:9005>
-- Integration API: <http://localhost:9004>
+Open the dashboard at **<http://localhost:3000>**, create an account, and add your
+provider API keys from **Integrations**.
 
-To include knowledge services (OpenSearch + Document API), run:
+| Service | URL |
+| --- | --- |
+| Dashboard (UI) | <http://localhost:3000> |
+| API gateway (nginx) | <http://localhost:8080> |
+| Web API | <http://localhost:9001> |
+| Integration API | <http://localhost:9004> |
+| Endpoint API | <http://localhost:9005> |
+| Assistant API | <http://localhost:9007> |
+
+Check status with `just status`, follow logs with `just logs-all`, and stop everything
+with `just down-all`.
+
+**Knowledge mode** adds OpenSearch and the Document API (port 9010) for retrieval:
 
 ```bash
 just up-all-with-knowledge
 ```
 
-Then:
+## Integrations
 
-- Document API: <http://localhost:9010>
+Every provider is configured per assistant from the dashboard.
 
-**Stop services:**
+| Category | Providers |
+| --- | --- |
+| **Language models** | OpenAI, Anthropic, Gemini / Google AI Studio, Google Vertex AI, Azure Microsoft Foundry, Cohere, OpenRouter, xAI, Custom LLM |
+| **Speech-to-text** | Deepgram, AssemblyAI, Cartesia, Google, AWS, Azure, Groq, NVIDIA, Sarvam AI, Smallest AI, Speechmatics, Custom STT |
+| **Text-to-speech** | ElevenLabs, Cartesia, Deepgram, Rime, Google, AWS, Azure, Groq, NVIDIA, MiniMax, Neuphonic, Resemble AI, Sarvam AI, Smallest AI, Speechmatics, 60dB, Custom TTS |
+| **Telephony** | Twilio, Vonage, Telnyx, Exotel, Vobiz, Asterisk, SIP trunk |
+| **Voice activity detection** | Silero, TEN, FireRed |
+| **End-of-speech detection** | Silence based, Pipecat Smart Turn, LiveKit Turn Detector |
+| **Noise reduction** | RNNoise |
+| **Embeddings and reranking** | OpenAI, Cohere, Gemini |
+| **Telemetry** | OpenTelemetry (OTLP), Datadog, AWS X-Ray, Google Cloud Trace, Azure Monitor |
+| **Storage** | AWS, Azure Storage |
 
-```bash
-just down-all
-```
+Missing one? See [Extend Rapida](#extend-rapida).
 
----
+## Architecture
 
-## Development
+![Rapida platform architecture](.github/rapida-platform-architecture.svg)
 
-### Continuous Integration and Build Packages
+| Service | Port | Language | Responsibility |
+| --- | --- | --- | --- |
+| `web-api` | 9001 | Go | Authentication, organizations, projects, access management, credentials |
+| `assistant-api` | 9007, 4573, 5090/udp | Go | Voice orchestration, STT/TTS, telephony, SIP, WebRTC |
+| `integration-api` | 9004 | Go | LLM provider integrations |
+| `endpoint-api` | 9005 | Go | Endpoint management, invocation, caching, retries |
+| `document-api` | 9010 | Python | Document processing and embeddings (knowledge mode) |
+| `ui` | 3000 | React | Dashboard |
 
-Run the same required checks used by pull requests from the repository root:
+Services talk over gRPC and share PostgreSQL and Redis; knowledge mode adds OpenSearch.
+Each service reads its settings from `docker/<service>/`, for example
+`docker/assistant-api/assistant.yml`.
 
-```bash
-just ci
-```
+## Develop locally
 
-The command bootstraps its pinned Python, commitlint, and shellcheck tooling in local cache
-directories. Docker remains required for image, integration, and smoke-test stages.
+Pick the loop that fits your change.
 
-After `Continuous Integration` succeeds for a push to `main`, GitHub creates an immutable
-tag named `build-YYYYMMDD-<short-merge-commit-sha>`. The matching GitHub prerelease
-contains packages for `web-api`, `integration-api`, `endpoint-api`, `assistant-api`, and
-`ui`, plus a `SHA256SUMS` file. The deprecated `document-api` is intentionally excluded
-from CI and release packaging.
+### Docker loop
 
-### Work on Specific Services
-
-```bash
-# Start only database
-just up-db
-
-# Start only UI
-just up-ui
-
-# Start only Assistant API
-just up-assistant
-
-# List all start commands
-just --list
-```
-
-### View Logs
+Best for trying the platform or changing one service at a time.
 
 ```bash
-# All services
-just logs-all
-
-# Specific service
-just logs-web
-just logs-assistant
+just up-assistant        # Start one service (also: up-web, up-ui, up-db, ...)
+just rebuild-assistant   # Rebuild and restart one service after a code change
+just logs-assistant      # Follow one service's logs
+just rebuild-all         # Rebuild and restart everything
 ```
 
-### Rebuild After Code Changes
+### Host-native loop
+
+Best for fast iteration. The Go services and the UI run on your machine with
+[Process Compose](https://f1bonacc1.github.io/process-compose/installation/), while
+PostgreSQL, Redis, and nginx stay in Docker.
+
+**You need:** Go 1.26.12, Node.js 22.12 or later, Yarn 1.22.22, Python 3.10 to 3.14,
+Process Compose, and Docker running.
 
 ```bash
-# Rebuild and restart one service
-just rebuild-assistant
-
-# Rebuild all
-just rebuild-all
+brew install f1bonacc1/tap/process-compose   # or: go install github.com/f1bonacc1/process-compose@latest
+just setup-local    # Data directories, Go modules, UI dependencies, and the Pipecat Smart Turn model
+just dev-local      # Start the stack; Ctrl+C stops it in order
 ```
 
-### Configure Services
-
-Edit YAML config files before starting:
-
-- `docker/web-api/web.yml` - Web API (port 9001)
-- `docker/assistant-api/assistant.yml` - Assistant API (port 9007)
-- `docker/endpoint-api/endpoint.yml` - Endpoint API (port 9005)
-- `docker/integration-api/integration.yml` - Integration API (port 9004)
-- `docker/document-api/config.yaml` - Document API (port 9010)
-
-Add your API keys (OpenAI, Anthropic, Deepgram, Twilio, etc.) in these files.
-
----
-
-## Local Development with Process Compose
-
-Use Process Compose for faster service iteration. The Go APIs and UI run on the host,
-while Docker continues to own PostgreSQL, Redis, and the nginx gateway. This path starts
-the core stack without OpenSearch or Document API.
-
-### Install Process Compose
-
-Choose one installation method. Homebrew is recommended on macOS and supported on Linux:
+Services listen on the ports in the [architecture table](#architecture). Confirm they
+are ready:
 
 ```bash
-brew install f1bonacc1/tap/process-compose
+for port in 8080 9001 9004 9005 9007; do curl --fail -s "http://localhost:$port/readiness/" >/dev/null && echo "$port ready"; done
 ```
 
-Alternatively, install with the Go toolchain:
+Notes:
+
+- To run services in separate terminals instead, start PostgreSQL and Redis with
+  `just deps`, then use `just run-web`, `just run-integration`, `just run-endpoint`,
+  `just run-assistant`, and `just run-ui`.
+- `just setup-local` installs only the Pipecat Smart Turn model. The LiveKit Turn
+  Detector models (about 465 MB) ship in the Docker image; to use them on the host, set
+  the `LIVEKIT_TURN_*_PATH` variables to existing model files. Reinstall the Pipecat
+  model with `just setup-pipecat-model --force`.
+- Knowledge mode runs on the Docker loop only. Stop with `just dev-local-down`, then run
+  `just up-all-with-knowledge`.
+- On Windows, use WSL 2 with Docker Desktop WSL integration.
+
+### Checks
+
+Run the same checks as pull request CI:
 
 ```bash
-go install github.com/f1bonacc1/process-compose@latest
+just ci-fast          # Go, UI, contract, workflow, and tooling checks
+just ci-integration   # Build and verify the complete Docker stack
+just ci-smoke         # API smoke tests against the complete stack
+just ci               # Every CI lane, including security and native-runtime checks
 ```
 
-The Go installation places the binary in `GOBIN`, or in the `bin` directory under
-`GOPATH` when `GOBIN` is unset. Adding that directory to `PATH` is recommended for direct
-CLI use. The Just recipes also search these Go locations and `./bin/process-compose`.
-
-Prebuilt packages for macOS, Linux, and Windows are available from the
-[latest Process Compose release](https://github.com/F1bonacc1/process-compose/releases/latest).
-Extract the package and place the `process-compose` executable in a directory on `PATH`.
-
-The repository configuration uses Bash. On Windows, run it from WSL 2 with Docker Desktop
-WSL integration enabled.
-
-Verify the required tools before continuing:
-
-```bash
-docker compose version
-just --version
-go version
-node --version
-yarn --version
-process-compose version
-```
-
-Expected development versions are Go 1.26.11, Node.js 22, and Yarn 1.22.22.
-
-### Prepare Local Dependencies
-
-Prepare Go modules, UI dependencies, and local data directories once:
-
-```bash
-just dev-local-setup
-```
-
-### Run the Core Stack
-
-Start Docker first, then start the core development stack. PostgreSQL, Redis, and nginx
-remain Docker-backed processes in this workflow.
-
-```bash
-just dev-local
-```
-
-Process Compose uses control port `8090` because nginx uses application port `8080`.
-Press `Ctrl+C` for an ordered shutdown, or stop it from another terminal:
-
-```bash
-just dev-local-down
-```
-
-The local services are available at:
-
-- UI: <http://localhost:3000>
-- API Gateway: <http://localhost:8080>
-- Web API: <http://localhost:9001>
-- Integration API: <http://localhost:9004>
-- Endpoint API: <http://localhost:9005>
-- Assistant API: <http://localhost:9007>
-
-Check service readiness directly:
-
-```bash
-curl --fail http://localhost:8080/readiness/
-curl --fail http://localhost:9001/readiness/
-curl --fail http://localhost:9004/readiness/
-curl --fail http://localhost:9005/readiness/
-curl --fail http://localhost:9007/readiness/
-```
-
-To run individual host-native processes instead, start dependencies with `just deps`,
-then use `just run-web`, `just run-integration`, `just run-endpoint`,
-`just run-assistant`, or `just run-ui` in separate terminals.
-
-Knowledge mode remains on the Docker workflow. Stop Process Compose with
-`just dev-local-down` first if it is running, then start the knowledge stack:
-
-```bash
-just up-all-with-knowledge
-```
-
----
+Run `just --list` for every command.
 
 ## Troubleshooting
 
-**Process Compose is not found:**
+| Problem | Fix |
+| --- | --- |
+| Not sure what is wrong | `just doctor` checks Docker, disk space, data directories, and ports. |
+| A port is already in use | Stop the other stack with `just down-all` or `just dev-local-down`, then find the owner with `lsof -nP -iTCP:<port> -sTCP:LISTEN`. |
+| A service will not start | `just status`, then `just logs-<service>`, for example `just logs-assistant`. |
+| `process-compose` is not found | Add the Go binary directory to `PATH`, or place the executable at `./bin/process-compose`. |
+| Database connection fails | `docker compose exec postgres psql -U rapida_user -d web_db -c "SELECT 1"` |
+| Start from a clean slate | `just clean` removes containers, volumes, and built images. Data under `~/rapida-data` is kept; delete that directory as well to reset all data. |
 
-```bash
-command -v process-compose
-process-compose version
-```
+## SDKs and examples
 
-For a Go installation, ensure the Go binary directory described above is on `PATH`.
-The `just dev-local` recipe can also discover the standard Go installation directory or
-an executable at `./bin/process-compose` when the command is not on `PATH`.
+| | SDK | Examples |
+| --- | --- | --- |
+| **React** | [rapida-react](https://github.com/rapidaai/rapida-react) | [rapida-react-recipes](https://github.com/rapidaai/rapida-react-recipes) |
+| **Web widget** | [react-widget](https://github.com/rapidaai/react-widget) | [rapida-widget-recipes](https://github.com/rapidaai/rapida-widget-recipes) |
+| **Node.js** | [rapida-nodejs](https://github.com/rapidaai/rapida-nodejs) | [rapida-nodejs-recipes](https://github.com/rapidaai/rapida-nodejs-recipes) |
+| **Python** | [rapida-python](https://github.com/rapidaai/rapida-python) | [rapida-python-recipes](https://github.com/rapidaai/rapida-python-recipes) |
+| **Go** | [rapida-go](https://github.com/rapidaai/rapida-go) | |
 
-**Port already in use:**
+Installation and API reference: <https://doc.rapida.ai/api-reference/installation>.
 
-```bash
-for port in 3000 5432 6379 8080 8090 9001 9004 9005 9007; do
-  lsof -nP -iTCP:"$port" -sTCP:LISTEN
-done
-```
+## Extend Rapida
 
-Stop the owning development stack before retrying. Use `just dev-local-down` for Process
-Compose or `just down-all` for the Docker stack.
+Each integration type has a guide covering provider metadata, UI configuration, backend
+wiring, and tests. The guides are written for both developers and coding agents.
 
-**Services won't start:**
+| Add a | Guide | Code |
+| --- | --- | --- |
+| Speech-to-text provider | [stt-integration](.claude/skills/stt-integration/SKILL.md) | `api/assistant-api/internal/transformer/` |
+| Text-to-speech provider | [tts-integration](.claude/skills/tts-integration/SKILL.md) | `api/assistant-api/internal/transformer/` |
+| LLM provider | [llm-integration](.claude/skills/llm-integration/SKILL.md) | `api/integration-api/internal/caller/` |
+| Telephony provider | [telephony-integration](.claude/skills/telephony-integration/SKILL.md) | `api/assistant-api/internal/channel/telephony/` |
+| VAD provider | [vad-integration](.claude/skills/vad-integration/SKILL.md) | `api/assistant-api/internal/vad/` |
+| End-of-speech provider | [end-of-speech-integration](.claude/skills/end-of-speech-integration/SKILL.md) | `api/assistant-api/internal/end_of_speech/` |
+| Noise reduction provider | [noise-reduction-integration](.claude/skills/noise-reduction-integration/SKILL.md) | `api/assistant-api/internal/denoiser/` |
+| Telemetry | [telemetry-integration](.claude/skills/telemetry-integration/SKILL.md) | `api/assistant-api/internal/observability/` |
 
-```bash
-just logs-all    # Check logs
-docker compose ps  # Verify status
-```
-
-**Database issues:**
-
-```bash
-# Test connection
-docker compose exec postgres psql -U rapida_user -d web_db -c "SELECT 1"
-
-# Reset everything
-just clean
-just setup-local
-just build-all
-just up-all
-```
-
----
-
-## All Commands
-
-```bash
-just --list          # Show all available commands
-just setup-local     # Create data directories
-just build-all       # Build all Docker images
-just up-all          # Start all services
-just down-all        # Stop all services
-just dev-local-setup # Prepare host-native development dependencies
-just dev-local       # Start the core stack with Process Compose
-just dev-local-down  # Stop the Process Compose stack
-just logs-all        # View all logs
-just clean           # Remove containers & volumes
-just restart-all     # Restart all services
-```
-
-Run the same repository checks locally:
-
-```bash
-just ci-fast        # Go, UI, contracts, workflow, and tooling checks
-just ci-integration # Build and verify the complete Docker stack
-just ci-smoke       # Run API smoke tests against the complete stack
-just ci             # Run every CI lane, including security and native-runtime checks
-```
-
----
+New to the codebase? Start with [system-understanding](.claude/skills/system-understanding/SKILL.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull
+request, and join [Discord](https://discord.gg/ZTZPsxD4St) to discuss ideas. Sharing
+Rapida with your network or at events helps the project too.
 
-Want to add:
+Want to talk to the team? [Book a meeting](https://cal.com/prashant-srivastav-u8duzh/30min).
 
-- New STT/TTS provider? Check `api/assistant-api/internal/transformer/`
-- New telephony channel? Check `api/assistant-api/internal/telephony/`
+## Security
 
----
-
-## SDKs & Tools
-
-### Client SDKs
-
-Client SDKs enable your frontend to include interactive, multi-user experiences.
-
-| Language           | Repo                                                     | Docs                                                     |
-| :----------------- | :------------------------------------------------------- | :------------------------------------------------------- |
-| Web (React)        | [rapida-react](https://github.com/rapidaai/rapida-react) | [docs](https://doc.rapida.ai/api-reference/installation) |
-| Web Widget (react) | [react-widget](https://github.com/rapidaai/react-widget) |                                                          |
-
-### Server SDKs
-
-Server SDKs enable your backend to build and manage agents.
-
-| Language | Repo                                                       | Docs                                                      |
-| :------- | :--------------------------------------------------------- | :-------------------------------------------------------- |
-| Go       | [rapida-go](https://github.com/rapidaai/rapida-go)         | [docs](https://doc.rapida.ai/api-reference/installation)  |
-| Python   | [rapida-python](https://github.com/rapidaai/rapida-python) | [docs](https://doc.rapida.ai/api-reference/installation/) |
-
-## Contributing
-
-For those who'd like to contribute code, see our [Contribution Guide](https://github.com/rapidaai/voice-ai/blob/main/CONTRIBUTING.md).
-At the same time, please consider supporting RapidaAi by sharing it on social media and at events and conferences.
-
-## Security disclosure
-
-To protect your privacy, please avoid posting security issues on GitHub. Instead, report issues to <contact@rapida.ai>, and our team will respond with detailed answer.
+Please do not report security issues in public GitHub issues. Follow the private
+reporting process in [SECURITY.md](SECURITY.md).
 
 ## License
 
-Rapida is open-source under the GPL-2.0 license, with additional conditions:
+Rapida is open source under the GPL-2.0 license with additional conditions:
 
 - Open-source users must keep the Rapida logo visible in UI components.
 - Future license terms may change; this does not affect released versions.
 
-A commercial license is available for enterprise use, which allows:
-
-- Removal of branding
-- Closed-source usage
-- Private modifications
-  Contact <sales@rapida.ai> for details.
+A commercial license removes branding requirements and allows closed-source use and
+private modifications. Contact <sales@rapida.ai>. See [LICENSE.md](LICENSE.md) for the
+full terms.

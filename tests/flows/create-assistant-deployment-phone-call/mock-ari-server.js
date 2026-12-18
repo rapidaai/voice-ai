@@ -23,7 +23,10 @@ function startMockARIServer(port) {
           const expectedAuthorization = `Basic ${Buffer.from(
             "ci-flow:ci-flow",
           ).toString("base64")}`;
-          const variables = body ? JSON.parse(body).variables : {};
+          const variables = body ? JSON.parse(body).variables ?? {} : {};
+          const hasExpectedVariables =
+            Object.keys(variables).length === 1 &&
+            Boolean(variables.RAPIDA_CONTEXT_ID);
           const isValid =
             request.headers.authorization === expectedAuthorization &&
             url.searchParams.get("endpoint") ===
@@ -33,7 +36,7 @@ function startMockARIServer(port) {
             url.searchParams
               .get("appArgs")
               ?.startsWith("incoming,assistant_id=") &&
-            variables?.RAPIDA_CONTEXT_ID;
+            hasExpectedVariables;
 
           if (!isValid) {
             response.writeHead(400, { "Content-Type": "application/json" });

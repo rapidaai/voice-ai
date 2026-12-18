@@ -55,9 +55,10 @@ describe('DeploymentEditTabs', () => {
     });
     expect(tabList.parentElement).toHaveClass(
       'w-full',
-      'border-y',
+      'border-b',
       'border-border-subtle',
     );
+    expect(tabList.parentElement).not.toHaveClass('border-y');
     expect(tabList.parentElement).not.toHaveClass('cds--tabs--full-width');
     expect(
       screen.getByText('General settings').closest('[data-deployment-form]'),
@@ -70,23 +71,26 @@ describe('DeploymentEditTabs', () => {
     ).toBe(screen.getByRole('tabpanel'));
   });
 
-  it('uses the shared Carbon typography for deployment edit headers', () => {
-    render(
+  it('uses the shared create-page header for deployment edits', () => {
+    const { container } = render(
       <DeploymentEditHeader
-        eyebrow="Debugger deployment"
-        title="Edit debugger deployment"
+        eyebrow="Debugger Deployment"
+        title="Edit Debugger Deployment"
         description="Update experience and voice settings."
       />,
     );
 
-    expect(screen.getByText('Debugger deployment')).toHaveClass(
+    expect(screen.getByText('Debugger Deployment')).toHaveClass(
       ...typographyClassNames['label-01'].split(' '),
     );
     expect(
-      screen.getByRole('heading', { name: 'Edit debugger deployment' }),
+      screen.getByRole('heading', { name: 'Edit Debugger Deployment' }),
     ).toHaveClass(...typographyClassNames['heading-03'].split(' '));
     expect(
       screen.getByText('Update experience and voice settings.'),
-    ).toHaveClass(...typographyClassNames['body-01'].split(' '));
+    ).toHaveClass(...typographyClassNames['body-compact-01'].split(' '));
+    expect(
+      container.querySelector('[data-create-page-header-content]'),
+    ).toBeInTheDocument();
   });
 });

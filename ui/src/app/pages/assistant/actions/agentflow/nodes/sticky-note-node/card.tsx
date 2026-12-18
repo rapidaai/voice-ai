@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import MarkdownPreview from '@uiw/react-markdown-preview';
 import { NodeResizer } from 'reactflow';
 import type { AgentflowNode } from '@/app/pages/assistant/actions/agentflow';
+
+import { typographyClassNames } from '@/app/components/ui/primitives';
+import { StickyNoteMarkdown } from '@/app/components/ui/composites/sticky-note-markdown';
 
 type StickyNoteNodeCardProps = {
   node: AgentflowNode;
@@ -108,14 +110,11 @@ export function StickyNoteNodeCard({
               autoFocus
               rows={4}
               aria-label="Sticky note"
-              className="nodrag nopan block h-full min-h-0 w-full flex-1 resize-none self-stretch border-0 bg-transparent p-0 text-3xl font-bold leading-10 !text-foreground outline-none placeholder:text-foreground/60 focus:outline-none"
+              className={`${typographyClassNames['heading-05']} nodrag nopan block h-full min-h-0 w-full flex-1 resize-none self-stretch border-0 bg-transparent p-0 !text-foreground outline-none placeholder:text-foreground/60 focus:outline-none`}
             />
           ) : (
             <div className="h-full w-full overflow-auto">
-              <MarkdownPreview
-                source={noteValue}
-                className="!bg-transparent !text-foreground [&_*]:!text-foreground [&_.wmde-markdown]:!bg-transparent [&_.wmde-markdown]:!text-foreground [&_a]:!underline [&_code]:!bg-surface-inverse/10 [&_h1]:!mb-0 [&_h1]:!text-5xl [&_h1]:!font-bold [&_h1]:!leading-tight [&_h2]:!text-4xl [&_p]:!text-2xl [&_p]:!leading-9"
-              />
+              <StickyNoteMarkdown source={noteValue} />
             </div>
           )}
         </div>

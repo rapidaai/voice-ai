@@ -117,7 +117,8 @@ describe('AssistantPhoneCallDeploymentDialog', () => {
     expect(document.body.textContent).not.toMatch(/rapida/i);
   });
 
-  it('keeps Asterisk deployment instructions tenant neutral', () => {
+  // Asterisk WebSocket setup must validate and use the single CallContext UUID.
+  it('shows the authenticated Asterisk WebSocket dialplan', () => {
     render(
       <AssistantPhoneCallDeploymentDialog
         modalOpen
@@ -126,11 +127,40 @@ describe('AssistantPhoneCallDeploymentDialog', () => {
       />,
     );
 
-    expect(document.body.textContent).toContain('[voice-ai-inbound-ws]');
-    expect(document.body.textContent).toContain(
-      'wss://voice.client.example/v1/talk/asterisk/ctx/{contextId}',
+    const instructions = document.body.textContent ?? '';
+    expect(instructions).toContain('[voice-ai-inbound-ws]');
+    expect(instructions).toContain(
+      'wss://voice.client.example/v1/talk/calls/{contextId}/media',
     );
-    expect(document.body.textContent).not.toMatch(/rapida/i);
+    expect(instructions).toContain(
+      `Set(RAPIDA_CONTEXT_ID=\${RAPIDA_RESPONSE})`,
+    );
+    expect(instructions).toContain(
+      `WebSocket(wss://voice.client.example/v1/talk/calls/\${RAPIDA_CONTEXT_ID}/media)`,
+    );
+    expect(instructions).not.toContain('RAPIDA_MEDIA_CREDENTIAL');
+    expect(instructions).not.toContain('/v1/talk/asterisk/ctx/');
+  });
+
+  // Asterisk AudioSocket must send the validated CallContext UUID.
+  it('shows the authenticated Asterisk AudioSocket dialplan', () => {
+    render(
+      <AssistantPhoneCallDeploymentDialog
+        modalOpen
+        setModalOpen={jest.fn()}
+        deployment={phoneDeployment('asterisk') as any}
+      />,
+    );
+
+    const instructions = document.body.textContent ?? '';
+    expect(instructions).toContain('[voice-ai-inbound]');
+    expect(instructions).toContain(
+      `REGEX("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" \${RAPIDA_CONTEXT_ID})`,
+    );
+    expect(instructions).toContain(
+      `AudioSocket(\${RAPIDA_CONTEXT_ID},<your-audiosocket-host>:4573)`,
+    );
+    expect(instructions).not.toContain('RAPIDA_MEDIA_CREDENTIAL');
   });
 
   it('separates setup, telephony configuration, and audio', async () => {

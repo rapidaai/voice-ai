@@ -29,7 +29,7 @@ Rapida is an open-source, Go-based microservices platform for voice AI orchestra
 ### Docker (primary development workflow)
 
 ```bash
-just setup-local        # Create data directories (run once)
+just setup-local        # Prepare data dirs, dependencies, and models (run once)
 just build-all          # Build all Docker images
 just up-all             # Start all services
 just down-all           # Stop all services

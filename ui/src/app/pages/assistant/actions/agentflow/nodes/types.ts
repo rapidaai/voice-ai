@@ -1,10 +1,8 @@
 import React from 'react';
+import type { CarbonIconType } from '@carbon/icons-react';
 import type { AgentflowNode } from '@/app/pages/assistant/actions/agentflow';
 
-export type NodeIconComponent = React.ComponentType<{
-  size?: number;
-  className?: string;
-}>;
+export type NodeIconComponent = CarbonIconType;
 
 export type BaseNodeCardProps = {
   toolbar: React.ReactNode;

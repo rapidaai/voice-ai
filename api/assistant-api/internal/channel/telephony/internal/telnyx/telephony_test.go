@@ -24,6 +24,7 @@ import (
 	internal_telnyx "github.com/rapidaai/api/assistant-api/internal/channel/telephony/internal/telnyx/internal"
 	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
 	configs "github.com/rapidaai/config"
+	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/pkg/utils"
 	"github.com/rapidaai/protos"
@@ -213,7 +214,7 @@ func TestStatusCallback(t *testing.T) {
 			c, _ := gin.CreateTestContext(w)
 			c.Request = httptest.NewRequest("POST", "/telnyx/event", strings.NewReader(string(body)))
 
-			statusInfo, err := telephony.StatusCallback(c, nil, 1, 1)
+			statusInfo, err := telephony.StatusCallback(c, authentication.Principal{}, 1, 1)
 
 			if tt.expectErr {
 				if err == nil {
@@ -346,10 +347,10 @@ func TestInboundCall(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
-	c.Set("contextId", "test-context-123")
+	c.Set("contextId", "00000000-0000-4000-8000-000000000010")
 	c.Request = httptest.NewRequest("POST", "/telnyx/incoming?call_control_id=call-123", nil)
 
-	err := telephony.InboundCall(c, nil, 1, "+15551234567", 1)
+	err := telephony.InboundCall(c, authentication.Principal{}, 1, "+15551234567", 1)
 
 	if err != nil {
 		t.Errorf("InboundCall returned error: %v", err)
@@ -367,6 +368,10 @@ func TestInboundCall(t *testing.T) {
 
 	if result, ok := response["result"].(string); !ok || result != internal_telnyx.InboundStreamingStart {
 		t.Errorf("expected result %s, got %v", internal_telnyx.InboundStreamingStart, response["result"])
+	}
+	params, ok := response["params"].(map[string]interface{})
+	if !ok || params["stream_url"] != "wss://test.example.com/v1/talk/calls/00000000-0000-4000-8000-000000000010/media" {
+		t.Errorf("params = %#v", response["params"])
 	}
 }
 
@@ -533,7 +538,7 @@ func TestOutboundCall_MissingCredentials(t *testing.T) {
 	telephony, _ := NewTelnyxTelephony(cfg, logger)
 	var statusUpdate internal_type.ProviderCallStatusUpdate
 
-	info, err := telephony.OutboundCall(context.Background(), nil, "+15551234567", "+15559876543", nil, 1, nil, func(update internal_type.ProviderCallStatusUpdate) {
+	info, err := telephony.OutboundCall(context.Background(), authentication.Principal{}, "+15551234567", "+15559876543", nil, 1, nil, func(update internal_type.ProviderCallStatusUpdate) {
 		statusUpdate = update
 	}, utils.Option{})
 	if err == nil {

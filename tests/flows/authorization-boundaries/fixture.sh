@@ -55,6 +55,8 @@ seed_security_fixtures() {
   psql -v ON_ERROR_STOP=1 -h "${FLOW_POSTGRES_HOST:-postgres}" -U rapida_user -d web_db \
     -v organization_id="$FLOW_OTHER_ORGANIZATION_ID" \
     -v project_id="$FLOW_OTHER_PROJECT_ID" \
+    -v owner_organization_id="$FLOW_FIXTURE_ID" \
+    -v owner_project_id="$FLOW_PROJECT_ID" \
     -v organization_email="$FLOW_OTHER_EMAIL" \
     -v user_id="$FLOW_RESTRICTED_USER_ID" \
     -v user_email="$FLOW_RESTRICTED_EMAIL" \
@@ -83,6 +85,20 @@ INSERT INTO user_auth_tokens (
 ) VALUES (
   :'user_id', :'user_id', 'auth-token', :'user_token',
   now() + interval '1 hour', 'ACTIVE', 'unknown'
+);
+INSERT INTO user_organization_roles (
+  id, user_auth_id, organization_id, role_definition_id, role_scope_type,
+  role_subject_type, status, created_actor_type
+) VALUES (
+  :'user_id', :'user_id', :'owner_organization_id', 108, 'ORGANIZATION',
+  'USER', 'ACTIVE', 'unknown'
+);
+INSERT INTO user_project_roles (
+  id, project_id, user_auth_id, role_definition_id, role_scope_type,
+  role_subject_type, status, created_actor_type
+) VALUES (
+  :'user_id', :'owner_project_id', :'user_id', 112, 'PROJECT',
+  'USER', 'ACTIVE', 'unknown'
 );
 SQL
 }

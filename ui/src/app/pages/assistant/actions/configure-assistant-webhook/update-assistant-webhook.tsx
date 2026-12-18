@@ -12,7 +12,7 @@ import {
   NumberInput,
   Checkbox,
   Tooltip,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Information } from '@carbon/icons-react';
 import { Slider } from '@/app/components/ui/primitives';
 import { APiHeader } from '@/app/components/domain/external-api/api-header';
@@ -336,6 +336,7 @@ export const UpdateAssistantWebhook: FC<{ assistantId: string }> = ({
     <>
       <ConfirmDialogComponent />
       <CreateFullPageWithHeader
+        alignHeaderWithStepRail
         title="Update webhook"
         eyebrow="Assistant"
         description="Update all steps to reconfigure your webhook."
@@ -346,6 +347,7 @@ export const UpdateAssistantWebhook: FC<{ assistantId: string }> = ({
           {
             code: 'events',
             name: 'Events',
+            hideHeader: true,
             description:
               'Choose which call, conversation, and WebRTC events trigger the webhook.',
             actions: [
@@ -415,6 +417,7 @@ export const UpdateAssistantWebhook: FC<{ assistantId: string }> = ({
           {
             code: 'delivery',
             name: 'Delivery',
+            hideHeader: true,
             description:
               'Configure the HTTP destination, headers, and delivery behavior.',
             actions: [

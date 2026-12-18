@@ -9,11 +9,17 @@ case ${baseline_directory} in
     ;;
 esac
 
-if [[ ${EVENT_NAME:-} == pull_request ]]; then
-  target_sha=${PULL_REQUEST_BASE_SHA:?pull request base SHA is required}
-else
-  target_sha=$(git rev-parse HEAD^)
-fi
+case ${EVENT_NAME:-} in
+  pull_request)
+    target_sha=${PULL_REQUEST_BASE_SHA:?pull request base SHA is required}
+    ;;
+  push)
+    target_sha=${PUSH_BEFORE_SHA:?push before SHA is required}
+    ;;
+  *)
+    target_sha=$(git rev-parse HEAD^)
+    ;;
+esac
 
 if ! [[ ${target_sha} =~ ^[0-9a-f]{40}$ ]]; then
   echo "Target SHA is not a full commit SHA: ${target_sha}" >&2
@@ -22,7 +28,7 @@ fi
 git cat-file -e "${target_sha}^{commit}"
 
 mapfile -t protobuf_files < <(
-  git ls-tree -r --name-only "${target_sha}" -- protos | grep -E '^protos/[^/]+\.go$' || true
+  git ls-tree -r --name-only "${target_sha}" -- protos | grep -E '^protos/.+\.go$' || true
 )
 if (( ${#protobuf_files[@]} == 0 )); then
   echo "Target commit has no tracked protos/*.go files" >&2

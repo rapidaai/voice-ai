@@ -15,17 +15,105 @@ import { useGlobalNavigation } from '@/hooks/use-global-navigator';
 import { OverflowMenu, OverflowMenuItem } from '@/app/components/ui/primitives';
 import { PrimaryButton, GhostButton } from '@/app/components/ui/primitives';
 import IconIndicator from '@carbon/react/es/components/IconIndicator';
+import { Access, ConsoleAccess } from '@/access';
 
 interface ProviderCardProps extends HTMLAttributes<HTMLDivElement> {
   provider: IntegrationProvider;
 }
 
+interface ProviderCredentialActionProps {
+  provider: IntegrationProvider;
+}
+
+function CreateProviderCredentialMenuAction({
+  provider,
+}: ProviderCredentialActionProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <OverflowMenuItem
+        itemText="Create a credential"
+        onClick={() => setIsOpen(true)}
+      />
+      <CreateProviderCredentialDialog
+        modalOpen={isOpen}
+        setModalOpen={setIsOpen}
+        currentProvider={provider.code}
+      />
+    </>
+  );
+}
+
+function ViewProviderCredentialMenuAction({
+  provider,
+}: ProviderCredentialActionProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <OverflowMenuItem
+        itemText="View credential"
+        onClick={() => setIsOpen(true)}
+      />
+      <ViewProviderCredentialDialog
+        modalOpen={isOpen}
+        setModalOpen={setIsOpen}
+        currentProvider={provider}
+      />
+    </>
+  );
+}
+
+function ProviderCredentialActionsMenu({
+  provider,
+}: ProviderCredentialActionProps) {
+  return (
+    <Access
+      requirements={[
+        ConsoleAccess.providerCredentials.create,
+        ConsoleAccess.providerCredentials.readMetadata,
+      ]}
+      match="any"
+    >
+      <OverflowMenu size="sm" flipped iconDescription="Actions">
+        <Access requirements={[ConsoleAccess.providerCredentials.create]}>
+          <CreateProviderCredentialMenuAction provider={provider} />
+        </Access>
+        <Access requirements={[ConsoleAccess.providerCredentials.readMetadata]}>
+          <ViewProviderCredentialMenuAction provider={provider} />
+        </Access>
+      </OverflowMenu>
+    </Access>
+  );
+}
+
+function SetupProviderCredentialAction({
+  provider,
+}: ProviderCredentialActionProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <PrimaryButton
+        size="sm"
+        className="invisible group-hover:visible"
+        onClick={() => setIsOpen(true)}
+      >
+        Setup Credential
+      </PrimaryButton>
+      <CreateProviderCredentialDialog
+        modalOpen={isOpen}
+        setModalOpen={setIsOpen}
+        currentProvider={provider.code}
+      />
+    </>
+  );
+}
+
 function ProviderCardComponent({ provider, className }: ProviderCardProps) {
   const { goTo } = useGlobalNavigation();
   const { providerCredentials } = useAllProviderCredentials();
-  const [createProviderModalOpen, setCreateProviderModalOpen] = useState(false);
-  const [viewProviderModalOpen, setViewProviderModalOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
 
   const isConnected = useMemo(
     () =>
@@ -36,89 +124,47 @@ function ProviderCardComponent({ provider, className }: ProviderCardProps) {
   );
 
   return (
-    <>
-      <CreateProviderCredentialDialog
-        modalOpen={createProviderModalOpen}
-        setModalOpen={setCreateProviderModalOpen}
-        currentProvider={provider.code}
-      />
-      <ViewProviderCredentialDialog
-        modalOpen={viewProviderModalOpen}
-        setModalOpen={setViewProviderModalOpen}
-        currentProvider={provider}
-        onSetupCredential={() => {
-          setViewProviderModalOpen(false);
-          setCreateProviderModalOpen(true);
-        }}
-      />
-      <BaseCard className={cn('p-4 md:p-5', className)} data-id={provider.code}>
-        <header className="flex items-start justify-between">
-          <div className="flex items-center justify-center shrink-0 h-10 w-10 border border-border-subtle bg-layer">
-            <img
-              src={provider.image}
-              alt={provider.name}
-              className="h-8 w-8 object-contain"
-            />
-          </div>
-          <OverflowMenu
-            size="sm"
-            flipped
-            iconDescription="Actions"
-            open={menuOpen}
-            onOpen={() => setMenuOpen(true)}
-            onClose={() => setMenuOpen(false)}
-          >
-            <OverflowMenuItem
-              itemText="Create a credential"
-              onClick={() => {
-                setMenuOpen(false);
-                setCreateProviderModalOpen(true);
-              }}
-            />
-            <OverflowMenuItem
-              itemText="View credential"
-              onClick={() => {
-                setMenuOpen(false);
-                setViewProviderModalOpen(true);
-              }}
-            />
-          </OverflowMenu>
-        </header>
-
-        <div className="mt-3 flex-1">
-          <CardTitle>{provider.name}</CardTitle>
-          <CardDescription>{provider.description}</CardDescription>
+    <BaseCard className={cn('p-4 md:p-5', className)} data-id={provider.code}>
+      <header className="flex items-start justify-between">
+        <div className="flex items-center justify-center shrink-0 h-10 w-10 border border-border-subtle bg-layer">
+          <img
+            src={provider.image}
+            alt={provider.name}
+            className="h-8 w-8 object-contain"
+          />
         </div>
+        <ProviderCredentialActionsMenu provider={provider} />
+      </header>
 
-        <div className="flex items-center justify-between mt-4">
-          <div>
-            {isConnected && (
-              <IconIndicator kind="succeeded" label="Connected" size={16} />
-            )}
-          </div>
-          <div className="flex items-center gap-1">
-            {!isConnected && (
-              <PrimaryButton
-                size="sm"
-                className="invisible group-hover:visible"
-                onClick={() => setCreateProviderModalOpen(true)}
-              >
-                Setup Credential
-              </PrimaryButton>
-            )}
-            {provider.url && (
-              <GhostButton
-                size="sm"
-                hasIconOnly
-                renderIcon={Launch}
-                iconDescription="Open provider"
-                onClick={() => goTo(provider.url!)}
-              />
-            )}
-          </div>
+      <div className="mt-3 flex-1">
+        <CardTitle>{provider.name}</CardTitle>
+        <CardDescription>{provider.description}</CardDescription>
+      </div>
+
+      <div className="flex items-center justify-between mt-4">
+        <div>
+          {isConnected && (
+            <IconIndicator kind="succeeded" label="Connected" size={16} />
+          )}
         </div>
-      </BaseCard>
-    </>
+        <div className="flex items-center gap-1">
+          {!isConnected && (
+            <Access requirements={[ConsoleAccess.providerCredentials.create]}>
+              <SetupProviderCredentialAction provider={provider} />
+            </Access>
+          )}
+          {provider.url && (
+            <GhostButton
+              size="sm"
+              hasIconOnly
+              renderIcon={Launch}
+              iconDescription="Open provider"
+              onClick={() => goTo(provider.url!)}
+            />
+          )}
+        </div>
+      </div>
+    </BaseCard>
   );
 }
 

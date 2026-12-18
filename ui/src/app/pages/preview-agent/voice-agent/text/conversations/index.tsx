@@ -1,5 +1,9 @@
 import { BrandedLogo } from '@/app/components/layout/brand/branded-logo';
-import { IconOnlyButton, UserAvatar } from '@/app/components/ui/primitives';
+import {
+  IconOnlyButton,
+  UserAvatar,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { toHumanReadableRelativeTimeFromDate } from '@/utils/date';
 import {
   Feedback,
@@ -59,7 +63,9 @@ export const ConversationMessages: FC<{ vag: VoiceAgent }> = ({ vag }) => {
   }, []);
 
   return (
-    <div className="parent group [&_.feedback-btn]:hidden [&_.message-cntnt:last-of-type_.feedback-btn]:flex font-mono!">
+    <div
+      className={`${typographyClassNames['code-02']} parent group [&_.feedback-btn]:hidden [&_.message-cntnt:last-of-type_.feedback-btn]:flex`}
+    >
       {groupedMessages.map((group, groupIdx) => {
         const isUser = group.role === MessageRole.User;
         const isLastGroup = groupIdx === groupedMessages.length - 1;
@@ -82,7 +88,7 @@ export const ConversationMessages: FC<{ vag: VoiceAgent }> = ({ vag }) => {
                   <BrandedLogo
                     variant="compact"
                     className="h-full w-full p-1.5 object-contain text-on-primary"
-                    textClassName="px-1 text-center text-[10px] leading-tight"
+                    textClassName={`${typographyClassNames['label-01']} px-1 text-center`}
                   />
                 </div>
               )}
@@ -90,22 +96,22 @@ export const ConversationMessages: FC<{ vag: VoiceAgent }> = ({ vag }) => {
 
             {/* HEADER */}
             <div className="flex items-baseline gap-2">
-              <div className="text-md font-semibold">
+              <div className={typographyClassNames['heading-01']}>
                 {isUser ? user?.name || queryName || 'User' : theme.brand.name}
               </div>
-              <span className="text-sm opacity-70">
+              <span className={`${typographyClassNames['body-01']} opacity-70`}>
                 {toHumanReadableRelativeTimeFromDate(group.items[0].time)}
               </span>
             </div>
 
             {/* MESSAGES */}
-            <div className="text-md space-y-2">
+            <div className="space-y-2">
               {group.items.map((msg, idx) =>
                 msg.messages.map((x, midx) => (
                   <div key={`${idx}-${midx}`} data-key={msg.id}>
                     <MarkdownPreview
                       source={x}
-                      className="prose! prose-sm! max-w-6xl! bg-transparent! font-mono! prose-headings:text-foreground prose-p:text-foreground prose-li:text-foreground prose-strong:text-foreground prose-code:text-foreground prose-a:text-link"
+                      className={`${typographyClassNames['code-02']} prose! prose-sm! max-w-6xl! bg-transparent! prose-headings:text-foreground prose-p:text-foreground prose-li:text-foreground prose-strong:text-foreground prose-code:text-foreground prose-a:text-link`}
                       style={{
                         fontSize: '14px',
                       }}
@@ -157,7 +163,9 @@ export const MessageAction: FC<{ vag: VoiceAgent; message: Message }> = ({
           size="sm"
           renderIcon={Copy}
           iconDescription="Copy message"
-          onClick={() => navigator.clipboard.writeText(message.messages.join('\n'))}
+          onClick={() =>
+            navigator.clipboard.writeText(message.messages.join('\n'))
+          }
         />
         <IconOnlyButton
           kind="ghost"

@@ -10,7 +10,7 @@ export const Toast = () => {
     <div
       onMouseEnter={startPause}
       onMouseLeave={endPause}
-      className="absolute bottom-4 right-4 z-10 flex flex-col items-end"
+      className="absolute bottom-4 right-4 z-20 flex flex-col items-end"
     >
       {toasts.map(t => {
         const ref = (el: HTMLDivElement | null) => {

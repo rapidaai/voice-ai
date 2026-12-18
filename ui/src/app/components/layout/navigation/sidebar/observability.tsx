@@ -12,6 +12,7 @@ import {
   ToolKit,
 } from '@carbon/icons-react';
 import { useWorkspace } from '@/workspace';
+import { Access, ConsoleAccess } from '@/access';
 
 export const Observability = memo(({ isLoading }: { isLoading?: boolean }) => {
   const location = useLocation();
@@ -21,71 +22,75 @@ export const Observability = memo(({ isLoading }: { isLoading?: boolean }) => {
 
   return (
     <li>
-      {telemetryEnabled && (
+      <Access requirements={[ConsoleAccess.project.observability.read]}>
+        {telemetryEnabled && (
+          <SidebarSimpleListItem
+            active={pathname.includes('/logs/traces')}
+            navigate="/logs/traces"
+            loading={isLoading}
+          >
+            <SidebarIconWrapper>
+              <DataCheck size={16} />
+            </SidebarIconWrapper>
+            <SidebarLabel isLoading={isLoading}>Trace</SidebarLabel>
+          </SidebarSimpleListItem>
+        )}
         <SidebarSimpleListItem
-          active={pathname.includes('/logs/traces')}
-          navigate="/logs/traces"
+          active={pathname.endsWith('/logs')}
+          navigate="/logs"
           loading={isLoading}
         >
           <SidebarIconWrapper>
-            <DataCheck size={20} />
+            <Activity size={16} />
           </SidebarIconWrapper>
-          <SidebarLabel isLoading={isLoading}>Trace</SidebarLabel>
+          <SidebarLabel isLoading={isLoading}>LLM logs</SidebarLabel>
         </SidebarSimpleListItem>
-      )}
-      <SidebarSimpleListItem
-        active={pathname.endsWith('/logs')}
-        navigate="/logs"
-        loading={isLoading}
-      >
-        <SidebarIconWrapper>
-          <Activity size={20} />
-        </SidebarIconWrapper>
-        <SidebarLabel isLoading={isLoading}>LLM logs</SidebarLabel>
-      </SidebarSimpleListItem>
 
-      <SidebarSimpleListItem
-        active={pathname.includes('/logs/tool')}
-        navigate="/logs/tool"
-        loading={isLoading}
-      >
-        <SidebarIconWrapper>
-          <ToolKit size={20} />
-        </SidebarIconWrapper>
-        <SidebarLabel isLoading={isLoading}>Tool logs</SidebarLabel>
-      </SidebarSimpleListItem>
-      <SidebarSimpleListItem
-        active={pathname.includes('/logs/request')}
-        navigate="/logs/request"
-        loading={isLoading}
-      >
-        <SidebarIconWrapper>
-          <EventSchedule size={20} />
-        </SidebarIconWrapper>
-        <SidebarLabel isLoading={isLoading}>Request logs</SidebarLabel>
-      </SidebarSimpleListItem>
-      {workspace.features?.knowledge !== false && (
         <SidebarSimpleListItem
-          active={pathname.includes('/logs/knowledge')}
-          navigate="/logs/knowledge"
+          active={pathname.includes('/logs/tool')}
+          navigate="/logs/tool"
           loading={isLoading}
         >
           <SidebarIconWrapper>
-            <DataBase size={20} />
+            <ToolKit size={16} />
           </SidebarIconWrapper>
-          <SidebarLabel isLoading={isLoading}>Knowledge logs</SidebarLabel>
+          <SidebarLabel isLoading={isLoading}>Tool logs</SidebarLabel>
         </SidebarSimpleListItem>
-      )}
-      <SidebarSimpleListItem
-        active={pathname.includes('/logs/conversation')}
-        navigate="/logs/conversation"
-        loading={isLoading}
-      >
-        <SidebarIconWrapper>
-          <Chat size={20} />
-        </SidebarIconWrapper>
-        <SidebarLabel isLoading={isLoading}>Conversation logs</SidebarLabel>
-      </SidebarSimpleListItem>
+        <SidebarSimpleListItem
+          active={pathname.includes('/logs/request')}
+          navigate="/logs/request"
+          loading={isLoading}
+        >
+          <SidebarIconWrapper>
+            <EventSchedule size={16} />
+          </SidebarIconWrapper>
+          <SidebarLabel isLoading={isLoading}>Request logs</SidebarLabel>
+        </SidebarSimpleListItem>
+        {workspace.features?.knowledge !== false && (
+          <SidebarSimpleListItem
+            active={pathname.includes('/logs/knowledge')}
+            navigate="/logs/knowledge"
+            loading={isLoading}
+          >
+            <SidebarIconWrapper>
+              <DataBase size={16} />
+            </SidebarIconWrapper>
+            <SidebarLabel isLoading={isLoading}>Knowledge logs</SidebarLabel>
+          </SidebarSimpleListItem>
+        )}
+      </Access>
+      <Access requirements={[ConsoleAccess.project.conversations.read]}>
+        <SidebarSimpleListItem
+          active={pathname.includes('/logs/conversation')}
+          navigate="/logs/conversation"
+          loading={isLoading}
+        >
+          <SidebarIconWrapper>
+            <Chat size={16} />
+          </SidebarIconWrapper>
+          <SidebarLabel isLoading={isLoading}>Conversation logs</SidebarLabel>
+        </SidebarSimpleListItem>
+      </Access>
     </li>
   );
 });

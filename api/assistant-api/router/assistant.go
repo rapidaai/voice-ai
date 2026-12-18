@@ -148,10 +148,9 @@ func TalkApiRoute(
 		apiv1.GET("/:telephony/call/:assistantId", talkRpcApi.CallReciever)
 		apiv1.POST("/:telephony/call/:assistantId", talkRpcApi.CallReciever)
 
-		// contextId-based routes — all auth, assistant, conversation resolved from Postgres call context
-		// Used by all telephony providers (Twilio, Exotel, Vonage, Asterisk, SIP)
-		apiv1.GET("/:telephony/ctx/:contextId", talkRpcApi.CallTalkerByContext)
-		apiv1.GET("/:telephony/ctx/:contextId/event", talkRpcApi.CallbackByContext)
-		apiv1.POST("/:telephony/ctx/:contextId/event", talkRpcApi.CallbackByContext)
+		apiv1.GET("/calls/:contextId/media", talkRpcApi.CallTalkerByContext)
+		apiv1.GET("/calls/:contextId/events", talkRpcApi.CallbackByContext)
+		apiv1.POST("/calls/:contextId/events", talkRpcApi.CallbackByContext)
+		apiv1.POST("/calls/:contextId/answer", talkRpcApi.AnswerByContext)
 	}
 }

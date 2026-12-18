@@ -32,7 +32,12 @@ import type {
 } from 'reactflow';
 import { Helmet } from '@/app/components/app-shell/helmet';
 import { ConfigPrompt } from '@/app/components/domain/configuration/config-prompt';
-import { FormLabel } from '@/app/components/ui/primitives';
+import {
+  FormLabel,
+  OverflowMenu,
+  OverflowMenuItem,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { CornerBorderOverlay } from '@/app/components/ui/primitives';
 import { TableForm } from '@/app/components/ui/table';
 import { PrimaryButton, SecondaryButton } from '@/app/components/ui/primitives';
@@ -55,8 +60,6 @@ import {
   Button,
   Checkbox,
   ContentSwitcher,
-  OverflowMenu,
-  OverflowMenuItem,
   StructuredListBody,
   StructuredListCell,
   StructuredListRow,
@@ -73,7 +76,7 @@ import {
   TextInput,
   Tooltip,
   Toggle,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import {
   Add,
   Api,
@@ -106,6 +109,7 @@ import {
   Unlocked,
   Webhook as WebhookIcon,
 } from '@carbon/icons-react';
+import type { CarbonIconType } from '@carbon/icons-react';
 import { Metadata } from '@rapidaai/react';
 import {
   AgentNodeCard,
@@ -244,7 +248,7 @@ export type AgentflowNodeTemplate = {
   inputs: string[];
   outputs: string[];
   options: string[];
-  icon: React.ComponentType<{ size?: number; className?: string }>;
+  icon: CarbonIconType;
   disabled?: boolean;
   hiddenInSidebar?: boolean;
 };
@@ -262,7 +266,7 @@ type AgentflowGroupKey =
 type AgentflowPaletteGroup = {
   key: string;
   title: string;
-  icon: React.ComponentType<{ size?: number; className?: string }>;
+  icon: CarbonIconType;
   nodeTypes: AgentflowNodeType[];
 };
 
@@ -440,11 +444,10 @@ const FUNCTION_PARAMETER_TYPE_VALUES = new Set(
 const DEFAULT_AGENT_PROVIDER = 'azure-foundry';
 const NODE_TOOLBAR_CLASS =
   'absolute z-20 flex h-8 items-center gap-0 rounded-none border border-border-subtle bg-surface p-0 shadow-sm ';
-const NODE_TOOLBAR_BUTTON_CLASS =
-  '!inline-flex !h-7 !min-h-7 !items-center !gap-1.5 !px-2 !text-xs !font-normal !text-foreground hover:!bg-layer hover:!text-foreground [&_svg]:!fill-current';
+const NODE_TOOLBAR_BUTTON_CLASS = `${typographyClassNames['label-01']} !inline-flex !h-7 !min-h-7 !items-center !gap-1.5 !px-2 !text-foreground hover:!bg-layer hover:!text-foreground [&_svg]:!fill-current`;
 const NODE_TOOLBAR_MENU_CLASS =
-  '!h-7 !w-7 !text-foreground hover:!bg-layer [&_svg]:!fill-current';
-const NODE_TOOLBAR_MENU_ITEM_CLASS = '!text-xs !text-foreground ';
+  '[&_.cds--overflow-menu]:!h-7 [&_.cds--overflow-menu]:!w-7 [&_.cds--overflow-menu]:!text-foreground [&_.cds--overflow-menu:hover]:!bg-layer [&_.cds--overflow-menu_svg]:!fill-current';
+const NODE_TOOLBAR_MENU_ITEM_CLASS = `${typographyClassNames['label-01']} !text-foreground`;
 const INPUT_CONNECTOR_CLASS = 'z-20 h-2.5 w-2.5 rounded-full border-none';
 const OUTPUT_CONNECTOR_CLASS = 'z-20 h-2.5 w-2.5 rounded-full border-none';
 const INPUT_CONNECTOR_COLORS = ['var(--color-muted)'];
@@ -1536,7 +1539,7 @@ export const createAgentflowDefinition = (
 
 const getAgentflowNodesFromDefinition = (
   definition: AgentflowDefinition | undefined,
-) =>
+): AgentflowNode[] =>
   definition?.nodes.length
     ? definition.nodes.map(node => ({
         id: node.id,
@@ -2554,7 +2557,9 @@ const renderValidationPill = (issues: string[]) => {
   return (
     <Toggletip align="right">
       <ToggletipButton label="Show validation issues">
-        <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-support-error px-1 text-[10px] font-semibold leading-none text-inverse">
+        <span
+          className={`${typographyClassNames['label-01']} inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-support-error px-1 text-inverse`}
+        >
           !
         </span>
       </ToggletipButton>
@@ -3173,41 +3178,47 @@ export function AgentflowVersionBuilder({
   const selectedConditionRows = selectedIsConditionNode
     ? getConditionRows(selectedConfig)
     : [];
-  const selectedConditionSourceOptions = selectedIsConditionNode
-    ? [
-        ...nodes
-          .filter(node => node.type === 'chat-input')
-          .map(node => ({
-            value: createConditionSourceOptionValue(node.id),
-            label: node.label || 'Chat Input',
-            node,
-          })),
-        ...edges
-          .filter(edge => edge.target === selectedNode?.id)
-          .map(edge => {
-            const node = nodes.find(item => item.id === edge.source);
-            if (!node || node.type === 'chat-input') return null;
-
-            const sourceHandle = edge.sourceHandle ?? undefined;
-            return {
-              value: createConditionSourceOptionValue(node.id, sourceHandle),
-              label:
-                node.type === 'prompt'
-                  ? `${node.label} / ${getPromptSourceHandleLabel(
-                      node,
-                      sourceHandle,
-                    )}`
-                  : node.label,
+  const selectedConditionSourceOptions: ConditionSourceOption[] =
+    selectedIsConditionNode
+      ? [
+          ...nodes
+            .filter(node => node.type === 'chat-input')
+            .map(node => ({
+              value: createConditionSourceOptionValue(node.id),
+              label: node.label || 'Chat Input',
               node,
-              sourceHandle,
-            };
-          })
-          .filter((option): option is ConditionSourceOption => Boolean(option)),
-      ].filter(
-        (option, index, options) =>
-          options.findIndex(item => item.value === option.value) === index,
-      )
-    : [];
+              sourceHandle: undefined,
+            })),
+          ...edges
+            .filter(edge => edge.target === selectedNode?.id)
+            .flatMap<ConditionSourceOption>(edge => {
+              const node = nodes.find(item => item.id === edge.source);
+              if (!node || node.type === 'chat-input') return [];
+
+              const sourceHandle = edge.sourceHandle ?? undefined;
+              return [
+                {
+                  value: createConditionSourceOptionValue(
+                    node.id,
+                    sourceHandle,
+                  ),
+                  label:
+                    node.type === 'prompt'
+                      ? `${node.label} / ${getPromptSourceHandleLabel(
+                          node,
+                          sourceHandle,
+                        )}`
+                      : node.label,
+                  node,
+                  sourceHandle,
+                },
+              ];
+            }),
+        ].filter(
+          (option, index, options) =>
+            options.findIndex(item => item.value === option.value) === index,
+        )
+      : [];
   const settingsTransition =
     selectedTransitionRows.find(
       transition => transition.id === settingsTransitionId,
@@ -3427,9 +3438,9 @@ export function AgentflowVersionBuilder({
     const safeChanges = changes.filter(
       change => !(change.type === 'remove' && change.id === START_NODE_ID),
     );
-    const removedIds = safeChanges
-      .filter(change => change.type === 'remove')
-      .map(change => change.id);
+    const removedIds = safeChanges.flatMap(change =>
+      change.type === 'remove' ? [change.id] : [],
+    );
 
     setStoredNodes(current =>
       applyNodeChanges(safeChanges, current).map(node =>
@@ -3440,7 +3451,7 @@ export function AgentflowVersionBuilder({
     const selectedChange = safeChanges.find(
       change => change.type === 'select' && change.selected,
     );
-    if (selectedChange) {
+    if (selectedChange?.type === 'select') {
       setSelectedNodeId(selectedChange.id);
     }
 
@@ -4226,7 +4237,9 @@ export function AgentflowVersionBuilder({
             }`}
           >
             {componentListOpen ? (
-              <div className="text-sm font-semibold leading-none text-muted ">
+              <div
+                className={`${typographyClassNames['heading-compact-01']} text-muted`}
+              >
                 Components
               </div>
             ) : (
@@ -4272,7 +4285,9 @@ export function AgentflowVersionBuilder({
                                   : 'text-foreground '
                               }`}
                             />
-                            <span className="truncate text-sm font-normal leading-none">
+                            <span
+                              className={`${typographyClassNames['body-compact-01']} truncate`}
+                            >
                               {template.label}
                             </span>
                           </span>
@@ -4326,7 +4341,9 @@ export function AgentflowVersionBuilder({
                 )}
               </span>
               {componentListOpen && (
-                <span className="ml-3 truncate text-xs">
+                <span
+                  className={`${typographyClassNames['label-01']} ml-3 truncate`}
+                >
                   {componentListLocked ? 'Collapse' : 'Stick open'}
                 </span>
               )}
@@ -4417,7 +4434,7 @@ export function AgentflowVersionBuilder({
                 {zoomMenuOpen && (
                   <div
                     role="menu"
-                    className="absolute bottom-11 left-0 w-64 overflow-hidden border border-border-subtle bg-surface py-1 text-sm text-muted shadow-lg "
+                    className={`${typographyClassNames['body-01']} absolute bottom-11 left-0 w-64 overflow-hidden border border-border-subtle bg-surface py-1 text-muted shadow-lg`}
                   >
                     <button
                       type="button"
@@ -4426,7 +4443,9 @@ export function AgentflowVersionBuilder({
                       className="flex h-10 w-full items-center justify-between gap-4 px-4 text-left hover:bg-layer "
                     >
                       <span>Zoom In</span>
-                      <span className="rounded bg-layer px-2 py-0.5 text-xs text-muted ">
+                      <span
+                        className={`${typographyClassNames['label-01']} rounded bg-layer px-2 py-0.5 text-muted`}
+                      >
                         Cmd +
                       </span>
                     </button>
@@ -4437,7 +4456,9 @@ export function AgentflowVersionBuilder({
                       className="flex h-10 w-full items-center justify-between gap-4 px-4 text-left hover:bg-layer "
                     >
                       <span>Zoom Out</span>
-                      <span className="rounded bg-layer px-2 py-0.5 text-xs text-muted ">
+                      <span
+                        className={`${typographyClassNames['label-01']} rounded bg-layer px-2 py-0.5 text-muted`}
+                      >
                         Cmd -
                       </span>
                     </button>
@@ -4449,7 +4470,9 @@ export function AgentflowVersionBuilder({
                       className="flex h-10 w-full items-center justify-between gap-4 px-4 text-left hover:bg-layer "
                     >
                       <span>Zoom To 100%</span>
-                      <span className="rounded bg-layer px-2 py-0.5 text-xs text-muted ">
+                      <span
+                        className={`${typographyClassNames['label-01']} rounded bg-layer px-2 py-0.5 text-muted`}
+                      >
                         Cmd 0
                       </span>
                     </button>
@@ -4460,7 +4483,9 @@ export function AgentflowVersionBuilder({
                       className="flex h-10 w-full items-center justify-between gap-4 px-4 text-left hover:bg-layer "
                     >
                       <span>Zoom To Fit</span>
-                      <span className="rounded bg-layer px-2 py-0.5 text-xs text-muted ">
+                      <span
+                        className={`${typographyClassNames['label-01']} rounded bg-layer px-2 py-0.5 text-muted`}
+                      >
                         Cmd 1
                       </span>
                     </button>
@@ -4472,7 +4497,7 @@ export function AgentflowVersionBuilder({
                   aria-haspopup="menu"
                   aria-expanded={zoomMenuOpen}
                   onClick={() => setZoomMenuOpen(current => !current)}
-                  className="flex h-8 min-w-20 items-center justify-center gap-2 px-2 text-sm font-medium text-muted hover:bg-layer "
+                  className={`${typographyClassNames['heading-01']} flex h-8 min-w-20 items-center justify-center gap-2 px-2 text-muted hover:bg-layer`}
                 >
                   <span>{Math.round(canvasZoom * 100)}%</span>
                   <CaretDown size={16} />
@@ -4563,14 +4588,18 @@ export function AgentflowVersionBuilder({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex min-w-0 items-center gap-2">
-                        <div className="truncate text-sm font-semibold text-foreground ">
+                        <div
+                          className={`${typographyClassNames['heading-01']} truncate text-foreground`}
+                        >
                           {selectedNode.label}
                         </div>
                         <Tag type="gray" size="sm">
                           {selectedNode.id}
                         </Tag>
                       </div>
-                      <div className="mt-2 text-xs leading-5 text-muted ">
+                      <div
+                        className={`${typographyClassNames['label-01']} mt-2 text-muted`}
+                      >
                         {selectedTemplate.description}
                       </div>
                     </div>
@@ -4673,7 +4702,9 @@ export function AgentflowVersionBuilder({
                           </div>
                           <TableForm className="[&_.cds--select-input]:!outline-none">
                             <thead>
-                              <tr className="border-b border-border-subtle bg-layer text-xs font-medium text-muted ">
+                              <tr
+                                className={`${typographyClassNames['label-01']} border-b border-border-subtle bg-layer text-muted`}
+                              >
                                 <th className="w-9 border-r border-border-subtle px-0 py-2 " />
                                 <th className="w-[32%] border-r border-border-subtle px-3 py-2 text-left ">
                                   Name
@@ -4805,7 +4836,7 @@ export function AgentflowVersionBuilder({
                                 <tr>
                                   <td
                                     colSpan={5}
-                                    className="px-4 py-3 text-xs text-muted "
+                                    className={`${typographyClassNames['label-01']} px-4 py-3 text-muted`}
                                   >
                                     No arguments yet. Click{' '}
                                     <strong>Add argument</strong> below.
@@ -4842,7 +4873,9 @@ export function AgentflowVersionBuilder({
                           </div>
                           <TableForm className="[&_.cds--select-input]:!outline-none">
                             <thead>
-                              <tr className="border-b border-border-subtle bg-layer text-xs font-medium text-muted ">
+                              <tr
+                                className={`${typographyClassNames['label-01']} border-b border-border-subtle bg-layer text-muted`}
+                              >
                                 <th className="w-9 border-r border-border-subtle px-0 py-2 " />
                                 <th className="w-[26%] border-r border-border-subtle px-3 py-2 text-left ">
                                   Source node
@@ -5065,7 +5098,7 @@ export function AgentflowVersionBuilder({
                                 <tr>
                                   <td
                                     colSpan={6}
-                                    className="px-4 py-3 text-xs text-muted "
+                                    className={`${typographyClassNames['label-01']} px-4 py-3 text-muted`}
                                   >
                                     No conditions yet. Click{' '}
                                     <strong>Add condition</strong> below.
@@ -5102,7 +5135,9 @@ export function AgentflowVersionBuilder({
                           </div>
                           <TableForm className="[&_.cds--checkbox-label-text]:hidden">
                             <thead>
-                              <tr className="border-b border-border-subtle bg-layer text-xs font-medium text-muted ">
+                              <tr
+                                className={`${typographyClassNames['label-01']} border-b border-border-subtle bg-layer text-muted`}
+                              >
                                 <th className="w-10 border-r border-border-subtle px-0 py-2 " />
                                 <th className="w-[28%] border-r border-border-subtle px-3 py-2 text-left ">
                                   Name
@@ -5219,7 +5254,7 @@ export function AgentflowVersionBuilder({
                                 <tr>
                                   <td
                                     colSpan={5}
-                                    className="px-4 py-3 text-xs text-muted "
+                                    className={`${typographyClassNames['label-01']} px-4 py-3 text-muted`}
                                   >
                                     No transitions yet. Click{' '}
                                     <strong>Add transition</strong> below.
@@ -5237,7 +5272,9 @@ export function AgentflowVersionBuilder({
                           >
                             Add transition
                           </Button>
-                          <p className="mt-2 text-xs text-muted ">
+                          <p
+                            className={`${typographyClassNames['label-01']} mt-2 text-muted`}
+                          >
                             The connected edge decides the next node after the
                             function call completes.
                           </p>
@@ -5294,7 +5331,9 @@ export function AgentflowVersionBuilder({
                                   key={`input-${input}`}
                                   className="!flex !w-full border-b border-border-subtle "
                                 >
-                                  <StructuredListCell className="!flex !flex-1 items-center gap-2 border-0 px-0 py-2 text-xs text-muted ">
+                                  <StructuredListCell
+                                    className={`${typographyClassNames['label-01']} !flex !flex-1 items-center gap-2 border-0 px-0 py-2 text-muted`}
+                                  >
                                     <span className="h-2 w-2 rounded-full bg-layer" />
                                     <span className="truncate">
                                       Input: {input}
@@ -5310,7 +5349,9 @@ export function AgentflowVersionBuilder({
                                   key={`output-${output}`}
                                   className="!flex !w-full border-b border-border-subtle "
                                 >
-                                  <StructuredListCell className="!flex !flex-1 items-center gap-2 border-0 px-0 py-2 text-xs text-muted ">
+                                  <StructuredListCell
+                                    className={`${typographyClassNames['label-01']} !flex !flex-1 items-center gap-2 border-0 px-0 py-2 text-muted`}
+                                  >
                                     <span className="h-2 w-2 rounded-full bg-primary" />
                                     <span className="truncate">
                                       Output: {output}
@@ -5342,7 +5383,7 @@ export function AgentflowVersionBuilder({
           onClose={() => setExampleDialogOpen(false)}
         />
         <ModalBody hasScrollingContent>
-          <p className="mb-4 text-xs leading-relaxed text-muted ">
+          <p className={`${typographyClassNames['label-01']} mb-4 text-muted`}>
             Choose a pre-configured agentflow to fill the canvas. You can
             customize every node after selecting.
           </p>
@@ -5368,9 +5409,13 @@ export function AgentflowVersionBuilder({
               ))}
             </ContentSwitcher>
             {selectedExampleDefinition && (
-              <span className="ml-auto text-xs text-muted ">
+              <span
+                className={`${typographyClassNames['label-01']} ml-auto text-muted`}
+              >
                 Selected:{' '}
-                <span className="font-medium text-foreground ">
+                <span
+                  className={`${typographyClassNames['heading-01']} text-foreground`}
+                >
                   {selectedExampleDefinition.name}
                 </span>
               </span>
@@ -5421,11 +5466,15 @@ export function AgentflowVersionBuilder({
                     {category}
                   </Tag>
 
-                  <h3 className="mb-1.5 pr-6 text-sm font-semibold leading-snug text-foreground ">
+                  <h3
+                    className={`${typographyClassNames['heading-compact-01']} mb-1.5 pr-6 text-foreground`}
+                  >
                     {definition.name}
                   </h3>
 
-                  <p className="mb-4 line-clamp-2 flex-1 text-xs leading-relaxed text-muted ">
+                  <p
+                    className={`${typographyClassNames['label-01']} mb-4 line-clamp-2 flex-1 text-muted`}
+                  >
                     {definition.description}
                   </p>
 
@@ -5577,7 +5626,9 @@ export function AgentflowVersionBuilder({
               </div>
               <TableForm className="[&_.cds--checkbox-label-text]:hidden">
                 <thead>
-                  <tr className="border-b border-border-subtle bg-layer text-xs font-medium text-muted ">
+                  <tr
+                    className={`${typographyClassNames['label-01']} border-b border-border-subtle bg-layer text-muted`}
+                  >
                     <th className="w-[24%] border-r border-border-subtle px-3 py-2 text-left ">
                       Name
                     </th>
@@ -5701,7 +5752,10 @@ export function AgentflowVersionBuilder({
                 ) : (
                   <tbody>
                     <tr>
-                      <td colSpan={5} className="px-4 py-3 text-xs text-muted ">
+                      <td
+                        colSpan={5}
+                        className={`${typographyClassNames['label-01']} px-4 py-3 text-muted`}
+                      >
                         No parameters yet. Click <strong>Add parameter</strong>{' '}
                         below.
                       </td>

@@ -21,6 +21,7 @@ import {
   IconOnlyButton,
   Pagination,
   Text,
+  typographyClassNames,
 } from '@/app/components/ui/primitives';
 import { Renew, View, Launch, Ai } from '@carbon/icons-react';
 import { ProviderTag } from '@/app/components/domain/provider-tag';
@@ -37,7 +38,8 @@ import {
   TableToolbarContent,
   Loading,
   Link,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
+import { Access, ConsoleAccess } from '@/access';
 
 export function ListingPage() {
   const { loading, showLoader, hideLoader } = useRapidaStore();
@@ -174,7 +176,9 @@ export function ListingPage() {
                       </TableCell>
                     )}
                     {visibleColumn('Created Date') && (
-                      <TableCell className="text-[13px] whitespace-nowrap">
+                      <TableCell
+                        className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                      >
                         {at.getCreateddate() &&
                           toHumanReadableDateTime(at.getCreateddate()!)}
                       </TableCell>
@@ -192,18 +196,24 @@ export function ListingPage() {
                               setShowLogModal(true);
                             }}
                           />
-                          <IconOnlyButton
-                            kind="ghost"
-                            size="md"
-                            renderIcon={Launch}
-                            iconDescription="View conversation"
-                            onClick={() => {
-                              const link = getActivityLink(
-                                at.getExternalauditmetadatasList(),
-                              ).link;
-                              if (link) window.location.href = link;
-                            }}
-                          />
+                          <Access
+                            requirements={[
+                              ConsoleAccess.project.resources.read,
+                            ]}
+                          >
+                            <IconOnlyButton
+                              kind="ghost"
+                              size="md"
+                              renderIcon={Launch}
+                              iconDescription="View conversation"
+                              onClick={() => {
+                                const link = getActivityLink(
+                                  at.getExternalauditmetadatasList(),
+                                ).link;
+                                if (link) window.location.href = link;
+                              }}
+                            />
+                          </Access>
                         </div>
                       </TableCell>
                     )}
@@ -213,7 +223,9 @@ export function ListingPage() {
                       </TableCell>
                     )}
                     {visibleColumn('TTFT') && (
-                      <TableCell className="font-mono text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['code-02']}`}
+                      >
                         {formatNanoToReadableMilli(
                           getMetricValueOrDefault(
                             at.getMetricsList(),
@@ -224,7 +236,9 @@ export function ListingPage() {
                       </TableCell>
                     )}
                     {visibleColumn('TRT') && (
-                      <TableCell className="font-mono text-[13px]">
+                      <TableCell
+                        className={`${typographyClassNames['code-02']}`}
+                      >
                         {formatNanoToReadableMilli(at.getTimetaken())}
                       </TableCell>
                     )}
@@ -270,12 +284,22 @@ export function ListingPage() {
 function ActivitySource(props: { metadatas: Metadata[] }) {
   const { source, link } = getActivityLink(props.metadatas);
   return link ? (
-    <Link href={link} className="!text-sm !inline-flex !items-center !gap-1">
-      <span>{source}</span>
-      <Launch size={12} />
-    </Link>
+    <Access
+      requirements={[ConsoleAccess.project.resources.read]}
+      fallback={
+        <span className={`${typographyClassNames['body-01']}`}>{source}</span>
+      }
+    >
+      <Link
+        href={link}
+        className={`${typographyClassNames['body-01']} !inline-flex !items-center !gap-1`}
+      >
+        <span>{source}</span>
+        <Launch size={12} />
+      </Link>
+    </Access>
   ) : (
-    <span className="text-sm">{source}</span>
+    <span className={`${typographyClassNames['body-01']}`}>{source}</span>
   );
 }
 

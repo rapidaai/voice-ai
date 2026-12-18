@@ -1,5 +1,5 @@
 import type { GetAssistantResponse, ServiceError } from '@rapidaai/react';
-import { ErrorContainer } from '@/app/components/ui/feedback';
+import { ErrorContainer } from '@/app/components/ui/feedback/error-container';
 import { useDeleteConfirmDialog } from '@/app/pages/assistant/actions/hooks/use-delete-confirmation';
 import { useRapidaStore } from '@/stores/app';
 import { useCurrentCredential } from '@/hooks/use-credential';
@@ -13,6 +13,7 @@ import {
   Stack,
   TextInput,
   TextArea,
+  typographyClassNames,
 } from '@/app/components/ui/primitives';
 import { PrimaryButton, DangerButton } from '@/app/components/ui/primitives';
 import { CopyButton } from '@/app/components/ui/primitives';
@@ -20,7 +21,7 @@ import {
   Toggletip as CarbonToggletip,
   ToggletipButton,
   ToggletipContent,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Information, WarningAlt } from '@carbon/icons-react';
 import { InputGroup } from '@/app/components/ui/primitives';
 import {
@@ -29,6 +30,7 @@ import {
   updateAssistantDescription,
 } from '@/clients/assistant.client';
 import { AssistantSettingsShellHeader } from '@/app/pages/assistant/components/settings-shell-header';
+import { Access, ConsoleAccess } from '@/access';
 
 const Toggletip = (CarbonToggletip as any).default || CarbonToggletip;
 
@@ -60,9 +62,9 @@ export function EditAssistantPage() {
         <ErrorContainer
           onAction={goToAssistantListing}
           code="403"
-          actionLabel="Go to listing"
+          actionLabel="Back to assistants"
           title="Assistant not available"
-          description="This assistant may be archived or you don't have access to it."
+          description="This assistant may be archived or you don't have access to it. Please check with your administrator or try another assistant."
         />
       </div>
     );
@@ -170,7 +172,9 @@ export const EditAssistant: FC<{ assistantId: string }> = ({ assistantId }) => {
 
   return (
     <div className="flex w-full flex-1 flex-col overflow-auto bg-surface">
-      <Deletion.ConfirmDeleteDialogComponent />
+      <Access requirements={[ConsoleAccess.project.resources.delete]}>
+        <Deletion.ConfirmDeleteDialogComponent />
+      </Access>
 
       <AssistantSettingsShellHeader
         title="General Settings"
@@ -187,7 +191,9 @@ export const EditAssistant: FC<{ assistantId: string }> = ({ assistantId }) => {
             id="assistant-id"
             className="inline-flex max-w-full items-center gap-1"
           >
-            <span className="min-w-0 max-w-[32rem] truncate font-mono text-sm text-muted ">
+            <span
+              className={`${typographyClassNames['code-02']} min-w-0 max-w-[32rem] truncate text-muted`}
+            >
               {assistantId}
             </span>
             <CopyButton className="h-6 w-6 shrink-0">{assistantId}</CopyButton>
@@ -236,14 +242,16 @@ export const EditAssistant: FC<{ assistantId: string }> = ({ assistantId }) => {
               />
             )}
             <div>
-              <PrimaryButton
-                size="md"
-                className="assistant-settings-save"
-                isLoading={loading}
-                onClick={onUpdateAssistantDetail}
-              >
-                Save changes
-              </PrimaryButton>
+              <Access requirements={[ConsoleAccess.project.resources.update]}>
+                <PrimaryButton
+                  size="md"
+                  className="assistant-settings-save"
+                  isLoading={loading}
+                  onClick={onUpdateAssistantDetail}
+                >
+                  Save changes
+                </PrimaryButton>
+              </Access>
             </div>
           </Stack>
         </Form>
@@ -252,33 +260,41 @@ export const EditAssistant: FC<{ assistantId: string }> = ({ assistantId }) => {
         {/* ── General Information ── */}
 
         {/* ── Danger Zone ── */}
-        <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-support-error mb-4">
-            Danger Zone
-          </h2>
+        <Access requirements={[ConsoleAccess.project.resources.delete]}>
           <div>
-            <div className="flex items-start justify-between gap-6">
-              <div className="flex flex-col gap-1">
-                <p className="text-sm font-semibold flex items-center gap-2">
-                  <WarningAlt size={16} className="text-support-error" />
-                  Delete this assistant
-                </p>
-                <p className="text-xs leading-relaxed text-muted">
-                  Once deleted, all active connections will be terminated
-                  immediately and data will be permanently removed. This action
-                  cannot be undone.
-                </p>
+            <h2
+              className={`${typographyClassNames['heading-01']} uppercase text-support-error mb-4`}
+            >
+              Danger Zone
+            </h2>
+            <div>
+              <div className="flex items-start justify-between gap-6">
+                <div className="flex flex-col gap-1">
+                  <p
+                    className={`${typographyClassNames['heading-01']} flex items-center gap-2`}
+                  >
+                    <WarningAlt size={16} className="text-support-error" />
+                    Delete this assistant
+                  </p>
+                  <p
+                    className={`${typographyClassNames['label-01']} text-muted`}
+                  >
+                    Once deleted, all active connections will be terminated
+                    immediately and data will be permanently removed. This
+                    action cannot be undone.
+                  </p>
+                </div>
+                <DangerButton
+                  size="md"
+                  isLoading={loading}
+                  onClick={Deletion.showDialog}
+                >
+                  Delete assistant
+                </DangerButton>
               </div>
-              <DangerButton
-                size="md"
-                isLoading={loading}
-                onClick={Deletion.showDialog}
-              >
-                Delete assistant
-              </DangerButton>
             </div>
           </div>
-        </div>
+        </Access>
       </div>
     </div>
   );

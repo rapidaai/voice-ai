@@ -10,6 +10,8 @@ import {
 import { deploymentRoute } from '../deployment';
 import { onboardingRoute } from '../onborading';
 import { staticRoute } from '../static';
+import { Permission } from '@/access';
+import { AuthContext } from '@/context/auth-context';
 
 jest.mock('@/app/components/layout/container/protected-box', () => ({
   ProtectedBox: ({ children }: { children: React.ReactNode }) => (
@@ -138,8 +140,26 @@ function renderRoutes(
 ) {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
-      {showLocation && <CurrentPath />}
-      <TestRoutes routes={routes} />
+      <AuthContext.Provider
+        value={
+          {
+            getCurrentOrganization: () => ({ rolesList: [] }),
+            getCurrentProject: () => ({
+              rolesList: [
+                {
+                  permissionsList: [
+                    Permission.ProjectResourcesRead,
+                    Permission.ProjectRuntimeInvoke,
+                  ].map(key => ({ key })),
+                },
+              ],
+            }),
+          } as never
+        }
+      >
+        {showLocation && <CurrentPath />}
+        <TestRoutes routes={routes} />
+      </AuthContext.Provider>
     </MemoryRouter>,
   );
 }

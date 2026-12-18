@@ -442,21 +442,25 @@ function AsteriskIntegrationInstructions({
   }, [audioSocketHost]);
 
   const webhookUrl = `https://${mediaHostname}/v1/talk/asterisk/call/${assistantId || '{ASSISTANT_ID}'}?from=\${CALLERID(num)}&x-api-key={{PROJECT_CREDENTIAL_KEY}}`;
+  const uuidPattern =
+    '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+  const continuationDialplan = ` same => n,Set(RAPIDA_RESPONSE=\${CURL(${webhookUrl})})
+ same => n,Set(RAPIDA_CONTEXT_ID=\${RAPIDA_RESPONSE})
+ same => n,GotoIf($[\${REGEX("${uuidPattern}" \${RAPIDA_CONTEXT_ID})} = 0]?error)`;
 
   return (
     <>
       <CodeRow
         label="WebSocket — Endpoint"
-        value={`wss://${mediaHostname}/v1/talk/asterisk/ctx/{contextId}`}
+        value={`wss://${mediaHostname}/v1/talk/calls/{contextId}/media`}
       />
 
       <CodeBlock
         label="WebSocket — Dialplan (extensions.conf)"
         code={`[voice-ai-inbound-ws]
 exten => _X.,1,Answer()
- same => n,Set(CTX=\${CURL(${webhookUrl})})
- same => n,GotoIf($["\${CTX}" = ""]?error)
- same => n,WebSocket(wss://${mediaHostname}/v1/talk/asterisk/ctx/\${CTX})
+${continuationDialplan}
+ same => n,WebSocket(wss://${mediaHostname}/v1/talk/calls/\${RAPIDA_CONTEXT_ID}/media)
  same => n,Hangup()
  same => n(error),Playback(an-error-has-occurred)
  same => n,Hangup()`}
@@ -476,9 +480,8 @@ exten => _X.,1,Answer()
 exten => _X.,1,Answer()
  same => n,Set(CHANNEL(audioreadformat)=slin)
  same => n,Set(CHANNEL(audiowriteformat)=slin)
- same => n,Set(CTX=\${CURL(${webhookUrl})})
- same => n,GotoIf($["\${CTX}" = ""]?error)
- same => n,AudioSocket(\${CTX},${audioSocketHostPart}:${audioSocketPort})
+${continuationDialplan}
+ same => n,AudioSocket(\${RAPIDA_CONTEXT_ID},${audioSocketHostPart}:${audioSocketPort})
  same => n,Hangup()
  same => n(error),Playback(an-error-has-occurred)
  same => n,Hangup()`}

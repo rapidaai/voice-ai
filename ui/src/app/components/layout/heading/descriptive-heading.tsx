@@ -2,6 +2,8 @@ import { useId } from 'react';
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/utils';
 
+import { typographyClassNames } from '@/app/components/ui/primitives';
+
 type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
 interface DescriptiveHeadingProps extends HTMLAttributes<HTMLDivElement> {
@@ -42,13 +44,18 @@ export function DescriptiveHeading({
     >
       <HeadingTag
         className={cn(
-          'text-[28px] leading-9 text-foreground',
+          `${typographyClassNames['heading-04']} text-foreground`,
           headingClassName,
         )}
       >
         {heading}
         {info && (
-          <small className={cn('ml-2 text-base text-muted', infoClassName)}>
+          <small
+            className={cn(
+              `${typographyClassNames['body-02']} ml-2 text-muted`,
+              infoClassName,
+            )}
+          >
             ({info})
           </small>
         )}
@@ -56,7 +63,7 @@ export function DescriptiveHeading({
       {subheading && (
         <p
           className={cn(
-            'mt-2 text-sm leading-5 text-muted',
+            `${typographyClassNames['body-01']} mt-2 text-muted`,
             subheadingClassName,
           )}
           id={descriptionId}

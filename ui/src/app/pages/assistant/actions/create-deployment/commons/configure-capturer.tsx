@@ -8,6 +8,35 @@ export interface StorageConfig {
   parameters: Metadata[];
 }
 
+function StorageProviderConfig({
+  config,
+  onChangeConfig,
+}: {
+  config: StorageConfig | null;
+  onChangeConfig: (config: StorageConfig | null) => void;
+}) {
+  return (
+    <CloudStorageProvider
+      provider={config?.provider ?? ''}
+      parameters={config?.parameters ?? []}
+      onChangeProvider={provider =>
+        onChangeConfig({
+          providerId: config?.providerId ?? '',
+          provider,
+          parameters: config?.parameters ?? [],
+        })
+      }
+      onChangeParameter={parameters =>
+        onChangeConfig({
+          providerId: config?.providerId ?? '',
+          provider: config?.provider ?? '',
+          parameters,
+        })
+      }
+    />
+  );
+}
+
 export const ConfigureCapturer: React.FC<{
   allowed: string[];
   onChangeAudioConfig: (config: StorageConfig | null) => void;
@@ -34,8 +63,7 @@ export const ConfigureCapturer: React.FC<{
             </Text>
           </div>
           <div className="px-5 py-5">
-            <CloudStorageProvider
-              key={'text'}
+            <StorageProviderConfig
               onChangeConfig={onChangeTextConfig}
               config={textConfig}
             />
@@ -53,8 +81,7 @@ export const ConfigureCapturer: React.FC<{
             </Text>
           </div>
           <div className="px-5 py-5">
-            <CloudStorageProvider
-              key={'audio'}
+            <StorageProviderConfig
               onChangeConfig={onChangeAudioConfig}
               config={audioConfig}
             />

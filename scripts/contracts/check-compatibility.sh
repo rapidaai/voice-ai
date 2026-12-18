@@ -8,6 +8,8 @@ generator=$(pwd)/scripts/contracts/protobuf-descriptor/main.go
 working_directory=$(mktemp -d "${RUNNER_TEMP:-/tmp}/contract-compatibility.XXXXXX")
 current_protobuf_image=${working_directory}/current-protos.binpb
 baseline_protobuf_image=${working_directory}/baseline-protos.binpb
+protobuf_breaking_output=${working_directory}/protobuf-breaking.txt
+approved_protobuf_breaks=scripts/contracts/approved-protobuf-breaks.txt
 trap 'rm -rf "${working_directory}"' EXIT
 
 for required_file in \
@@ -68,5 +70,40 @@ if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
   } >> "${GITHUB_STEP_SUMMARY}"
 fi
 
+set +e
 ./scripts/contracts/bin/buf breaking "${current_protobuf_image}" \
-  --against "${baseline_protobuf_image}"
+  --against "${baseline_protobuf_image}" >"${protobuf_breaking_output}" 2>&1
+protobuf_breaking_status=$?
+set -e
+
+if (( protobuf_breaking_status == 0 )); then
+  exit 0
+fi
+if (( protobuf_breaking_status != 100 )); then
+  cat "${protobuf_breaking_output}" >&2
+  exit "${protobuf_breaking_status}"
+fi
+
+test -f "${approved_protobuf_breaks}" || {
+  cat "${protobuf_breaking_output}" >&2
+  echo "Protobuf compatibility failed without an approved break record" >&2
+  exit 100
+}
+
+approved_rfc=$(sed -n 's/^# RFC: //p' "${approved_protobuf_breaks}")
+approved_baseline_sha=$(sed -n 's/^# Baseline descriptor SHA-256: //p' "${approved_protobuf_breaks}")
+approved_current_sha=$(sed -n 's/^# Current descriptor SHA-256: //p' "${approved_protobuf_breaks}")
+approved_breaking_output=${working_directory}/approved-protobuf-breaking.txt
+sed '/^#/d; /^[[:space:]]*$/d' "${approved_protobuf_breaks}" >"${approved_breaking_output}"
+
+if ! [[ ${approved_rfc} =~ ^rfcs/[0-9]{4}-[a-z0-9-]+\.md$ ]] ||
+  ! grep -Fxq -- '- Status: Accepted' "${approved_rfc}" ||
+  [[ ${approved_baseline_sha} != "${baseline_protobuf_sha}" ]] ||
+  [[ ${approved_current_sha} != "${current_protobuf_sha}" ]] ||
+  ! cmp -s "${approved_breaking_output}" "${protobuf_breaking_output}"; then
+  cat "${protobuf_breaking_output}" >&2
+  echo "Protobuf compatibility differs from the accepted break record" >&2
+  exit 100
+fi
+
+echo "Approved protobuf contract break: ${approved_rfc}"

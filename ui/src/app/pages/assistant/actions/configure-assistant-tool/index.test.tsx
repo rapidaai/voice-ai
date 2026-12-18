@@ -2,6 +2,11 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConfigureAssistantToolPage } from './index';
 
+jest.mock('@/access', () => ({
+  ...jest.requireActual('@/access/console-access'),
+  Access: ({ children }: any) => children,
+}));
+
 const mockGetAssistantTool = jest.fn();
 const mockDeleteAssistantTool = jest.fn();
 const mockGoToEditAssistantTool = jest.fn();

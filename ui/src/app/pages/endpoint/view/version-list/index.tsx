@@ -7,8 +7,11 @@ import toast from 'react-hot-toast/headless';
 import { toHumanReadableDateTime } from '@/utils/date';
 import { TableSection } from '@/app/components/layout/sections/table-section';
 import { ConfirmDialog } from '@/app/components/dialogs/shared';
-import { Pagination } from '@/app/components/ui/primitives';
-import IconIndicator from '@carbon/react/es/components/IconIndicator';
+import {
+  Pagination,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
+import { IconIndicator } from '@/app/components/ui/primitives/carbon';
 import { auditActorLabel, createdAuditActor } from '@/utils/audit-actor';
 import {
   Button,
@@ -26,9 +29,10 @@ import {
   TableBatchActions,
   TableBatchAction,
   TableSelectRow,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Copy, Checkmark, Rocket, Renew } from '@carbon/icons-react';
 import { EmptyState } from '@/app/components/ui/feedback';
+import { Access, ConsoleAccess } from '@/access';
 
 const headers = [
   { key: 'description', header: 'Description' },
@@ -49,7 +53,9 @@ function VersionId({ id }: { id: string }) {
     setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <span className="inline-flex items-center gap-1 font-mono text-[13px] text-muted ">
+    <span
+      className={`${typographyClassNames['code-02']} inline-flex items-center gap-1 text-muted`}
+    >
       {version}
       <Button
         hasIconOnly
@@ -197,20 +203,24 @@ export function Version(props: {
             <>
               <TableToolbar {...getToolbarProps()}>
                 {selectedVersion && (
-                  <TableBatchActions
-                    {...batchActionProps}
-                    shouldShowBatchActions
+                  <Access
+                    requirements={[ConsoleAccess.project.resources.update]}
                   >
-                    <TableBatchAction
-                      renderIcon={Rocket}
-                      iconDescription="Deploy Version"
-                      onClick={() =>
-                        setPendingDeploymentId(selectedVersion.getId())
-                      }
+                    <TableBatchActions
+                      {...batchActionProps}
+                      shouldShowBatchActions
                     >
-                      Deploy Version
-                    </TableBatchAction>
-                  </TableBatchActions>
+                      <TableBatchAction
+                        renderIcon={Rocket}
+                        iconDescription="Deploy Version"
+                        onClick={() =>
+                          setPendingDeploymentId(selectedVersion.getId())
+                        }
+                      >
+                        Deploy Version
+                      </TableBatchAction>
+                    </TableBatchActions>
+                  </Access>
                 )}
                 <TableToolbarContent>
                   <TableToolbarSearch
@@ -260,14 +270,20 @@ export function Version(props: {
                           <TableSelectRow
                             {...getSelectionProps({ row: tableRow })}
                           />
-                          <TableCell className="text-sm">
+                          <TableCell
+                            className={`${typographyClassNames['body-01']}`}
+                          >
                             {version.getDescription() ||
                               'Initial endpoint version'}
                           </TableCell>
-                          <TableCell className="text-sm">
+                          <TableCell
+                            className={`${typographyClassNames['body-01']}`}
+                          >
                             <VersionId id={version.getId()} />
                           </TableCell>
-                          <TableCell className="text-sm">
+                          <TableCell
+                            className={`${typographyClassNames['body-01']}`}
+                          >
                             {isDeployed ? (
                               <IconIndicator
                                 kind="succeeded"
@@ -282,10 +298,14 @@ export function Version(props: {
                               />
                             )}
                           </TableCell>
-                          <TableCell className="text-sm">
+                          <TableCell
+                            className={`${typographyClassNames['body-01']}`}
+                          >
                             {auditActorLabel(createdAuditActor(version))}
                           </TableCell>
-                          <TableCell className="text-[13px] whitespace-nowrap">
+                          <TableCell
+                            className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                          >
                             {version.getCreateddate()
                               ? toHumanReadableDateTime(
                                   version.getCreateddate()!,
@@ -312,27 +332,29 @@ export function Version(props: {
                 }}
               />
 
-              <ConfirmDialog
-                showing={pendingDeploymentId !== null}
-                type="info"
-                title="Deploy version?"
-                content={
-                  pendingDeploymentId
-                    ? `Deploying vrsn_${pendingDeploymentId} will replace the version currently in use.`
-                    : ''
-                }
-                confirmText="Deploy"
-                cancelText="Cancel"
-                onConfirm={() => {
-                  if (!pendingDeploymentId) return;
-                  const versionId = pendingDeploymentId;
-                  setPendingDeploymentId(null);
-                  batchActionProps.onCancel();
-                  deployRevision(versionId);
-                }}
-                onCancel={() => setPendingDeploymentId(null)}
-                onClose={() => setPendingDeploymentId(null)}
-              />
+              <Access requirements={[ConsoleAccess.project.resources.update]}>
+                <ConfirmDialog
+                  showing={pendingDeploymentId !== null}
+                  type="info"
+                  title="Deploy version?"
+                  content={
+                    pendingDeploymentId
+                      ? `Deploying vrsn_${pendingDeploymentId} will replace the version currently in use.`
+                      : ''
+                  }
+                  confirmText="Deploy"
+                  cancelText="Cancel"
+                  onConfirm={() => {
+                    if (!pendingDeploymentId) return;
+                    const versionId = pendingDeploymentId;
+                    setPendingDeploymentId(null);
+                    batchActionProps.onCancel();
+                    deployRevision(versionId);
+                  }}
+                  onCancel={() => setPendingDeploymentId(null)}
+                  onClose={() => setPendingDeploymentId(null)}
+                />
+              </Access>
             </>
           );
         }}

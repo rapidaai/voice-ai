@@ -1,4 +1,4 @@
-import { FieldSet } from '@/app/components/ui/primitives';
+import { FieldSet, typographyClassNames } from '@/app/components/ui/primitives';
 import { Helmet } from '@/app/components/app-shell/helmet';
 import { Input } from '@/app/components/ui/primitives';
 import { TagInput } from '@/app/components/ui/composites';
@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useCredential } from '@/hooks/use-credential';
 import { useRapidaStore } from '@/stores/app';
 import { PrimaryButton, SecondaryButton } from '@/app/components/ui/primitives';
-import { ButtonSet } from '@carbon/react';
+import { ButtonSet } from '@/app/components/ui/primitives/carbon';
 import { KnowledgeDocument } from '@rapidaai/react';
 import { CreateFullPageWithHeader } from '@/app/components/ui/composites';
 import { useCreateKnowledgeDocumentPageStore } from '@/stores/knowledge/create-knowledge-document.store';
@@ -188,14 +188,16 @@ export function CreateKnowledgePage() {
                     <div className="flex items-baseline justify-between">
                       <FormLabel
                         htmlFor="knowledge_name"
-                        className="text-xs tracking-wide uppercase"
+                        className={`${typographyClassNames['label-01']} uppercase`}
                       >
                         Knowledge name{' '}
                         <span className="text-support-error ml-0.5 normal-case">
                           *
                         </span>
                       </FormLabel>
-                      <span className="text-xs text-muted tabular-nums">
+                      <span
+                        className={`${typographyClassNames['label-01']} text-muted tabular-nums`}
+                      >
                         {name.length}/100
                       </span>
                     </div>
@@ -215,7 +217,7 @@ export function CreateKnowledgePage() {
                   <FieldSet>
                     <FormLabel
                       htmlFor="description"
-                      className="text-xs tracking-wide uppercase"
+                      className={`${typographyClassNames['label-01']} uppercase`}
                     >
                       Description
                     </FormLabel>
@@ -236,12 +238,16 @@ export function CreateKnowledgePage() {
                 {/* Labels section */}
                 <div className="flex flex-col gap-6">
                   <div className="flex items-center gap-3">
-                    <span className="text-[10px] font-semibold tracking-[0.12em] uppercase text-muted whitespace-nowrap">
+                    <span
+                      className={`${typographyClassNames['label-01']} uppercase text-muted whitespace-nowrap`}
+                    >
                       Labels
                     </span>
                     <div className="flex-1 h-px bg-layer " />
                     {tags.length > 0 && (
-                      <span className="text-xs tabular-nums bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">
+                      <span
+                        className={`${typographyClassNames['label-01']} tabular-nums bg-primary/10 text-primary px-2 py-0.5 rounded-full`}
+                      >
                         {tags.length}
                       </span>
                     )}

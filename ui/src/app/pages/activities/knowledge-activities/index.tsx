@@ -20,6 +20,7 @@ import {
   IconOnlyButton,
   Pagination,
   Text,
+  typographyClassNames,
 } from '@/app/components/ui/primitives';
 import { Renew, View, DataBase } from '@carbon/icons-react';
 import { EmptyState } from '@/app/components/ui/feedback';
@@ -35,8 +36,9 @@ import {
   TableToolbarContent,
   TableToolbarSearch,
   Loading,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { TableLink } from '@/app/components/ui/table';
+import { Access, ConsoleAccess } from '@/access';
 
 export function ListingPage() {
   const { loading, showLoader, hideLoader } = useRapidaStore();
@@ -157,9 +159,14 @@ export function ListingPage() {
                   <TableRow key={idx}>
                     {visibleColumn('knowledge_id') && (
                       <TableCell>
-                        <TableLink href={`/knowledge/${at.getKnowledgeid()}`}>
-                          {at.getKnowledgeid()}
-                        </TableLink>
+                        <Access
+                          requirements={[ConsoleAccess.project.resources.read]}
+                          fallback={at.getKnowledgeid()}
+                        >
+                          <TableLink href={`/knowledge/${at.getKnowledgeid()}`}>
+                            {at.getKnowledgeid()}
+                          </TableLink>
+                        </Access>
                       </TableCell>
                     )}
                     {visibleColumn('retrieval_method') && (
@@ -175,7 +182,9 @@ export function ListingPage() {
                       <TableCell>{at.getDocumentcount()}</TableCell>
                     )}
                     {visibleColumn('time_taken') && (
-                      <TableCell className="!font-mono !text-xs">
+                      <TableCell
+                        className={`${typographyClassNames['code-01']}`}
+                      >
                         {formatNanoToReadableMilli(at.getTimetaken())}
                       </TableCell>
                     )}
@@ -185,7 +194,9 @@ export function ListingPage() {
                       </TableCell>
                     )}
                     {visibleColumn('created_date') && (
-                      <TableCell className="!text-xs whitespace-nowrap">
+                      <TableCell
+                        className={`${typographyClassNames['label-01']} whitespace-nowrap`}
+                      >
                         {at.getCreateddate() &&
                           toHumanReadableDateTime(at.getCreateddate()!)}
                       </TableCell>

@@ -40,3 +40,28 @@ func TestMatchAnyString(t *testing.T) {
 		t.Fatal("did not expect 40X to match 503")
 	}
 }
+
+func TestSingleLine(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		want  string
+	}{
+		{name: "plain text is unchanged", value: "Acme Voice", want: "Acme Voice"},
+		{name: "line breaks become one space", value: "Eve\r\n\r\nYour account is locked", want: "Eve Your account is locked"},
+		{name: "tabs and runs of spaces collapse", value: "Rapida \t  Voice", want: "Rapida Voice"},
+		{name: "surrounding whitespace is trimmed", value: "  Voice AI \n", want: "Voice AI"},
+		{name: "bidirectional overrides are removed", value: "Acme\u202eecioV", want: "AcmeecioV"},
+		{name: "zero-width characters are removed", value: "Ac\u200bme", want: "Acme"},
+		{name: "other control characters become spaces", value: "Voice\x00\x1bAgent", want: "Voice Agent"},
+		{name: "non-ASCII letters are kept", value: "Søren Ünal 王", want: "Søren Ünal 王"},
+		{name: "whitespace only becomes empty", value: " \r\n\t ", want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := SingleLine(tt.value); got != tt.want {
+				t.Errorf("SingleLine(%q) = %q, want %q", tt.value, got, tt.want)
+			}
+		})
+	}
+}

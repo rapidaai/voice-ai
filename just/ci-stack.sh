@@ -55,16 +55,12 @@ mkdir -p "$CI_STACK_DIAGNOSTICS_DIR" "$CI_STACK_REPORTS_DIR"
 chmod 0777 "$CI_STACK_REPORTS_DIR"
 
 "${compose[@]}" config --quiet
-for shell_script in \
-  tests/smoke/run.sh \
-  tests/flows/*.sh \
-  tests/flows/*/fixture.sh \
-  tests/flows/*/run.sh \
-  tests/flows/*/*/run.sh \
-  tests/integration/telephony/*/run.sh; do
+test_shell_scripts=()
+while IFS= read -r shell_script; do
   bash -n "$shell_script"
-done
-bash just/shellcheck.sh tests/smoke/run.sh tests/flows/*.sh tests/flows/*/fixture.sh tests/flows/*/run.sh tests/flows/*/*/run.sh tests/integration/telephony/*/run.sh
+  test_shell_scripts+=("$shell_script")
+done < <(find tests -type f -name '*.sh' -not -path '*/node_modules/*' -print | sort)
+bash just/shellcheck.sh "${test_shell_scripts[@]}"
 ./bin/check-go-version-consistency
 ./docker/assistant-api/scripts/verify-native-deps.sh docker/assistant-api/native-deps.lock
 bash just/ci-python.sh openapi/scripts/generate_assistant_postman_collection.py --check
@@ -73,6 +69,11 @@ bash just/ci-python.sh openapi/scripts/generate_assistant_postman_collection.py 
 if [[ "$mode" == build ]]; then
   exit
 fi
+
+"${compose[@]}" run --rm --no-deps --user root --entrypoint sh integration-api \
+  -ec 'mkdir -p /app/rapida-data/assets && chown -R rapida-app:rapida-app /app/rapida-data/assets'
+"${compose[@]}" run --rm --no-deps --entrypoint sh integration-api \
+  -ec 'test -w /app/rapida-data/assets || { printf "shared asset volume is not writable\n" >&2; exit 1; }'
 
 "${compose[@]}" up -d --wait --wait-timeout 60 postgres redis
 "${compose[@]}" run --rm migrate-web up

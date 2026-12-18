@@ -7,6 +7,7 @@ import { cn } from '@/utils';
 import { Locked, Key, ChevronDown } from '@carbon/icons-react';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { Access, ConsoleAccess } from '@/access';
 
 export function Vault({ isLoading }: { isLoading?: boolean }) {
   const location = useLocation();
@@ -31,7 +32,7 @@ export function Vault({ isLoading }: { isLoading?: boolean }) {
       >
         <div className="flex items-center">
           <SidebarIconWrapper>
-            <Locked size={20} />
+            <Locked size={16} />
           </SidebarIconWrapper>
           <SidebarLabel isLoading={isLoading}>Credentials</SidebarLabel>
         </div>
@@ -49,19 +50,23 @@ export function Vault({ isLoading }: { isLoading?: boolean }) {
             open ? 'block' : 'hidden',
           )}
         >
-          <SidebarSimpleListItem
-            className="mx-0 mr-2"
-            active={pathname.includes('/project-credential')}
-            navigate="/integration/project-credential"
-            loading={isLoading}
+          <Access
+            requirements={[ConsoleAccess.projectAccessTokens.readMetadata]}
           >
-            <SidebarIconWrapper>
-              <Locked size={20} />
-            </SidebarIconWrapper>
-            <SidebarLabel isLoading={isLoading}>
-              Project Credential
-            </SidebarLabel>
-          </SidebarSimpleListItem>
+            <SidebarSimpleListItem
+              className="mx-0 mr-2"
+              active={pathname.includes('/project-credential')}
+              navigate="/integration/project-credential"
+              loading={isLoading}
+            >
+              <SidebarIconWrapper>
+                <Locked size={16} />
+              </SidebarIconWrapper>
+              <SidebarLabel isLoading={isLoading}>
+                Project Credential
+              </SidebarLabel>
+            </SidebarSimpleListItem>
+          </Access>
           <SidebarSimpleListItem
             className="mx-0 mr-2"
             active={pathname.includes('/personal-credential')}
@@ -69,7 +74,7 @@ export function Vault({ isLoading }: { isLoading?: boolean }) {
             loading={isLoading}
           >
             <SidebarIconWrapper>
-              <Key size={20} />
+              <Key size={16} />
             </SidebarIconWrapper>
             <SidebarLabel isLoading={isLoading}>Personal Token</SidebarLabel>
           </SidebarSimpleListItem>

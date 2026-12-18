@@ -14,8 +14,60 @@ import {
 import { useAllProviderCredentials } from '@/hooks/use-model';
 import { RapidaProvider } from '@/providers';
 import { Add, ModelAlt } from '@carbon/icons-react';
-import { Tag } from '@carbon/react';
+import { Tag } from '@/app/components/ui/primitives/carbon';
 import { useMemo, useState } from 'react';
+import { Access, ConsoleAccess } from '@/access';
+
+function CreateProviderCredentialAction({
+  provider,
+}: {
+  provider: RapidaProvider;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <PrimaryButton
+        className="h-full!"
+        size="lg"
+        renderIcon={Add}
+        onClick={() => setIsOpen(true)}
+      >
+        Add new credential
+      </PrimaryButton>
+      <CreateProviderCredentialDialog
+        modalOpen={isOpen}
+        setModalOpen={setIsOpen}
+        currentProvider={provider.code}
+      />
+    </>
+  );
+}
+
+function ManageProviderCredentialsAction({
+  provider,
+}: {
+  provider: RapidaProvider;
+}) {
+  const [isViewOpen, setIsViewOpen] = useState(false);
+
+  return (
+    <>
+      <GhostButton
+        className="h-full!"
+        size="lg"
+        onClick={() => setIsViewOpen(true)}
+      >
+        Manage credentials
+      </GhostButton>
+      <ViewProviderCredentialDialog
+        modalOpen={isViewOpen}
+        setModalOpen={setIsViewOpen}
+        currentProvider={provider}
+      />
+    </>
+  );
+}
 
 export function ProviderVoicePage(props: {
   provider?: RapidaProvider;
@@ -23,8 +75,6 @@ export function ProviderVoicePage(props: {
 }) {
   const { provider, voices } = props;
   const { providerCredentials } = useAllProviderCredentials();
-  const [createProviderModalOpen, setCreateProviderModalOpen] = useState(false);
-  const [viewProviderModalOpen, setViewProviderModalOpen] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const connected = useMemo(
     () =>
@@ -41,20 +91,6 @@ export function ProviderVoicePage(props: {
       data-page-scroll
       className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden"
     >
-      <CreateProviderCredentialDialog
-        modalOpen={createProviderModalOpen}
-        setModalOpen={setCreateProviderModalOpen}
-        currentProvider={provider.code}
-      />
-      <ViewProviderCredentialDialog
-        modalOpen={viewProviderModalOpen}
-        setModalOpen={setViewProviderModalOpen}
-        currentProvider={provider}
-        onSetupCredential={() => {
-          setViewProviderModalOpen(false);
-          setCreateProviderModalOpen(true);
-        }}
-      />
       <Helmet title={`${provider.name} voices`} />
       <PageHeader
         eyebrow={
@@ -92,23 +128,16 @@ export function ProviderVoicePage(props: {
         voices={voices}
         actions={
           <div className="flex h-full shrink-0 items-stretch">
-            {connected && (
-              <GhostButton
-                className="h-full!"
-                size="lg"
-                onClick={() => setViewProviderModalOpen(true)}
+            {connected ? (
+              <Access
+                requirements={[ConsoleAccess.providerCredentials.readMetadata]}
               >
-                Manage credentials
-              </GhostButton>
-            )}
-            <PrimaryButton
-              className="h-full!"
-              size="lg"
-              renderIcon={Add}
-              onClick={() => setCreateProviderModalOpen(true)}
-            >
-              Add new credential
-            </PrimaryButton>
+                <ManageProviderCredentialsAction provider={provider} />
+              </Access>
+            ) : null}
+            <Access requirements={[ConsoleAccess.providerCredentials.create]}>
+              <CreateProviderCredentialAction provider={provider} />
+            </Access>
           </div>
         }
       />

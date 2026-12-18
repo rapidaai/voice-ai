@@ -5,7 +5,11 @@ package internal_cohere_reranking
 
 import (
 	"context"
+	"math"
+	"strconv"
 	"testing"
+
+	cohere "github.com/cohere-ai/cohere-go/v2"
 
 	internal_callers "github.com/rapidaai/api/integration-api/internal/type"
 	"github.com/rapidaai/pkg/commons"
@@ -82,4 +86,38 @@ func TestGetReranking_ReturnsCredentialErrorForInvalidCredential(t *testing.T) {
 	require.Error(t, err)
 	assert.Nil(t, results)
 	assert.NotEmpty(t, metrics)
+}
+
+func TestBuildRerankingResultsPreservesOriginalIndexWhenTopNIsSmallerThanInput(t *testing.T) {
+	result := &cohere.RerankResponseResultsItem{}
+	result.SetIndex(1)
+	result.SetRelevanceScore(0.9)
+
+	results, err := buildRerankingResults(
+		map[int32]string{0: "first", 1: "second"},
+		[]*cohere.RerankResponseResultsItem{result},
+	)
+
+	require.NoError(t, err)
+	require.Len(t, results, 1)
+	assert.Equal(t, int32(1), results[0].GetIndex())
+	assert.Equal(t, "second", results[0].GetContent())
+	assert.Equal(t, 0.9, results[0].GetRelevanceScore())
+}
+
+func TestBuildRerankingResultsRejectsIndexOutsideAPIContract(t *testing.T) {
+	if strconv.IntSize < 64 {
+		t.Skip("requires an int wider than the API index")
+	}
+	result := &cohere.RerankResponseResultsItem{}
+	overflow := int64(math.MaxInt32) + 1
+	result.SetIndex(int(overflow))
+
+	results, err := buildRerankingResults(
+		map[int32]string{0: "first"},
+		[]*cohere.RerankResponseResultsItem{result},
+	)
+
+	require.Error(t, err)
+	assert.Nil(t, results)
 }

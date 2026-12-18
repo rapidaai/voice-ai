@@ -8,8 +8,9 @@ import {
   GhostButton,
   PrimaryButton,
   SecondaryButton,
+  typographyClassNames,
 } from '@/app/components/ui/primitives';
-import { ButtonSet } from '@carbon/react';
+import { ButtonSet } from '@/app/components/ui/primitives/carbon';
 import { ManualFile } from '@/app/pages/knowledge-base/action/components/datasource-uploader/manual-file';
 import { useGlobalNavigation } from '@/hooks/use-global-navigator';
 import { ErrorMessage } from '@/app/components/ui/feedback/error-message';
@@ -83,11 +84,7 @@ export function CreateKnowledgeStructureDocumentPage() {
 
       {/* Back link */}
       <div className="px-6 pt-6 pb-2">
-        <GhostButton
-          size="sm"
-          type="button"
-          onClick={goBack}
-        >
+        <GhostButton size="sm" type="button" onClick={goBack}>
           <ArrowLeft className="w-4 h-4" />
           Back to knowledge
         </GhostButton>
@@ -98,10 +95,12 @@ export function CreateKnowledgeStructureDocumentPage() {
         <div className="flex flex-col gap-6">
           <SectionDivider label="Document Structure" />
           <div className="flex flex-col gap-2">
-            <FormLabel className="text-xs tracking-wide uppercase">
+            <FormLabel
+              className={`${typographyClassNames['label-01']} uppercase`}
+            >
               Document Type
             </FormLabel>
-            <p className="text-sm text-muted ">
+            <p className={`${typographyClassNames['body-01']} text-muted`}>
               Select the category that best matches the content of the document
               you are about to upload.
             </p>

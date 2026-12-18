@@ -21,6 +21,7 @@ import (
 	internal_exotel "github.com/rapidaai/api/assistant-api/internal/channel/telephony/internal/exotel/internal"
 	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
 	configs "github.com/rapidaai/config"
+	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/pkg/utils"
 	"github.com/rapidaai/protos"
@@ -36,6 +37,19 @@ func testVaultCredential(t *testing.T, values map[string]interface{}) *protos.Va
 		t.Fatalf("failed to create vault credential: %v", err)
 	}
 	return &protos.VaultCredential{Value: v}
+}
+
+// Exotel receives a context-only media URL without a continuation credential.
+func TestInboundCallUsesContextOnlyPath(t *testing.T) {
+	telephony := &exotelTelephony{appCfg: &config.AssistantConfig{AppConfig: configs.AppConfig{Assistant: configs.ServiceHostConfig{Public: "voice.example"}}}}
+	recorder := httptest.NewRecorder()
+	ginContext, _ := gin.CreateTestContext(recorder)
+	ginContext.Set("contextId", "00000000-0000-4000-8000-000000000010")
+
+	require.NoError(t, telephony.InboundCall(ginContext, authentication.Principal{}, 11, "+15550001111", 22))
+
+	assert.Contains(t, recorder.Body.String(), "wss://voice.example/v1/talk/calls/00000000-0000-4000-8000-000000000010/media")
+	assert.NotContains(t, recorder.Body.String(), "token")
 }
 
 func TestClientUrl_ValidCredentials(t *testing.T) {
@@ -198,7 +212,7 @@ func TestReceiveCall(t *testing.T) {
 		{
 			name: "Outbound call with CustomField triggers redirect",
 			queryParams: map[string]string{
-				"CustomField": "v1/talk/exotel/ctx/abc123",
+				"CustomField": "v1/talk/calls/abc123/media",
 				"CallFrom":    "+919876543210",
 			},
 			expectedError: false, // No error -- provider already wrote the response
@@ -326,7 +340,7 @@ func TestStatusCallback(t *testing.T) {
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			c.Request = req
 
-			statusInfo, err := telephony.StatusCallback(c, nil, 1, 1)
+			statusInfo, err := telephony.StatusCallback(c, authentication.Principal{}, 1, 1)
 
 			require.NoError(t, err)
 			tt.checkStatus(t, statusInfo)
@@ -353,7 +367,7 @@ func TestStatusCallback_MultipartForm(t *testing.T) {
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 	c.Request = req
 
-	statusInfo, err := telephony.StatusCallback(c, nil, 1, 1)
+	statusInfo, err := telephony.StatusCallback(c, authentication.Principal{}, 1, 1)
 
 	require.NoError(t, err)
 	require.NotNil(t, statusInfo)
@@ -382,7 +396,7 @@ func TestStatusCallback_QueryAndMultipartForm(t *testing.T) {
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 	c.Request = req
 
-	statusInfo, err := telephony.StatusCallback(c, nil, 1, 1)
+	statusInfo, err := telephony.StatusCallback(c, authentication.Principal{}, 1, 1)
 
 	require.NoError(t, err)
 	require.NotNil(t, statusInfo)
@@ -514,7 +528,7 @@ func TestReceiveCall_OutboundRedirect(t *testing.T) {
 	c, _ := gin.CreateTestContext(w)
 
 	queryValues := url.Values{}
-	queryValues.Add("CustomField", "v1/talk/exotel/ctx/test-context-123")
+	queryValues.Add("CustomField", "v1/talk/calls/test-context-123/media")
 
 	req := httptest.NewRequest(http.MethodGet, "/?"+queryValues.Encode(), nil)
 	c.Request = req

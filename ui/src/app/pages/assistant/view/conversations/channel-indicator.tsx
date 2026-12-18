@@ -1,5 +1,5 @@
 import type { ElementType } from 'react';
-import { Tag, Tooltip } from '@carbon/react';
+import { Tag, Tooltip } from '@/app/components/ui/primitives/carbon';
 import {
   Api,
   Application,
@@ -12,6 +12,8 @@ import {
 } from '@carbon/icons-react';
 import type { ChannelIconName } from './channel';
 import { normalizeChannel } from './channel';
+
+import { typographyClassNames } from '@/app/components/ui/primitives';
 
 const CHANNEL_ICON_SIZE = 16;
 
@@ -33,7 +35,9 @@ export const ChannelIndicator = ({ channel }: { channel: string }) => {
   return (
     <Tooltip align="bottom" label={display.tooltip}>
       <Tag size="md" type="gray" className="whitespace-nowrap">
-        <span className="flex items-center gap-1.5 leading-none [&>svg]:block">
+        <span
+          className={`${typographyClassNames['body-01']} flex items-center gap-1.5 [&>svg]:block`}
+        >
           <Icon size={CHANNEL_ICON_SIZE} />
           {display.label}
         </span>

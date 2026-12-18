@@ -6,6 +6,8 @@ import toast from 'react-hot-toast/headless';
 import { DeleteProviderKey } from '@rapidaai/react';
 
 import { ViewProviderCredentialDialog } from '../view-provider-credential-modal';
+import { AuthContext } from '@/context/auth-context';
+import { Permission, type PermissionKey } from '@/access';
 
 type MockCredential = {
   getId: () => string;
@@ -72,6 +74,11 @@ jest.mock('@/utils/date', () => ({
   toHumanReadableRelativeTime: jest.fn(() => 'recently'),
 }));
 
+jest.mock('../create-provider-credential-modal', () => ({
+  CreateProviderCredentialDialog: ({ modalOpen }: any) =>
+    modalOpen ? <div>Create credential dialog</div> : null,
+}));
+
 jest.mock('@/app/components/ui/primitives/modal', () => ({
   Modal: ({ open, children }: any) => (open ? <div>{children}</div> : null),
   ModalHeader: ({ label, onClose, title }: any) => (
@@ -111,9 +118,11 @@ jest.mock('@/app/components/ui/feedback', () => ({
     <div role="status">
       <h3>{title}</h3>
       <p>{subtitle}</p>
-      <button type="button" onClick={onAction}>
-        {action}
-      </button>
+      {action ? (
+        <button type="button" onClick={onAction}>
+          {action}
+        </button>
+      ) : null}
     </div>
   ),
 }));
@@ -126,6 +135,35 @@ jest.mock('@carbon/icons-react', () => ({
 jest.mock('react-hot-toast/headless', () => ({
   error: jest.fn(),
 }));
+
+function credentialAccessValue(
+  projectPermissions: PermissionKey[] = [
+    Permission.ProjectProviderCredentialsCreate,
+    Permission.ProjectProviderCredentialsRevoke,
+  ],
+) {
+  return {
+    getCurrentOrganization: () => ({ rolesList: [] }),
+    getCurrentProject: () => ({
+      rolesList: [
+        {
+          permissionsList: projectPermissions.map(key => ({ key })),
+        },
+      ],
+    }),
+  } as never;
+}
+
+function renderDialog(
+  element: React.ReactElement,
+  projectPermissions?: PermissionKey[],
+) {
+  return render(
+    <AuthContext.Provider value={credentialAccessValue(projectPermissions)}>
+      {element}
+    </AuthContext.Provider>,
+  );
+}
 
 describe('ViewProviderCredentialDialog', () => {
   beforeEach(() => {
@@ -140,7 +178,7 @@ describe('ViewProviderCredentialDialog', () => {
       makeCredential('credential-openai-123', 'Production key', 'openai'),
     ];
 
-    render(
+    renderDialog(
       <ViewProviderCredentialDialog
         modalOpen
         setModalOpen={jest.fn()}
@@ -150,7 +188,6 @@ describe('ViewProviderCredentialDialog', () => {
           image: '/providers/openai.svg',
           featureList: ['llm'],
         }}
-        onSetupCredential={jest.fn()}
       />,
     );
 
@@ -175,7 +212,7 @@ describe('ViewProviderCredentialDialog', () => {
       ),
     ];
 
-    render(
+    renderDialog(
       <ViewProviderCredentialDialog
         modalOpen
         setModalOpen={jest.fn()}
@@ -185,7 +222,6 @@ describe('ViewProviderCredentialDialog', () => {
           image: '/providers/openai.svg',
           featureList: ['llm'],
         }}
-        onSetupCredential={jest.fn()}
       />,
     );
 
@@ -200,9 +236,33 @@ describe('ViewProviderCredentialDialog', () => {
 
   it('opens the setup flow from the empty state', async () => {
     const user = userEvent.setup({ writeToClipboard: false });
-    const onSetupCredential = jest.fn();
+    const setModalOpen = jest.fn();
 
-    render(
+    renderDialog(
+      <ViewProviderCredentialDialog
+        modalOpen
+        setModalOpen={setModalOpen}
+        currentProvider={{
+          code: 'openai',
+          name: 'OpenAI',
+          image: '/providers/openai.svg',
+          featureList: ['llm'],
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText('No provider credential to display'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Setup Credential' }));
+
+    expect(setModalOpen).toHaveBeenCalledWith(false);
+    expect(screen.getByText('Create credential dialog')).toBeInTheDocument();
+  });
+
+  it('clears the setup dialog when create access is removed', async () => {
+    const user = userEvent.setup({ writeToClipboard: false });
+    const dialog = (
       <ViewProviderCredentialDialog
         modalOpen
         setModalOpen={jest.fn()}
@@ -212,16 +272,27 @@ describe('ViewProviderCredentialDialog', () => {
           image: '/providers/openai.svg',
           featureList: ['llm'],
         }}
-        onSetupCredential={onSetupCredential}
-      />,
+      />
+    );
+    const { rerender } = renderDialog(dialog, [
+      Permission.ProjectProviderCredentialsCreate,
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Setup Credential' }));
+    expect(screen.getByText('Create credential dialog')).toBeInTheDocument();
+
+    rerender(
+      <AuthContext.Provider value={credentialAccessValue([])}>
+        {dialog}
+      </AuthContext.Provider>,
     );
 
     expect(
-      screen.getByText('No provider credential to display'),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Setup Credential' }));
-
-    expect(onSetupCredential).toHaveBeenCalledTimes(1);
+      screen.queryByText('Create credential dialog'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Setup Credential' }),
+    ).not.toBeInTheDocument();
   });
 
   it('deletes credentials and reloads on success', async () => {
@@ -235,7 +306,7 @@ describe('ViewProviderCredentialDialog', () => {
       },
     );
 
-    render(
+    renderDialog(
       <ViewProviderCredentialDialog
         modalOpen
         setModalOpen={jest.fn()}
@@ -245,7 +316,6 @@ describe('ViewProviderCredentialDialog', () => {
           image: '/providers/openai.svg',
           featureList: ['llm'],
         }}
-        onSetupCredential={jest.fn()}
       />,
     );
 
@@ -280,7 +350,7 @@ describe('ViewProviderCredentialDialog', () => {
       },
     );
 
-    render(
+    renderDialog(
       <ViewProviderCredentialDialog
         modalOpen
         setModalOpen={jest.fn()}
@@ -290,7 +360,6 @@ describe('ViewProviderCredentialDialog', () => {
           image: '',
           featureList: ['llm'],
         }}
-        onSetupCredential={jest.fn()}
       />,
     );
 
@@ -313,7 +382,7 @@ describe('ViewProviderCredentialDialog', () => {
       },
     );
 
-    render(
+    renderDialog(
       <ViewProviderCredentialDialog
         modalOpen
         setModalOpen={jest.fn()}
@@ -323,7 +392,6 @@ describe('ViewProviderCredentialDialog', () => {
           image: '/providers/openai.svg',
           featureList: ['llm'],
         }}
-        onSetupCredential={jest.fn()}
       />,
     );
 
@@ -338,7 +406,7 @@ describe('ViewProviderCredentialDialog', () => {
     const user = userEvent.setup({ writeToClipboard: false });
     const setModalOpen = jest.fn();
 
-    render(
+    renderDialog(
       <ViewProviderCredentialDialog
         modalOpen
         setModalOpen={setModalOpen}
@@ -348,7 +416,6 @@ describe('ViewProviderCredentialDialog', () => {
           image: '/providers/openai.svg',
           featureList: ['llm'],
         }}
-        onSetupCredential={jest.fn()}
       />,
     );
 
@@ -357,5 +424,32 @@ describe('ViewProviderCredentialDialog', () => {
 
     expect(setModalOpen).toHaveBeenCalledWith(false);
     expect(setModalOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it('hides setup and delete actions without credential permissions', async () => {
+    mockProviderCredentials = [
+      makeCredential('credential-openai-123', 'Production key', 'openai'),
+    ];
+
+    renderDialog(
+      <ViewProviderCredentialDialog
+        modalOpen
+        setModalOpen={jest.fn()}
+        currentProvider={{
+          code: 'openai',
+          name: 'OpenAI',
+          image: '/providers/openai.svg',
+          featureList: ['llm'],
+        }}
+      />,
+      [],
+    );
+
+    expect(
+      await screen.findByText('credential-openai-123'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Delete' }),
+    ).not.toBeInTheDocument();
   });
 });

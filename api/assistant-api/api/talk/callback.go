@@ -256,10 +256,6 @@ func (cApi *ConversationApi) UnviersalCallback(c *gin.Context) {
 // CallbackByContext handles status callback webhooks using a contextId stored in Postgres.
 func (cApi *ConversationApi) CallbackByContext(c *gin.Context) {
 	contextID := c.Param("contextId")
-	if !validator.NotBlank(contextID) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Missing contextId"})
-		return
-	}
 
 	cc, err := cApi.callContextStore.Get(c, contextID)
 	if err != nil {
@@ -268,6 +264,10 @@ func (cApi *ConversationApi) CallbackByContext(c *gin.Context) {
 		return
 	}
 
+	if cc == nil || cc.Provider == "sip" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid event to process"})
+		return
+	}
 	auth, err := cc.ToAuthentication()
 	if err != nil {
 		cApi.logger.Error("Failed to reconstruct call authentication")

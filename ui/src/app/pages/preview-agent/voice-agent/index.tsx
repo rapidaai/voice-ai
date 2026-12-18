@@ -2,6 +2,7 @@ import {
   PrimaryButton,
   GhostButton,
   IconOnlyButton,
+  typographyClassNames,
 } from '@/app/components/ui/primitives';
 import { Dropdown } from '@/app/components/ui/primitives';
 import { Form, Stack, TextInput } from '@/app/components/ui/primitives';
@@ -224,7 +225,7 @@ export const PreviewPhoneAgent = ({
 
   return (
     <div
-      className={`flex min-h-0 w-full flex-col text-sm/6 ${
+      className={`${typographyClassNames['body-01']} flex min-h-0 w-full flex-col ${
         embedded ? 'h-full' : 'h-screen'
       }`}
     >
@@ -234,7 +235,9 @@ export const PreviewPhoneAgent = ({
         aria-label="Phone debugger toolbar"
         className="flex h-12 shrink-0 items-center border-b border-border-subtle bg-layer"
       >
-        <h1 className="min-w-0 flex-1 truncate px-4 text-sm font-semibold text-foreground">
+        <h1
+          className={`${typographyClassNames['heading-01']} min-w-0 flex-1 truncate px-4 text-foreground`}
+        >
           {assistant?.getName() || 'Phone debugger'}
         </h1>
         <IconOnlyButton
@@ -267,7 +270,9 @@ export const PreviewPhoneAgent = ({
                   window.location.href = `/deployment/assistant/${assistantId}/overview`;
                 }}
               />
-              <span className="text-sm font-medium text-foreground ">
+              <span
+                className={`${typographyClassNames['heading-01']} text-foreground`}
+              >
                 Back to Assistant
               </span>
             </div>
@@ -285,7 +290,7 @@ export const PreviewPhoneAgent = ({
                     isLoading={!assistant}
                     heading
                     skeletonWidth="60%"
-                    className="text-xl font-semibold text-foreground "
+                    className={`${typographyClassNames['heading-03']} text-foreground`}
                   >
                     Debug Phone Call
                   </Text>
@@ -301,7 +306,10 @@ export const PreviewPhoneAgent = ({
                 </div>
 
                 <div>
-                  <Text as="label" className="block mb-2 text-sm font-medium">
+                  <Text
+                    as="label"
+                    className={`${typographyClassNames['heading-01']} block mb-2`}
+                  >
                     Phone number
                   </Text>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-[16rem_minmax(0,1fr)]">
@@ -390,7 +398,9 @@ export const PreviewPhoneAgent = ({
               className="absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l border-border-subtle bg-layer sm:w-[24rem] xl:relative xl:z-auto"
             >
               <div className="flex h-12 shrink-0 items-center border-b border-border-subtle px-4">
-                <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
+                <h2
+                  className={`${typographyClassNames['heading-01']} min-w-0 flex-1 truncate text-foreground`}
+                >
                   Session configuration
                 </h2>
                 <IconOnlyButton
@@ -447,7 +457,9 @@ const PhoneAgentDebugger: React.FC<{
   const outputMode = 'Text' + (deployment?.getOutputaudio() ? ', Audio' : '');
 
   return (
-    <div className="flex flex-col h-full overflow-hidden text-sm">
+    <div
+      className={`${typographyClassNames['body-01']} flex flex-col h-full overflow-hidden`}
+    >
       <div className="flex-1 min-h-0 overflow-y-auto">
         <ConfigBlock title="deployment" isLoading={loading} skeletonRows={4}>
           {assistant && (

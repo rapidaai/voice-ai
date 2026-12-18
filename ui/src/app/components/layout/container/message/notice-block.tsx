@@ -1,6 +1,8 @@
 import { cn } from '@/utils';
 import type { HTMLAttributes, ReactNode } from 'react';
 
+import { typographyClassNames } from '@/app/components/ui/primitives';
+
 interface NoticeBlockFrameProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
   toneClassName: string;
@@ -17,7 +19,7 @@ const NoticeBlockFrame = ({
     {...attributes}
     role={role}
     className={cn(
-      'border-0 border-l-4 px-4 py-3 text-sm text-foreground',
+      `${typographyClassNames['body-01']} border-0 border-l-4 px-4 py-3 text-foreground`,
       toneClassName,
       className,
     )}

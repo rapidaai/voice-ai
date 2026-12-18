@@ -116,6 +116,11 @@ describe('UI theme configuration', () => {
     );
   });
 
+  it('uses white primary content in both local color modes', () => {
+    expect(developmentConfig.theme.colors.light.onPrimary).toBe('#ffffff');
+    expect(developmentConfig.theme.colors.dark.onPrimary).toBe('#ffffff');
+  });
+
   it.each([
     ['development', developmentConfig],
     ['production', productionConfig],

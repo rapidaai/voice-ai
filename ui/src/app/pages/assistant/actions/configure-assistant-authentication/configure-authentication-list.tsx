@@ -13,9 +13,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  OverflowMenu,
-  OverflowMenuItem,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Add } from '@carbon/icons-react';
 import toast from 'react-hot-toast/headless';
 
@@ -41,6 +39,12 @@ import {
   updateAssistantConfigurationEnabled,
 } from '@/clients/assistant.client';
 import { AssistantSettingsShellHeader } from '@/app/pages/assistant/components/settings-shell-header';
+import {
+  OverflowMenu,
+  OverflowMenuItem,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
+import { Access, ConsoleAccess } from '@/access';
 
 const authenticationConfigurationType = 'authentication';
 
@@ -217,35 +221,43 @@ export const ConfigureAuthenticationList: FC<
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-surface">
-      <ComposedModal
-        open={Boolean(pendingAction)}
-        onClose={closeActionModal}
-        size="sm"
-        danger={pendingAction !== 'enable'}
+      <Access
+        requirements={[
+          pendingAction === 'delete'
+            ? ConsoleAccess.project.resources.delete
+            : ConsoleAccess.project.resources.update,
+        ]}
       >
-        <ModalHeader title={modalTitle} />
-        <ModalBody>
-          <p>{modalContent}</p>
-        </ModalBody>
-        <ModalFooter danger={pendingAction !== 'enable'}>
-          <CarbonButton
-            kind="secondary"
-            size="md"
-            disabled={submittingAction}
-            onClick={closeActionModal}
-          >
-            Cancel
-          </CarbonButton>
-          <CarbonButton
-            kind={pendingAction === 'enable' ? 'primary' : 'danger'}
-            size="md"
-            disabled={submittingAction}
-            onClick={confirmAction}
-          >
-            {modalPrimaryLabel}
-          </CarbonButton>
-        </ModalFooter>
-      </ComposedModal>
+        <ComposedModal
+          open={Boolean(pendingAction)}
+          onClose={closeActionModal}
+          size="sm"
+          danger={pendingAction !== 'enable'}
+        >
+          <ModalHeader title={modalTitle} />
+          <ModalBody>
+            <p>{modalContent}</p>
+          </ModalBody>
+          <ModalFooter danger={pendingAction !== 'enable'}>
+            <CarbonButton
+              kind="secondary"
+              size="md"
+              disabled={submittingAction}
+              onClick={closeActionModal}
+            >
+              Cancel
+            </CarbonButton>
+            <CarbonButton
+              kind={pendingAction === 'enable' ? 'primary' : 'danger'}
+              size="md"
+              disabled={submittingAction}
+              onClick={confirmAction}
+            >
+              {modalPrimaryLabel}
+            </CarbonButton>
+          </ModalFooter>
+        </ComposedModal>
+      </Access>
       <AssistantSettingsShellHeader
         title="Authentication"
         href={`/deployment/assistant/${assistantId}/configure-authentication`}
@@ -255,6 +267,11 @@ export const ConfigureAuthenticationList: FC<
           label: 'Configure authentication',
           onClick: () => navigator.goTo(configureRoute),
         }}
+        primaryActionRequirements={[
+          authentication
+            ? ConsoleAccess.project.resources.update
+            : ConsoleAccess.project.resources.create,
+        ]}
       />
 
       {loading ? (
@@ -285,25 +302,33 @@ export const ConfigureAuthenticationList: FC<
               </TableHead>
               <TableBody>
                 <TableRow>
-                  <TableCell className="text-sm whitespace-nowrap">
+                  <TableCell
+                    className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                  >
                     {authentication.getProvider() || 'http'}
                   </TableCell>
-                  <TableCell className="text-sm whitespace-nowrap">
+                  <TableCell
+                    className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                  >
                     {optionMap[AUTH_OPTION_METHOD] || '-'}
                   </TableCell>
                   <UrlTableCell url={optionMap[AUTH_OPTION_ENDPOINT]} />
-                  <TableCell className="text-sm whitespace-nowrap">
+                  <TableCell
+                    className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                  >
                     <RecordStatusIndicator
                       state={authentication.getStatus()}
                       textSize={14}
                     />
                   </TableCell>
-                  <TableCell className="text-[13px] whitespace-nowrap">
+                  <TableCell
+                    className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                  >
                     {authentication.getCreateddate() &&
                       toHumanReadableDateTime(authentication.getCreateddate()!)}
                   </TableCell>
                   <TableCell
-                    className="text-sm whitespace-nowrap"
+                    className={`${typographyClassNames['body-01']} whitespace-nowrap`}
                     onClick={e => e.stopPropagation()}
                   >
                     <OverflowMenu
@@ -311,23 +336,35 @@ export const ConfigureAuthenticationList: FC<
                       flipped
                       aria-label="Authentication actions"
                     >
-                      <OverflowMenuItem
-                        itemText="Edit"
-                        onClick={() => navigator.goTo(configureRoute)}
-                      />
-                      <OverflowMenuItem
-                        itemText={authenticationEnabled ? 'Disable' : 'Enable'}
-                        onClick={() =>
-                          setPendingAction(
-                            authenticationEnabled ? 'disable' : 'enable',
-                          )
-                        }
-                      />
-                      <OverflowMenuItem
-                        itemText="Delete"
-                        isDelete
-                        onClick={() => setPendingAction('delete')}
-                      />
+                      <Access
+                        requirements={[ConsoleAccess.project.resources.update]}
+                      >
+                        <>
+                          <OverflowMenuItem
+                            itemText="Edit"
+                            onClick={() => navigator.goTo(configureRoute)}
+                          />
+                          <OverflowMenuItem
+                            itemText={
+                              authenticationEnabled ? 'Disable' : 'Enable'
+                            }
+                            onClick={() =>
+                              setPendingAction(
+                                authenticationEnabled ? 'disable' : 'enable',
+                              )
+                            }
+                          />
+                        </>
+                      </Access>
+                      <Access
+                        requirements={[ConsoleAccess.project.resources.delete]}
+                      >
+                        <OverflowMenuItem
+                          itemText="Delete"
+                          isDelete
+                          onClick={() => setPendingAction('delete')}
+                        />
+                      </Access>
                     </OverflowMenu>
                   </TableCell>
                 </TableRow>

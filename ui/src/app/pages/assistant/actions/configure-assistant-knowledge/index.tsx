@@ -1,4 +1,8 @@
-import { GhostButton, PrimaryButton } from '@/app/components/ui/primitives';
+import {
+  GhostButton,
+  PrimaryButton,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { useRapidaStore } from '@/stores/app';
 import { FC, useEffect } from 'react';
 import toast from 'react-hot-toast/headless';
@@ -141,7 +145,7 @@ const ConfigureAssistantKnowledge: FC<{ assistantId: string }> = ({
         role="alert"
       >
         <Information className="shrink-0 w-4 h-4" />
-        <div className="ms-3 text-sm font-medium">
+        <div className={`${typographyClassNames['heading-01']} ms-3`}>
           Provide the specific knowledge your assistant will use to deliver
           accurate and relevant answers.
         </div>
@@ -156,7 +160,7 @@ const ConfigureAssistantKnowledge: FC<{ assistantId: string }> = ({
                 key={`knolwedge-card-${idx}`}
                 knowledgeOptions={[
                   {
-                    option: 'Update knowledge',
+                    label: 'Update knowledge',
                     onActionClick: () => {
                       navigation.goToEditAssistantKnowledge(
                         assistantId,
@@ -165,11 +169,8 @@ const ConfigureAssistantKnowledge: FC<{ assistantId: string }> = ({
                     },
                   },
                   {
-                    option: (
-                      <span className="text-support-error">
-                        Delete knowledge
-                      </span>
-                    ),
+                    label: 'Delete knowledge',
+                    kind: 'danger',
                     onActionClick: () => {
                       showDialog(() => {
                         deleteAssistantKnowledge(assistantId, itm.getId());

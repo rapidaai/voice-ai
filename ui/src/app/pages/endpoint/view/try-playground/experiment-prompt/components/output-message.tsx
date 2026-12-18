@@ -1,7 +1,7 @@
 import { Metric } from '@rapidaai/react';
 import { InvokeResponse } from '@rapidaai/react';
 import { MarkdownViewer } from '@/app/components/ui/editor/markdown-viewer';
-import { Tab } from '@/app/components/ui/primitives';
+import { Tab, typographyClassNames } from '@/app/components/ui/primitives';
 import { ExecuteMessage } from '@/app/pages/endpoint/view/try-playground/experiment-prompt/components/execute-message';
 import { cn } from '@/utils';
 import { FC, useEffect, useState } from 'react';
@@ -60,7 +60,9 @@ export const OutputMessage: FC<{
   return (
     <div className={cn('flex min-h-0 flex-col bg-layer', className)}>
       <div className="border-b border-border-subtle bg-layer px-4 py-3">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+        <p
+          className={`${typographyClassNames['label-01']} uppercase text-muted`}
+        >
           Response
         </p>
       </div>
@@ -73,7 +75,10 @@ export const OutputMessage: FC<{
       />
       <Tab
         active="output"
-        className={cn('min-h-0 flex-1 bg-layer text-sm/6')}
+        className={cn(
+          'min-h-0 flex-1 bg-layer',
+          typographyClassNames['body-01'],
+        )}
         tabs={[
           {
             label: 'output',
@@ -85,7 +90,9 @@ export const OutputMessage: FC<{
                       return <MarkdownViewer text={out.content} key={i} />;
                     })
                   ) : (
-                    <div className="w-full p-4 text-sm text-muted">
+                    <div
+                      className={`${typographyClassNames['body-01']} w-full p-4 text-muted`}
+                    >
                       Output will appear after execution.
                     </div>
                   )}
@@ -103,7 +110,9 @@ export const OutputMessage: FC<{
                     code={JSON.stringify(callerResponse.getMeta(), null, 2)}
                   />
                 ) : (
-                  <div className="w-full p-4 text-sm text-muted">
+                  <div
+                    className={`${typographyClassNames['body-01']} w-full p-4 text-muted`}
+                  >
                     Metadata will appear after execution.
                   </div>
                 )}
@@ -124,7 +133,9 @@ export const OutputMessage: FC<{
                     )}
                   />
                 ) : (
-                  <div className="w-full p-4 text-sm text-muted">
+                  <div
+                    className={`${typographyClassNames['body-01']} w-full p-4 text-muted`}
+                  >
                     Metrics will appear after execution.
                   </div>
                 )}

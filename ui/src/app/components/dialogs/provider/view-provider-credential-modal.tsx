@@ -21,16 +21,16 @@ import { Key, TrashCan } from '@carbon/icons-react';
 import { CopyButton } from '@/app/components/ui/primitives';
 import { EmptyState } from '@/app/components/ui/feedback';
 import { deleteProviderCredential } from '@/clients';
+import { Access, ConsoleAccess } from '@/access';
+import { CreateProviderCredentialDialog } from './create-provider-credential-modal';
 
 interface ViewProviderCredentialDialogProps extends ModalProps {
   currentProvider: RapidaProvider;
-  onSetupCredential: () => void;
 }
 
 export function ViewProviderCredentialDialog({
   currentProvider,
   modalOpen,
-  onSetupCredential,
   setModalOpen,
 }: ViewProviderCredentialDialogProps) {
   const { authId, projectId, token } = useCurrentCredential();
@@ -76,6 +76,47 @@ export function ViewProviderCredentialDialog({
     });
   };
 
+  const content = (
+    <ViewProviderCredentialContent
+      modalOpen={modalOpen}
+      setModalOpen={setModalOpen}
+      currentProvider={currentProvider}
+      credentials={currentProviderCredentials}
+      onDelete={onDelete}
+    />
+  );
+
+  return (
+    <Access
+      requirements={[ConsoleAccess.providerCredentials.create]}
+      fallback={content}
+    >
+      <ProviderCredentialSetupAction
+        modalOpen={modalOpen}
+        setModalOpen={setModalOpen}
+        currentProvider={currentProvider}
+        credentials={currentProviderCredentials}
+        onDelete={onDelete}
+      />
+    </Access>
+  );
+}
+
+interface ViewProviderCredentialContentProps extends ModalProps {
+  currentProvider: RapidaProvider;
+  credentials: VaultCredential[];
+  onDelete: (credentialId: string) => void;
+  onSetupCredential?: () => void;
+}
+
+function ViewProviderCredentialContent({
+  currentProvider,
+  credentials,
+  modalOpen,
+  onDelete,
+  onSetupCredential,
+  setModalOpen,
+}: ViewProviderCredentialContentProps) {
   return (
     <Modal open={modalOpen} onClose={() => setModalOpen(false)} size="sm">
       <ModalHeader
@@ -85,7 +126,7 @@ export function ViewProviderCredentialDialog({
       />
       <ModalBody>
         <ProviderCredentialList
-          credentials={currentProviderCredentials}
+          credentials={credentials}
           currentProvider={currentProvider}
           onDelete={onDelete}
           onSetupCredential={onSetupCredential}
@@ -100,11 +141,42 @@ export function ViewProviderCredentialDialog({
   );
 }
 
+function ProviderCredentialSetupAction({
+  currentProvider,
+  credentials,
+  modalOpen,
+  onDelete,
+  setModalOpen,
+}: ViewProviderCredentialContentProps) {
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+
+  return (
+    <>
+      <ViewProviderCredentialContent
+        modalOpen={modalOpen}
+        setModalOpen={setModalOpen}
+        currentProvider={currentProvider}
+        credentials={credentials}
+        onDelete={onDelete}
+        onSetupCredential={() => {
+          setModalOpen(false);
+          setIsCreateOpen(true);
+        }}
+      />
+      <CreateProviderCredentialDialog
+        modalOpen={isCreateOpen}
+        setModalOpen={setIsCreateOpen}
+        currentProvider={currentProvider.code}
+      />
+    </>
+  );
+}
+
 interface ProviderCredentialListProps {
   credentials: VaultCredential[];
   currentProvider: RapidaProvider;
   onDelete: (credentialId: string) => void;
-  onSetupCredential: () => void;
+  onSetupCredential?: () => void;
 }
 
 export function ProviderCredentialList({
@@ -119,7 +191,7 @@ export function ProviderCredentialList({
         icon={Key}
         title="No Credential"
         subtitle="No provider credential to display"
-        action="Setup Credential"
+        action={onSetupCredential ? 'Setup Credential' : undefined}
         onAction={onSetupCredential}
       />
     );
@@ -160,14 +232,16 @@ export function ProviderCredentialList({
                 </span>
               </div>
             </div>
-            <DangerButton
-              size="sm"
-              renderIcon={TrashCan}
-              className="opacity-0 group-hover:opacity-100 transition-opacity"
-              onClick={() => onDelete(credential.getId())}
-            >
-              Delete
-            </DangerButton>
+            <Access requirements={[ConsoleAccess.providerCredentials.revoke]}>
+              <DangerButton
+                size="sm"
+                renderIcon={TrashCan}
+                className="opacity-0 group-hover:opacity-100 transition-opacity"
+                onClick={() => onDelete(credential.getId())}
+              >
+                Delete
+              </DangerButton>
+            </Access>
           </div>
           <div className="flex items-center gap-3 border-t border-border-subtle px-4 py-2">
             <span className="shrink-0 text-xs font-medium text-muted">

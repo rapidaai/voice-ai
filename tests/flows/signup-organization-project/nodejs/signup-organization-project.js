@@ -34,9 +34,9 @@ async function main() {
   const registration = await RegisterUser(connection, email, password, name);
   requireSuccess(registration, "signup");
 
-  const registrationData = registration.getData();
-  const user = registrationData?.getUser();
-  const token = registrationData?.getToken();
+  const registrationAuthentication = registration.getAuthentication();
+  const user = registrationAuthentication?.getUser();
+  const token = registration.getToken();
   if (!user || user.getEmail() !== email || !token?.getToken()) {
     throw new Error("signup returned incomplete authentication data");
   }
@@ -70,13 +70,16 @@ async function main() {
 
   const authenticated = await AuthenticateUser(connection, email, password);
   requireSuccess(authenticated, "post-onboarding signin");
-  const authenticatedData = authenticated.getData();
+  const authenticatedData = authenticated.getAuthentication();
   const organizationID = organization.getData().getId();
   const projectID = project.getData().getId();
-  if (authenticatedData?.getOrganizationrole()?.getOrganizationid() !== organizationID) {
+  const authenticatedOrganization = authenticatedData
+    ?.getOrganizationsList()
+    .find((item) => item.getId() === organizationID);
+  if (!authenticatedOrganization) {
     throw new Error("signin did not return the created organization role");
   }
-  if (!authenticatedData.getProjectrolesList().some((role) => role.getProjectid() === projectID)) {
+  if (!authenticatedOrganization.getProjectsList().some((item) => item.getId() === projectID)) {
     throw new Error("signin did not return the created project role");
   }
 

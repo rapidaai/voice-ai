@@ -67,6 +67,55 @@ class RFCLayoutTests(unittest.TestCase):
 
         self.assertEqual(0, result.returncode, result.stderr)
 
+    def test_accepted_rfc_preserves_approval_detail(self):
+        text = self.accepted_rfc().replace(
+            "- Outcome: Approved", "- Outcome: Approved after one revision"
+        )
+        (self.rfc_root / "0017-example.md").write_text(text, encoding="utf-8")
+
+        result = self.run_validator()
+
+        self.assertEqual(0, result.returncode, result.stderr)
+
+    def test_rfc_superseded_before_acceptance_passes(self):
+        text = self.accepted_rfc()
+        text = text.replace("- Status: Accepted", "- Status: Superseded")
+        text = text.replace(
+            "- Approved by: Reviewer",
+            "- Approved by: N/A. Superseded before acceptance",
+        )
+        text = text.replace(
+            "- Outcome: Approved", "- Outcome: Superseded before acceptance"
+        )
+        (self.rfc_root / "0017-example.md").write_text(text, encoding="utf-8")
+
+        result = self.run_validator()
+
+        self.assertEqual(0, result.returncode, result.stderr)
+
+    def test_duplicate_rfc_number_is_rejected(self):
+        (self.rfc_root / "0017-first.md").write_text(
+            self.accepted_rfc(), encoding="utf-8"
+        )
+        (self.rfc_root / "0017-second.md").write_text(
+            self.accepted_rfc(), encoding="utf-8"
+        )
+
+        result = self.run_validator()
+
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("duplicate RFC number 0017", result.stderr)
+
+    def test_historical_duplicate_rfc_number_is_grandfathered(self):
+        for name in ("0016-first.md", "0016-second.md"):
+            (self.rfc_root / name).write_text(
+                "# RFC 0016: Historical\n\n- Status: Accepted\n", encoding="utf-8"
+            )
+
+        result = self.run_validator()
+
+        self.assertEqual(0, result.returncode, result.stderr)
+
     def test_accepted_rfc_rejects_blank_risk_rows(self):
         text = self.accepted_rfc().replace(
             "| Security and privacy | N/A: no change to this area |",

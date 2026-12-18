@@ -32,11 +32,15 @@ import {
   TableToolbarContent,
   TableToolbarSearch,
   Tag,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { AssistantConfiguration, Metadata } from '@rapidaai/react';
-import { Pagination } from '@/app/components/ui/primitives';
+import {
+  Pagination,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { TableSection } from '@/app/components/layout/sections/table-section';
 import { AssistantSettingsShellHeader } from '@/app/pages/assistant/components/settings-shell-header';
+import { Access, ConsoleAccess } from '@/access';
 
 export function ConfigureAssistantTelemetryPage() {
   const { assistantId } = useParams();
@@ -197,45 +201,53 @@ const ConfigureAssistantTelemetry: FC<{ assistantId: string }> = ({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-surface">
-      <ComposedModal
-        open={Boolean(pendingTelemetryAction)}
-        onClose={() => setPendingTelemetryAction(null)}
-        size="sm"
-        danger={pendingTelemetryAction?.kind !== 'enable'}
+      <Access
+        requirements={[
+          pendingTelemetryAction?.kind === 'delete'
+            ? ConsoleAccess.project.resources.delete
+            : ConsoleAccess.project.resources.update,
+        ]}
       >
-        <ModalHeader title={modalTitle} />
-        <ModalBody>
-          <p>{modalContent}</p>
-        </ModalBody>
-        <ModalFooter danger={pendingTelemetryAction?.kind !== 'enable'}>
-          <Button
-            kind="secondary"
-            size="md"
-            onClick={() => setPendingTelemetryAction(null)}
-          >
-            Cancel
-          </Button>
-          <Button
-            kind={
-              pendingTelemetryAction?.kind === 'enable' ? 'primary' : 'danger'
-            }
-            size="md"
-            onClick={() => {
-              if (!pendingTelemetryAction) return;
-              if (pendingTelemetryAction.kind === 'delete') {
-                deleteTelemetry(pendingTelemetryAction.telemetry.getId());
-                return;
+        <ComposedModal
+          open={Boolean(pendingTelemetryAction)}
+          onClose={() => setPendingTelemetryAction(null)}
+          size="sm"
+          danger={pendingTelemetryAction?.kind !== 'enable'}
+        >
+          <ModalHeader title={modalTitle} />
+          <ModalBody>
+            <p>{modalContent}</p>
+          </ModalBody>
+          <ModalFooter danger={pendingTelemetryAction?.kind !== 'enable'}>
+            <Button
+              kind="secondary"
+              size="md"
+              onClick={() => setPendingTelemetryAction(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              kind={
+                pendingTelemetryAction?.kind === 'enable' ? 'primary' : 'danger'
               }
-              updateTelemetryEnabled(
-                pendingTelemetryAction.telemetry,
-                pendingTelemetryAction.kind === 'enable',
-              );
-            }}
-          >
-            {modalPrimaryLabel}
-          </Button>
-        </ModalFooter>
-      </ComposedModal>
+              size="md"
+              onClick={() => {
+                if (!pendingTelemetryAction) return;
+                if (pendingTelemetryAction.kind === 'delete') {
+                  deleteTelemetry(pendingTelemetryAction.telemetry.getId());
+                  return;
+                }
+                updateTelemetryEnabled(
+                  pendingTelemetryAction.telemetry,
+                  pendingTelemetryAction.kind === 'enable',
+                );
+              }}
+            >
+              {modalPrimaryLabel}
+            </Button>
+          </ModalFooter>
+        </ComposedModal>
+      </Access>
 
       <AssistantSettingsShellHeader
         title="Telemetry"
@@ -246,6 +258,7 @@ const ConfigureAssistantTelemetry: FC<{ assistantId: string }> = ({
           label: 'Add telemetry',
           onClick: () => navigation.goToCreateAssistantTelemetry(assistantId),
         }}
+        primaryActionRequirements={[ConsoleAccess.project.resources.create]}
       />
 
       {isFetching ? (
@@ -290,53 +303,67 @@ const ConfigureAssistantTelemetry: FC<{ assistantId: string }> = ({
                         {...batchActionProps}
                         shouldShowBatchActions
                       >
-                        <TableBatchAction
-                          renderIcon={Edit}
-                          iconDescription="Edit"
-                          onClick={() => {
-                            navigation.goToEditAssistantTelemetry(
-                              assistantId,
-                              selectedTelemetry.getId(),
-                            );
-                            batchActionProps.onCancel();
-                          }}
+                        <Access
+                          requirements={[
+                            ConsoleAccess.project.resources.update,
+                          ]}
                         >
-                          Edit
-                        </TableBatchAction>
-                        <TableBatchAction
-                          renderIcon={Power}
-                          iconDescription={
-                            selectedTelemetry.getEnabled()
-                              ? 'Disable'
-                              : 'Enable'
-                          }
-                          onClick={() => {
-                            setPendingTelemetryAction({
-                              kind: selectedTelemetry.getEnabled()
-                                ? 'disable'
-                                : 'enable',
-                              telemetry: selectedTelemetry,
-                            });
-                            batchActionProps.onCancel();
-                          }}
+                          <>
+                            <TableBatchAction
+                              renderIcon={Edit}
+                              iconDescription="Edit"
+                              onClick={() => {
+                                navigation.goToEditAssistantTelemetry(
+                                  assistantId,
+                                  selectedTelemetry.getId(),
+                                );
+                                batchActionProps.onCancel();
+                              }}
+                            >
+                              Edit
+                            </TableBatchAction>
+                            <TableBatchAction
+                              renderIcon={Power}
+                              iconDescription={
+                                selectedTelemetry.getEnabled()
+                                  ? 'Disable'
+                                  : 'Enable'
+                              }
+                              onClick={() => {
+                                setPendingTelemetryAction({
+                                  kind: selectedTelemetry.getEnabled()
+                                    ? 'disable'
+                                    : 'enable',
+                                  telemetry: selectedTelemetry,
+                                });
+                                batchActionProps.onCancel();
+                              }}
+                            >
+                              {selectedTelemetry.getEnabled()
+                                ? 'Disable'
+                                : 'Enable'}
+                            </TableBatchAction>
+                          </>
+                        </Access>
+                        <Access
+                          requirements={[
+                            ConsoleAccess.project.resources.delete,
+                          ]}
                         >
-                          {selectedTelemetry.getEnabled()
-                            ? 'Disable'
-                            : 'Enable'}
-                        </TableBatchAction>
-                        <TableBatchAction
-                          renderIcon={TrashCan}
-                          iconDescription="Delete"
-                          onClick={() => {
-                            setPendingTelemetryAction({
-                              kind: 'delete',
-                              telemetry: selectedTelemetry,
-                            });
-                            batchActionProps.onCancel();
-                          }}
-                        >
-                          Delete
-                        </TableBatchAction>
+                          <TableBatchAction
+                            renderIcon={TrashCan}
+                            iconDescription="Delete"
+                            onClick={() => {
+                              setPendingTelemetryAction({
+                                kind: 'delete',
+                                telemetry: selectedTelemetry,
+                              });
+                              batchActionProps.onCancel();
+                            }}
+                          >
+                            Delete
+                          </TableBatchAction>
+                        </Access>
                       </TableBatchActions>
                     )}
                     <TableToolbarContent>
@@ -380,19 +407,27 @@ const ConfigureAssistantTelemetry: FC<{ assistantId: string }> = ({
                               <TableSelectRow
                                 {...getSelectionProps({ row: tableRow })}
                               />
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 {providerName}
                               </TableCell>
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 <Tag type="blue" size="sm">
                                   {telemetry.getConfigurationtype() ||
                                     'telemetry'}
                                 </Tag>
                               </TableCell>
-                              <TableCell className="text-sm">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']}`}
+                              >
                                 {getTelemetryTarget(telemetry)}
                               </TableCell>
-                              <TableCell className="text-sm whitespace-nowrap">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                              >
                                 <CarbonShapeIndicator
                                   kind={
                                     telemetry.getEnabled() ? 'stable' : 'draft'
@@ -405,7 +440,9 @@ const ConfigureAssistantTelemetry: FC<{ assistantId: string }> = ({
                                   textSize={14}
                                 />
                               </TableCell>
-                              <TableCell className="text-[13px] whitespace-nowrap">
+                              <TableCell
+                                className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                              >
                                 {telemetry.getCreateddate()
                                   ? toHumanReadableDateTime(
                                       telemetry.getCreateddate()!,

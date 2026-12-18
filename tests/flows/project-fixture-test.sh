@@ -84,6 +84,7 @@ grep -Fqx 'web_db' "$database_calls"
 : > "$psql_calls"
 FLOW_FAIL_ENDPOINT=false
 export FLOW_TOKEN='fixture-test-token'
+export FLOW_API_KEY='fixture-test-project-key'
 export FLOW_ORGANIZATION_DESCRIPTION='Custom organization fixture'
 export FLOW_PROJECT_DESCRIPTION='Custom project fixture'
 seed_project_fixture
@@ -91,5 +92,14 @@ seed_project_fixture
 [[ $(grep -Fc 'project_description=Custom project fixture' "$psql_calls") -eq 2 ]]
 [[ $(grep -Fc ":'organization_description'" "$psql_calls") -eq 2 ]]
 [[ $(grep -Fc ":'project_description'" "$psql_calls") -eq 2 ]]
+
+: > "$psql_calls"
+seed_project_api_key_fixture observer_client 9902001 \
+  'Fixture observer key' 'fixture-test-observer-key'
+grep -Fq 'api_key_id=9902001' "$psql_calls"
+grep -Fq 'api_key_name=Fixture observer key' "$psql_calls"
+grep -Fq 'api_key=fixture-test-observer-key' "$psql_calls"
+grep -Fq 'role_key=observer_client' "$psql_calls"
+[[ "$FLOW_API_KEY" == 'fixture-test-project-key' ]]
 
 printf 'Project fixture regression tests passed\n'

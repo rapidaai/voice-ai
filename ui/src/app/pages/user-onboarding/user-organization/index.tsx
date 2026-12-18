@@ -1,6 +1,6 @@
 import { useCallback, useContext, useState } from 'react';
 import type { CreateOrganizationResponse, ServiceError } from '@rapidaai/react';
-import { SelectItem } from '@carbon/react';
+import { SelectItem } from '@/app/components/ui/primitives/carbon';
 import { ArrowRight } from '@carbon/icons-react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';

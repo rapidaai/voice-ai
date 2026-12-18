@@ -5,14 +5,18 @@ import {
   Select as CarbonSelect,
   SelectItem,
   Slider,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import toast from 'react-hot-toast/headless';
 
 import { useCurrentCredential } from '@/hooks/use-credential';
 import { useGlobalNavigation } from '@/hooks/use-global-navigator';
 import { useConfirmDialog } from '@/app/pages/assistant/actions/hooks/use-confirmation';
 import { Notification } from '@/app/components/ui/feedback';
-import { PrimaryButton, SecondaryButton } from '@/app/components/ui/primitives';
+import {
+  PrimaryButton,
+  SecondaryButton,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { InputGroup } from '@/app/components/ui/primitives';
 import { APiStringHeader } from '@/app/components/domain/external-api/api-header';
 import {
@@ -25,6 +29,7 @@ import {
 } from '@/app/components/domain/tools/common';
 import { SourceConditionRule } from '@/app/components/domain/conditions/source-condition-rule';
 import { Stack, TextInput } from '@/app/components/ui/primitives';
+import { CreateFullPageHeader } from '@/app/components/ui/composites';
 
 import {
   AUTH_KEY_OPTIONS_BY_TYPE,
@@ -348,14 +353,12 @@ const AuthenticationFormBase: FC<SharedAuthenticationFormProps> = ({
     <>
       <ConfirmDialogComponent />
       <div className="flex flex-col flex-1 min-h-0 bg-surface ">
-        <header className="px-4 pt-8 pb-6 border-b border-border-subtle ">
-          <h1 className="text-xl font-semibold text-foreground leading-tight">
-            {hasAuthentication ? 'Edit Authentication' : 'Add Authentication'}
-          </h1>
-          <p className="text-sm text-muted mt-1.5 leading-relaxed">
-            Configure the authentication for your assistant.
-          </p>
-        </header>
+        <CreateFullPageHeader
+          title={
+            hasAuthentication ? 'Edit Authentication' : 'Add Authentication'
+          }
+          description="Configure the authentication for your assistant."
+        />
 
         <div className="flex-1 min-h-0 overflow-auto">
           <InputGroup title="Condition">
@@ -435,7 +438,9 @@ const AuthenticationFormBase: FC<SharedAuthenticationFormProps> = ({
               </div>
 
               <div>
-                <p className="text-xs font-medium mb-2">Headers</p>
+                <p className={`${typographyClassNames['label-01']} mb-2`}>
+                  Headers
+                </p>
                 <APiStringHeader
                   headerValue={headers}
                   setHeaderValue={value => {

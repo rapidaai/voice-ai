@@ -5,6 +5,11 @@ import '@testing-library/jest-dom';
 import { AssistantPage } from '@/app/pages/assistant/listing';
 import { EndpointPage } from '@/app/pages/endpoint/listing';
 
+jest.mock('@/access', () => ({
+  ...jest.requireActual('@/access/console-access'),
+  Access: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
 const mockNavigate = jest.fn();
 const mockShowLoader = jest.fn();
 const mockHideLoader = jest.fn();
@@ -106,16 +111,20 @@ describe('deployment listing page headers', () => {
 
     const pageHeader = container.querySelector('[data-page-header]');
     expect(pageHeader).not.toBeNull();
+    expect(pageHeader).toHaveClass('border-b');
+    expect(
+      container.querySelector('[data-page-header-content]'),
+    ).not.toHaveClass('mx-auto', 'max-w-[1200px]');
     expect(
       within(pageHeader as HTMLElement).getByRole('heading', {
         name: 'Assistants',
       }),
-    ).toBeInTheDocument();
+    ).toHaveClass('text-[1.25rem]', 'leading-[1.75rem]', 'font-normal');
     expect(
       within(pageHeader as HTMLElement).getByText(
         'Create and manage assistants, versions, deployments, and connected experiences across your workspace.',
       ),
-    ).toBeInTheDocument();
+    ).toHaveClass('text-muted');
     expect(within(pageHeader as HTMLElement).getByText('0 of 0')).toBeVisible();
     expect(
       within(pageHeader as HTMLElement).getByRole('button', {

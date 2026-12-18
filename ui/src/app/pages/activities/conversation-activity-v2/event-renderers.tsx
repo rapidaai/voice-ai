@@ -1,7 +1,9 @@
 import type { FC } from 'react';
-import { Tag } from '@carbon/react';
+import { Tag } from '@/app/components/ui/primitives/carbon';
 import type { TimelineDocument } from './types';
 import { getDocumentComponent } from './utils';
+
+import { typographyClassNames } from '@/app/components/ui/primitives';
 
 type EventChip = {
   label: string;
@@ -63,16 +65,22 @@ const EventInspectorDisplay: FC<
         ))}
       </div>
       {occurredAtLabel && (
-        <span className="ml-auto whitespace-nowrap font-mono text-xs text-muted">
+        <span
+          className={`${typographyClassNames['code-01']} ml-auto whitespace-nowrap text-muted`}
+        >
           {occurredAtLabel}
         </span>
       )}
     </div>
-    <p className="truncate font-mono text-sm text-foreground ">
+    <p
+      className={`${typographyClassNames['code-02']} truncate text-foreground`}
+    >
       {display.primary}
     </p>
     {display.secondary && (
-      <p className="mt-1 truncate font-mono text-xs text-muted">
+      <p
+        className={`${typographyClassNames['code-01']} mt-1 truncate text-muted`}
+      >
         {display.secondary}
       </p>
     )}
@@ -601,19 +609,23 @@ const GenericEventInspector: FC<EventRendererProps> = ({
       <Tag type="cool-gray">{getDocumentComponent(document)}</Tag>
       <Tag type="blue">{document.scope}</Tag>
       {occurredAtLabel && (
-        <span className="ml-auto whitespace-nowrap font-mono text-xs text-muted">
+        <span
+          className={`${typographyClassNames['code-01']} ml-auto whitespace-nowrap text-muted`}
+        >
           {occurredAtLabel}
         </span>
       )}
     </div>
-    <p className="truncate font-mono text-sm text-foreground ">
+    <p
+      className={`${typographyClassNames['code-02']} truncate text-foreground`}
+    >
       {document.title || document.name}
     </p>
   </>
 );
 
 const GenericEventMainTable: FC<EventRendererProps> = ({ document }) => (
-  <p className="truncate font-mono text-[13px]">
+  <p className={`${typographyClassNames['code-02']} truncate`}>
     [{getDocumentComponent(document)}] {document.title || document.name}
   </p>
 );
@@ -637,7 +649,9 @@ const SttEventMainTable: FC<EventRendererProps> = ({ document }) => {
   const display = getSttEventDisplay(document);
 
   return (
-    <p className="truncate font-mono text-[13px] text-foreground ">
+    <p
+      className={`${typographyClassNames['code-02']} truncate text-foreground`}
+    >
       {display.primary}
     </p>
   );
@@ -662,7 +676,9 @@ const VadEventMainTable: FC<EventRendererProps> = ({ document }) => {
   const display = getVadEventDisplay(document);
 
   return (
-    <p className="truncate font-mono text-[13px] text-foreground ">
+    <p
+      className={`${typographyClassNames['code-02']} truncate text-foreground`}
+    >
       {display.primary}
     </p>
   );
@@ -687,7 +703,9 @@ const EosEventMainTable: FC<EventRendererProps> = ({ document }) => {
   const display = getEosEventDisplay(document);
 
   return (
-    <p className="truncate font-mono text-[13px] text-foreground ">
+    <p
+      className={`${typographyClassNames['code-02']} truncate text-foreground`}
+    >
       {display.primary}
     </p>
   );
@@ -710,16 +728,22 @@ const TtsEventInspector: FC<EventRendererProps> = ({
           ))}
         </div>
         {occurredAtLabel && (
-          <span className="ml-auto whitespace-nowrap font-mono text-xs text-muted">
+          <span
+            className={`${typographyClassNames['code-01']} ml-auto whitespace-nowrap text-muted`}
+          >
             {occurredAtLabel}
           </span>
         )}
       </div>
-      <p className="whitespace-pre-wrap break-words font-mono text-sm text-foreground ">
+      <p
+        className={`${typographyClassNames['code-02']} whitespace-pre-wrap break-words text-foreground`}
+      >
         {display.primary}
       </p>
       {display.secondary && (
-        <p className="mt-1 truncate font-mono text-xs text-muted">
+        <p
+          className={`${typographyClassNames['code-01']} mt-1 truncate text-muted`}
+        >
           {display.secondary}
         </p>
       )}
@@ -731,7 +755,9 @@ const TtsEventMainTable: FC<EventRendererProps> = ({ document }) => {
   const display = getTtsEventDisplay(document);
 
   return (
-    <p className="truncate font-mono text-[13px] text-foreground ">
+    <p
+      className={`${typographyClassNames['code-02']} truncate text-foreground`}
+    >
       {display.primary}
     </p>
   );
@@ -754,16 +780,22 @@ const AgentEventInspector: FC<EventRendererProps> = ({
           ))}
         </div>
         {occurredAtLabel && (
-          <span className="ml-auto whitespace-nowrap font-mono text-xs text-muted">
+          <span
+            className={`${typographyClassNames['code-01']} ml-auto whitespace-nowrap text-muted`}
+          >
             {occurredAtLabel}
           </span>
         )}
       </div>
-      <p className="whitespace-pre-wrap break-words font-mono text-sm text-foreground ">
+      <p
+        className={`${typographyClassNames['code-02']} whitespace-pre-wrap break-words text-foreground`}
+      >
         {display.primary}
       </p>
       {display.secondary && (
-        <p className="mt-1 truncate font-mono text-xs text-muted">
+        <p
+          className={`${typographyClassNames['code-01']} mt-1 truncate text-muted`}
+        >
           {display.secondary}
         </p>
       )}
@@ -775,7 +807,9 @@ const AgentEventMainTable: FC<EventRendererProps> = ({ document }) => {
   const display = getAgentEventDisplay(document);
 
   return (
-    <p className="truncate font-mono text-[13px] text-foreground ">
+    <p
+      className={`${typographyClassNames['code-02']} truncate text-foreground`}
+    >
       {display.primary}
     </p>
   );
@@ -799,7 +833,9 @@ const TurnEventMainTable: FC<EventRendererProps> = ({ document }) => {
   const display = getTurnEventDisplay(document);
 
   return (
-    <p className="truncate font-mono text-[13px] text-foreground ">
+    <p
+      className={`${typographyClassNames['code-02']} truncate text-foreground`}
+    >
       {display.primary}
       {display.secondary ? ` ${display.secondary}` : ''}
     </p>

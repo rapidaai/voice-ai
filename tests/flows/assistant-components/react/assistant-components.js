@@ -1,4 +1,5 @@
 require("../../react-environment");
+const { projectCredentialAuth } = require("../../project-credential-auth");
 
 const {
   ConnectionConfig,
@@ -115,6 +116,25 @@ function callbackCall(invoke) {
   });
 }
 
+async function expectAccessDenied(action, invoke) {
+  let observedError;
+  try {
+    await invoke();
+  } catch (error) {
+    observedError = error;
+  }
+  if (!observedError) throw new Error(`${action} unexpectedly succeeded`);
+  if (
+    observedError.code !== 7 ||
+    !observedError.message.includes("Access denied")
+  ) {
+    throw new Error(
+      `${action} returned ${observedError.code}: ${observedError.message}`,
+      { cause: observedError },
+    );
+  }
+}
+
 function optionValue(options, key) {
   return options.find((option) => option.getKey() === key)?.getValue();
 }
@@ -176,7 +196,7 @@ function assertTool(tool, expected) {
   }
 }
 
-async function runToolLifecycle(connection, assistantID, auth) {
+async function runToolLifecycle(connection, assistantID, auth, observerAuth) {
   const initialName = "ci_react_tool";
   const initialDescription = "CI React assistant tool";
   const updatedName = "ci_react_tool_updated";
@@ -192,7 +212,7 @@ async function runToolLifecycle(connection, assistantID, auth) {
     metadata("tool.parameters", '{"tool.query":"query"}'),
   ];
 
-  const createResponse = await callbackCall((callback) =>
+  const createTool = (toolAuth) => callbackCall((callback) =>
     CreateAssistantTool(
       connection,
       assistantID,
@@ -202,9 +222,13 @@ async function runToolLifecycle(connection, assistantID, auth) {
       "endpoint",
       initialOptions,
       callback,
-      auth,
+      toolAuth,
     ),
   );
+  await expectAccessDenied("observer tool creation", () =>
+    createTool(observerAuth),
+  );
+  const createResponse = await createTool(auth);
   requireSuccess(createResponse, "tool creation");
   const toolID = createResponse.getData()?.getId();
   if (!toolID) {
@@ -240,7 +264,7 @@ async function runToolLifecycle(connection, assistantID, auth) {
     throw new Error("tool list omitted the created tool");
   }
 
-  const updateResponse = await callbackCall((callback) =>
+  const updateTool = (toolAuth) => callbackCall((callback) =>
     UpdateAssistantTool(
       connection,
       assistantID,
@@ -254,9 +278,13 @@ async function runToolLifecycle(connection, assistantID, auth) {
         metadata("tool.parameters", '{"tool.query":"query"}'),
       ],
       callback,
-      auth,
+      toolAuth,
     ),
   );
+  await expectAccessDenied("observer tool update", () =>
+    updateTool(observerAuth),
+  );
+  const updateResponse = await updateTool(auth);
   requireSuccess(updateResponse, "tool update");
 
   const updatedGetResponse = await callbackCall((callback) =>
@@ -272,6 +300,17 @@ async function runToolLifecycle(connection, assistantID, auth) {
     action: "updated tool lookup",
   });
 
+  await expectAccessDenied("observer tool deletion", () =>
+    callbackCall((callback) =>
+      DeleteAssistantTool(
+        connection,
+        assistantID,
+        toolID,
+        callback,
+        observerAuth,
+      ),
+    ),
+  );
   const deleteResponse = await callbackCall((callback) =>
     DeleteAssistantTool(connection, assistantID, toolID, callback, auth),
   );
@@ -348,7 +387,20 @@ function configurationListRequest(assistantID, spec) {
   return request;
 }
 
-async function runConfigurationLifecycle(connection, assistantID, auth, spec) {
+async function runConfigurationLifecycle(
+  connection,
+  assistantID,
+  auth,
+  observerAuth,
+  spec,
+) {
+  await expectAccessDenied(`observer ${spec.type} configuration creation`, () =>
+    CreateAssistantConfiguration(
+      connection,
+      createConfigurationRequest(assistantID, spec),
+      observerAuth,
+    ),
+  );
   const createResponse = await CreateAssistantConfiguration(
     connection,
     createConfigurationRequest(assistantID, spec),
@@ -401,6 +453,13 @@ async function runConfigurationLifecycle(connection, assistantID, auth, spec) {
     throw new Error(`${spec.type} configuration list omitted the created item`);
   }
 
+  await expectAccessDenied(`observer ${spec.type} configuration update`, () =>
+    UpdateAssistantConfiguration(
+      connection,
+      updateConfigurationRequest(assistantID, configurationID, spec),
+      observerAuth,
+    ),
+  );
   const updateResponse = await UpdateAssistantConfiguration(
     connection,
     updateConfigurationRequest(assistantID, configurationID, spec),
@@ -434,6 +493,9 @@ async function runConfigurationLifecycle(connection, assistantID, auth, spec) {
   const deleteRequest = new DeleteAssistantConfigurationRequest();
   deleteRequest.setId(configurationID);
   deleteRequest.setAssistantid(assistantID);
+  await expectAccessDenied(`observer ${spec.type} configuration deletion`, () =>
+    DeleteAssistantConfiguration(connection, deleteRequest, observerAuth),
+  );
   const deleteResponse = await DeleteAssistantConfiguration(
     connection,
     deleteRequest,
@@ -464,11 +526,21 @@ async function main() {
     process.env.FLOW_SDK_DEBUG === "true",
   );
   const auth = personalToken();
+  const observerAuth = projectCredentialAuth(
+    ConnectionConfig,
+    requireValue("FLOW_OBSERVER_API_KEY"),
+  );
   const assistantID = await createAssistant(connection, auth);
 
-  await runToolLifecycle(connection, assistantID, auth);
+  await runToolLifecycle(connection, assistantID, auth, observerAuth);
   for (const spec of configurationSpecs) {
-    await runConfigurationLifecycle(connection, assistantID, auth, spec);
+    await runConfigurationLifecycle(
+      connection,
+      assistantID,
+      auth,
+      observerAuth,
+      spec,
+    );
   }
 
   console.log("React SDK assistant components flow passed");
