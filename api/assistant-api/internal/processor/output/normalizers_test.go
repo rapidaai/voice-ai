@@ -12,6 +12,7 @@ import (
 	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // =============================================================================
@@ -194,6 +195,26 @@ func TestTimeProcessor(t *testing.T) {
 			expected: "From 9:00 AM to 5:00 PM",
 		},
 		{
+			name:     "afternoon time that has PM",
+			input:    "Your appointment is at 3:30 PM.",
+			expected: "Your appointment is at 3:30 PM.",
+		},
+		{
+			name:     "midnight time that has AM",
+			input:    "Closes at 12:15am",
+			expected: "Closes at 12:15am",
+		},
+		{
+			name:     "dotted and non-breaking forms",
+			input:    "Open 9:00 a.m. to 5:00\u202fp.m.",
+			expected: "Open 9:00 a.m. to 5:00\u202fp.m.",
+		},
+		{
+			name:     "word after the time that starts with a or p",
+			input:    "At 14:30 a man called, at 15:00 people left",
+			expected: "At 2:30 PM a man called, at 3:00 PM people left",
+		},
+		{
 			name:     "no time in text",
 			input:    "No time here",
 			expected: "No time here",
@@ -254,7 +275,27 @@ func TestNumberToWordProcessor(t *testing.T) {
 		{
 			name:     "zero",
 			input:    "Score is 0",
-			expected: "Score is ", // BUG: returns empty string for 0
+			expected: "Score is zero",
+		},
+		{
+			name:     "decimal unchanged",
+			input:    "Rated 3.5 by 12 people",
+			expected: "Rated 3.5 by twelve people",
+		},
+		{
+			name:     "grouped number unchanged",
+			input:    "We have 10,000 users",
+			expected: "We have 10,000 users",
+		},
+		{
+			name:     "clock time unchanged",
+			input:    "Room 5 at 3:05 PM or 10:00 AM",
+			expected: "Room five at 3:05 PM or 10:00 AM",
+		},
+		{
+			name:     "numbers before punctuation",
+			input:    "Pick 1, 2, or 3.",
+			expected: "Pick one, two, or three.",
 		},
 		{
 			name:     "multiple numbers",
@@ -951,17 +992,23 @@ func TestNilSafeProcessors(t *testing.T) {
 // Specific Bug Reproduction Tests
 // =============================================================================
 
+func TestBuildProcessorPipelineAcceptsConsoleNumberOption(t *testing.T) {
+	logger, _ := commons.NewApplicationLogger()
+	n := &outputProcessor{logger: logger}
+
+	// "numeral" is the name the console saves for the number dictionary.
+	processors := n.buildProcessorPipeline([]string{"time", "numeral"})
+	require.Len(t, processors, 2)
+
+	text := "You have 0 messages and a call at 15:05."
+	for _, processor := range processors {
+		text = processor.Process(text)
+	}
+	assert.Equal(t, "You have zero messages and a call at 3:05 PM.", text)
+}
+
 func TestKnownIssues(t *testing.T) {
 	logger, _ := commons.NewApplicationLogger()
-
-	t.Run("number_to_word_zero_returns_empty", func(t *testing.T) {
-		processor := NewNumberToWordProcessor(logger)
-		// This is a known bug - 0 returns empty string
-		// Expected: "Count is zero"
-		// Actual: "Count is "
-		result := processor.Process("Count is 0")
-		assert.Equal(t, "Count is ", result)
-	})
 
 	t.Run("currency_without_cents_not_matched", func(t *testing.T) {
 		processor := NewCurrencyProcessor(logger)
