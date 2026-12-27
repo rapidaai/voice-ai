@@ -8,6 +8,7 @@ package internal_output_processors
 import (
 	"regexp"
 	"strconv"
+	"strings"
 
 	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
 	"github.com/rapidaai/pkg/commons"
@@ -21,12 +22,17 @@ type numberToWordProcessor struct {
 func NewNumberToWordProcessor(logger commons.Logger) internal_type.TextProcessor {
 	return &numberToWordProcessor{
 		logger: logger,
-		re:     regexp.MustCompile(`\b\d{1,2}\b`),
+		// The first alternative takes a decimal, a grouped number or a clock time as
+		// a whole, so that its digits are not read as separate numbers.
+		re: regexp.MustCompile(`\d+(?:[.,:]\d+)+|\b\d{1,2}\b`),
 	}
 }
 
 func (nwn *numberToWordProcessor) Process(s string) string {
 	return nwn.re.ReplaceAllStringFunc(s, func(match string) string {
+		if strings.ContainsAny(match, ".,:") {
+			return match
+		}
 		num, err := strconv.Atoi(match)
 		if err != nil {
 			nwn.logger.Warn("Failed to parse number", "error", err, "number", match)
@@ -41,7 +47,7 @@ func (nwn *numberToWordProcessor) numberToWord(num int) string {
 		return strconv.Itoa(num)
 	}
 
-	units := []string{"", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"}
+	units := []string{"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"}
 	teens := []string{"ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"}
 	tens := []string{"", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"}
 
