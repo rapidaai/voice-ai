@@ -10,7 +10,6 @@ import (
 	openai "github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
 
-	compatible "github.com/rapidaai/api/integration-api/internal/caller/custom_llm/openai_compatible"
 	openaicommon "github.com/rapidaai/api/integration-api/internal/caller/openai/common"
 	types "github.com/rapidaai/api/integration-api/internal/type"
 	"github.com/rapidaai/pkg/commons"
@@ -18,8 +17,12 @@ import (
 )
 
 const (
-	baseURL = "https://api.vachana.ai/v1"
-	model   = "evon-v3.5"
+	baseURL           = "https://api.vachana.ai/v1"
+	model             = "evon-v3.5"
+	chatRoleAssistant = "assistant"
+	chatRoleUser      = "user"
+	toolTypeFunction  = "function"
+	optionNone        = "none"
 )
 
 // Caller supports the chat and credential operations available for Evon.
@@ -30,31 +33,48 @@ type Caller interface {
 }
 
 type caller struct {
-	*compatible.Caller
+	logger      commons.Logger
+	credential  *protos.Credential
+	httpClient  *http.Client
 	completions openai.ChatCompletionService
 }
 
-// New uses the project's Gnani credential with the provider's chat endpoint.
-func New(logger commons.Logger, credential *protos.Credential) (Caller, error) {
+// NewChat creates a native Evon chat caller.
+func NewChat(logger commons.Logger, credential *protos.Credential) (types.Chat, error) {
 	return newCaller(logger, credential, baseURL)
 }
 
-func newCaller(logger commons.Logger, credential *protos.Credential, endpoint string) (Caller, error) {
+// NewChatStream creates a native Evon streaming caller.
+func NewChatStream(logger commons.Logger, credential *protos.Credential) (types.ChatStream, error) {
+	return newCaller(logger, credential, baseURL)
+}
+
+// NewVerifier creates an Evon credential verifier.
+func NewVerifier(logger commons.Logger, credential *protos.Credential) (types.Verifier, error) {
+	return newCaller(logger, credential, baseURL)
+}
+
+func newCaller(logger commons.Logger, credential *protos.Credential, endpoint string) (*caller, error) {
 	key, err := openaicommon.ResolveAPIKey(credential)
 	if err != nil {
 		return nil, err
 	}
+	transport := &http.Transport{Proxy: http.ProxyFromEnvironment, ForceAttemptHTTP2: true}
+	if defaultTransport, ok := http.DefaultTransport.(*http.Transport); ok {
+		transport = defaultTransport.Clone()
+	}
+	httpClient := &http.Client{Transport: transport, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+		return errors.New("gnani: refusing redirect from the chat endpoint")
+	}}
 	completions := openai.NewChatCompletionService(
 		option.WithBaseURL(endpoint),
-		option.WithHTTPClient(&http.Client{CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return errors.New("gnani: refusing redirect from the chat endpoint")
-		}}),
+		option.WithHTTPClient(httpClient),
 		option.WithAPIKey(key),
 		option.WithMaxRetries(0),
 		option.WithRequestTimeout(time.Minute),
 	)
 	return &caller{
-		Caller:      compatible.NewCaller(logger, credential, completions, prepareRequest),
+		logger: logger, credential: credential, httpClient: httpClient,
 		completions: completions,
 	}, nil
 }
@@ -66,7 +86,7 @@ func prepareRequest(request *openai.ChatCompletionNewParams) {
 		request.Model = model
 	}
 	if request.ReasoningEffort == "" {
-		request.ReasoningEffort = "none"
+		request.ReasoningEffort = optionNone
 	}
 }
 
@@ -76,7 +96,7 @@ func (c *caller) CredentialVerifier(ctx context.Context, _ *types.CredentialVeri
 		Model:           model,
 		Messages:        []openai.ChatCompletionMessageParamUnion{openai.UserMessage("Reply OK.")},
 		MaxTokens:       openai.Int(1),
-		ReasoningEffort: "none",
+		ReasoningEffort: optionNone,
 	})
 	return nil, err
 }

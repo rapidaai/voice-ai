@@ -80,7 +80,7 @@ func GetChat(
 ) (internal_types.Chat, error) {
 	switch IntegrationProvider(provider) {
 	case GNANI:
-		return gnani.New(logger, credential)
+		return gnani.NewChat(logger, credential)
 	case OPENAI:
 		return internal_openai_callers.NewChat(logger, credential, connectionOptions)
 	case AZURE:
@@ -112,7 +112,7 @@ func GetChatStream(
 ) (internal_types.ChatStream, error) {
 	switch IntegrationProvider(provider) {
 	case GNANI:
-		return gnani.New(logger, credential)
+		return gnani.NewChatStream(logger, credential)
 	case OPENAI:
 		return internal_openai_callers.NewChatStream(logger, credential, connectionOptions)
 	case AZURE:
@@ -169,7 +169,7 @@ func GetRerankingCaller(logger commons.Logger, provider string, credential *prot
 func GetVerifier(logger commons.Logger, provider string, credential *protos.Credential) (internal_types.Verifier, error) {
 	switch IntegrationProvider(provider) {
 	case GNANI:
-		return gnani.New(logger, credential)
+		return gnani.NewVerifier(logger, credential)
 	case OPENAI:
 		return internal_openai_verify_credential.New(logger, credential), nil
 	case CUSTOM_LLM:

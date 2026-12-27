@@ -16,6 +16,7 @@ import (
 	pionwebrtc "github.com/pion/webrtc/v4"
 	internal_audio "github.com/rapidaai/api/assistant-api/internal/audio"
 	"github.com/rapidaai/api/assistant-api/internal/observability"
+	"github.com/rapidaai/pkg/utils"
 	"github.com/rapidaai/protos"
 )
 
@@ -63,7 +64,7 @@ const (
 	InputBufferThreshold       = InternalPCM16BytesPerMs * InputBufferThresholdMs
 
 	OutputPaceInterval             = OpusFrameDuration // milliseconds (20ms per frame)
-	OutputAudioQueueMaxFrames      = 4000
+	OutputAudioQueueMaxFrames      = 15000
 	PendingRemoteICECandidateLimit = 256
 )
 
@@ -113,10 +114,6 @@ const (
 	RTCPFractionLostDenominator = 256
 	RTCPCompactNTPUnitsPerSec   = 65536
 	RTCPPercentMultiplier       = 100
-	RTCPNTPUnixEpochOffset      = 2208988800
-	RTCPNTPFractionUnits        = 1 << 32
-	RTCPCompactNTPSecondsMask   = 0xFFFF
-	RTCPCompactNTPFractionShift = 16
 )
 
 // WebRTC event names and queue policy values.
@@ -480,7 +477,11 @@ func (s *SessionState) CanWritePacedAssistantFrame() bool {
 }
 
 func (s *SessionState) AddOutputAudioDroppedFrames(droppedFrames int) uint64 {
-	return s.outputAudioDroppedFrames.Add(uint64(droppedFrames))
+	count, err := utils.IntToUint64(droppedFrames)
+	if err != nil {
+		return s.outputAudioDroppedFrames.Load()
+	}
+	return s.outputAudioDroppedFrames.Add(count)
 }
 
 func (s *SessionState) OutputAudioDroppedFrames() uint64 {
@@ -823,7 +824,7 @@ func (s *MediaHealthState) RecordReceiverReport(
 		return
 	}
 
-	nowNTPCompact := CompactNTP(receivedAt)
+	nowNTPCompact := utils.TimeToCompactNTP(receivedAt)
 	roundTripUnits := nowNTPCompact - lastSenderReport - delaySinceLastSenderReport
 	s.LastReceiverReportRoundTripTimeMs = int64(roundTripUnits) * MillisecondsPerSecond / RTCPCompactNTPUnitsPerSec
 	s.LastReceiverReportRoundTripTimeUsable = true
@@ -864,13 +865,6 @@ func (s MediaHealthState) QualityState(now time.Time) string {
 		return QualityStateGood
 	}
 	return QualityStateExcellent
-}
-
-func CompactNTP(t time.Time) uint32 {
-	seconds := uint64(t.Unix()) + RTCPNTPUnixEpochOffset
-	fraction := uint64(t.Nanosecond()) * RTCPNTPFractionUnits / uint64(time.Second)
-	return uint32(seconds&RTCPCompactNTPSecondsMask)<<RTCPCompactNTPFractionShift |
-		uint32(fraction>>RTCPCompactNTPFractionShift)
 }
 
 // OutputAudioFrame stores assistant audio waiting for paced WebRTC delivery.

@@ -74,6 +74,7 @@ func (c *OpusCodec) Encode(pcm []byte) ([]byte, error) {
 	samples := c.encodeSamples[:numSamples]
 	for i := 0; i < numSamples; i++ {
 		sampleOffset := i * OpusPCMBytesPerSample
+		// #nosec G115, PCM16 decoding preserves the source two's-complement bits.
 		samples[i] = int16(binary.LittleEndian.Uint16(pcm[sampleOffset : sampleOffset+OpusPCMBytesPerSample]))
 	}
 	if cap(c.encodeOutput) < OpusEncoderOutputMaxBytes {
@@ -120,6 +121,7 @@ func (c *OpusCodec) Decode(encoded []byte) ([]byte, error) {
 	pcm := c.decodePCM[:pcmLen]
 	for i := 0; i < n; i++ {
 		sampleOffset := i * OpusPCMBytesPerSample
+		// #nosec G115, PCM16 encoding preserves the signed sample bits.
 		binary.LittleEndian.PutUint16(pcm[sampleOffset:sampleOffset+OpusPCMBytesPerSample], uint16(samples[i]))
 	}
 

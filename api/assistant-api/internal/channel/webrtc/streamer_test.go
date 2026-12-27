@@ -27,6 +27,7 @@ import (
 	"github.com/rapidaai/api/assistant-api/internal/observability/collectors/webhook"
 	"github.com/rapidaai/pkg/channel"
 	"github.com/rapidaai/pkg/commons"
+	"github.com/rapidaai/pkg/utils"
 	"github.com/rapidaai/protos"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -2240,7 +2241,7 @@ func TestMediaHealthState_RecordsReceiverReportRoundTripTime(t *testing.T) {
 	delayMs := int64(20)
 	roundTripMs := int64(80)
 	state := webrtc_internal.MediaHealthState{}
-	lastSenderReport := webrtc_internal.CompactNTP(now.Add(-time.Duration(delayMs+roundTripMs) * time.Millisecond))
+	lastSenderReport := utils.TimeToCompactNTP(now.Add(-time.Duration(delayMs+roundTripMs) * time.Millisecond))
 	delayUnits := uint32(delayMs * webrtc_internal.RTCPCompactNTPUnitsPerSec / webrtc_internal.MillisecondsPerSecond)
 
 	state.RecordReceiverReport(
