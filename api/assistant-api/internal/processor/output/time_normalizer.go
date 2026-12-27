@@ -21,12 +21,16 @@ type timeProcessor struct {
 func NewTimeProcessor(logger commons.Logger) internal_type.TextProcessor {
 	return &timeProcessor{
 		logger: logger,
-		re:     regexp.MustCompile(`(\d{1,2}):(\d{2})`),
+		// The optional last group is an AM or PM that the text already has.
+		re: regexp.MustCompile(`(?i)(\d{1,2}:\d{2})([\s\p{Zs}]*[ap]\.?[\s\p{Zs}]?m\b)?`),
 	}
 }
 
 func (tn *timeProcessor) Process(s string) string {
 	return tn.re.ReplaceAllStringFunc(s, func(match string) string {
+		if tn.re.FindStringSubmatch(match)[2] != "" {
+			return match
+		}
 		t, err := time.Parse("15:04", match)
 		if err != nil {
 			tn.logger.Warn("Failed to parse time", "error", err, "time", match)
