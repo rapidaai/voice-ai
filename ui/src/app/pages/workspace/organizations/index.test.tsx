@@ -807,16 +807,16 @@ describe('Organizations', () => {
     (getWorkspaceOrganization as jest.Mock).mockImplementation(() => undefined);
     const user = userEvent.setup();
     await renderPage();
-    await user.click(
-      within(screen.getByText('Acme').closest('li')!).getByRole('button', {
-        name: 'Actions',
-      }),
-    );
+    const acmeActions = within(
+      screen.getByText('Acme').closest('li')!,
+    ).getByRole('button', { name: 'Actions' });
+    await user.click(acmeActions);
     await user.click(
       screen.getByRole('menuitem', { name: 'Edit Contact Person' }),
     );
     const first = (getWorkspaceOrganization as jest.Mock).mock.calls[0][0];
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(acmeActions).toHaveFocus());
     await user.click(
       within(screen.getByText('Northwind').closest('li')!).getByRole('button', {
         name: 'Actions',
