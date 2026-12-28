@@ -8,10 +8,8 @@ import toast from 'react-hot-toast/headless';
 import { Helmet } from '@/app/components/app-shell/helmet';
 import { EmptyState } from '@/app/components/ui/feedback';
 import { AuthContext } from '@/context/auth-context';
-import {
-  PageHeader,
-  PageHeaderStickyToolbar,
-} from '@/app/components/layout/page-header';
+import { PageHeader } from '@/app/components/layout/page-header';
+import { pageContentBoundaryClassName } from '@/app/components/layout/page-content';
 import {
   ApiKey,
   Checkmark,
@@ -23,6 +21,8 @@ import {
 import {
   DataTable,
   DataTableSkeleton,
+  Link,
+  PasswordInput,
   Table,
   TableBody,
   TableCell,
@@ -31,25 +31,19 @@ import {
   TableRow,
   TableToolbar,
   TableToolbarContent,
-  Tag,
 } from '@/app/components/ui/primitives/carbon';
 import { toHumanReadableDateTime } from '@/utils/date';
-import { DocNoticeBlock } from '@/app/components/layout/container/message/notice-block/doc-notice-block';
+import { useDocumentationUrl } from '@/theme/documentation-url';
 import {
-  BaseCard,
-  CopyButton,
-  FieldSet,
-  FormLabel,
-  GhostButton,
+  Divider,
   IconOnlyButton,
   Pagination,
+  Tag,
   Text,
+  TextInput,
   typographyClassNames,
 } from '@/app/components/ui/primitives';
-import {
-  ScrollableTableSection,
-  TableSection,
-} from '@/app/components/layout/sections/table-section';
+import { TableSection } from '@/app/components/layout/sections/table-section';
 import { listProjectCredentials } from '@/clients';
 import {
   ProjectAPIKeyQuerySearch,
@@ -135,414 +129,481 @@ export function ProjectCredentialPage() {
     !error && rows.length === 0 && criteria.length === 0;
 
   return (
-    <div
+    <main
       data-page-scroll
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden bg-surface"
+      className="min-h-0 flex-1 overflow-auto bg-surface text-foreground"
     >
-      <Helmet title="Project API keys" />
-      <PageHeader
-        eyebrow={
-          <Text variant="label-01" className="text-primary">
-            Integrations
-          </Text>
-        }
-        title="Project API keys"
-        description="Manage API keys used by applications and tools to access this project."
-        contextualActions={
-          <Text variant="label-01" className="text-muted tabular-nums">
-            {credentials.length} of {totalItems}
-          </Text>
-        }
-        pageActions={
-          <Access requirements={[ConsoleAccess.projectAccessTokens.create]}>
-            {currentProject?.id ? (
-              <ProjectCredentialCreateAction
-                projectId={currentProject.id}
-                auth={{ organizationId, token, userId }}
-                variant="header"
-                onCreated={() => {
-                  setPage(1);
-                  setRefresh(value => value + 1);
-                }}
-              />
-            ) : null}
-          </Access>
-        }
-      />
-      {isLoading && !hasCompletedInitialLoad ? (
-        <TableSection className="min-h-0 overflow-hidden bg-surface">
-          <DataTableSkeleton
-            headers={projectAPIKeyHeaders}
-            columnCount={projectAPIKeyHeaders.length}
-            rowCount={5}
-            showHeader={false}
-            showToolbar
-            size="lg"
-            className="w-full"
-          />
-        </TableSection>
-      ) : (
-        <TableSection className="min-h-0 bg-surface">
-          <PageHeaderStickyToolbar>
-            <TableToolbar>
-              <TableToolbarContent className="flex-col items-stretch md:flex-row md:items-center">
-                <ProjectAPIKeyQuerySearch
-                  value={querySearchValue}
-                  onChange={setQuerySearchValue}
-                  onApply={nextCriteria => {
+      <div className="flex min-h-full flex-col">
+        <Helmet title="Project API keys" />
+        <PageHeader
+          className="border-b-0"
+          contentClassName={pageContentBoundaryClassName}
+          title="Project API keys"
+          description="Manage API keys used by applications and tools to access this project."
+          contextualActions={
+            <Text variant="label-01" className="text-muted tabular-nums">
+              {credentials.length} of {totalItems}
+            </Text>
+          }
+          pageActions={
+            <Access requirements={[ConsoleAccess.projectAccessTokens.create]}>
+              {currentProject?.id ? (
+                <ProjectCredentialCreateAction
+                  projectId={currentProject.id}
+                  auth={{ organizationId, token, userId }}
+                  variant="header"
+                  onCreated={() => {
                     setPage(1);
-                    setCriteria(nextCriteria);
+                    setRefresh(value => value + 1);
                   }}
                 />
-                <IconOnlyButton
-                  size="md"
-                  renderIcon={Renew}
-                  iconDescription="Refresh API keys"
-                  kind="ghost"
-                  tooltipPosition="bottom"
-                  onClick={() => setRefresh(value => value + 1)}
-                />
-              </TableToolbarContent>
-            </TableToolbar>
-          </PageHeaderStickyToolbar>
+              ) : null}
+            </Access>
+          }
+        />
+        <div className={`${pageContentBoundaryClassName} px-4 md:px-8`}>
+          <Divider />
+        </div>
+        <div
+          className={`${pageContentBoundaryClassName} flex min-w-0 flex-1 flex-col px-4 pt-4 md:px-8 md:pt-8`}
+        >
+          {isLoading && !hasCompletedInitialLoad ? (
+            <TableSection className="min-h-0 min-w-0 overflow-hidden bg-surface">
+              <DataTableSkeleton
+                headers={projectAPIKeyHeaders}
+                columnCount={projectAPIKeyHeaders.length}
+                rowCount={5}
+                showHeader={false}
+                showToolbar
+                size="lg"
+                className="w-full"
+              />
+            </TableSection>
+          ) : (
+            <TableSection className="min-h-0 min-w-0 bg-surface">
+              <TableToolbar>
+                <TableToolbarContent>
+                  <ProjectAPIKeyQuerySearch
+                    value={querySearchValue}
+                    onChange={setQuerySearchValue}
+                    onApply={nextCriteria => {
+                      setPage(1);
+                      setCriteria(nextCriteria);
+                    }}
+                  />
+                  <IconOnlyButton
+                    size="md"
+                    renderIcon={Renew}
+                    iconDescription="Refresh API keys"
+                    kind="ghost"
+                    tooltipPosition="bottom"
+                    onClick={() => setRefresh(value => value + 1)}
+                  />
+                </TableToolbarContent>
+              </TableToolbar>
 
-          <Access
-            requirements={[ConsoleAccess.projectAccessTokens.create]}
-            fallback={
-              showCreateEmptyState ? (
+              <Access
+                requirements={[ConsoleAccess.projectAccessTokens.create]}
+                fallback={
+                  showCreateEmptyState ? (
+                    <EmptyState
+                      icon={ApiKey}
+                      title="No project API keys"
+                      subtitle="No API keys are available for this project."
+                    />
+                  ) : null
+                }
+              >
+                {currentProject?.id ? (
+                  <ProjectCredentialCreateAction
+                    projectId={currentProject.id}
+                    auth={{ organizationId, token, userId }}
+                    variant="empty"
+                    showTrigger={showCreateEmptyState}
+                    onCreated={() => {
+                      setPage(1);
+                      setRefresh(value => value + 1);
+                    }}
+                  />
+                ) : null}
+              </Access>
+
+              {error && credentials.length === 0 ? (
                 <EmptyState
                   icon={ApiKey}
-                  title="No project API keys"
-                  subtitle="No API keys are available for this project."
+                  title="API keys could not be loaded"
+                  subtitle={error}
+                  action="Try again"
+                  actionIcon={Renew}
+                  onAction={() => setRefresh(value => value + 1)}
                 />
-              ) : null
-            }
-          >
-            {currentProject?.id ? (
-              <ProjectCredentialCreateAction
-                projectId={currentProject.id}
-                auth={{ organizationId, token, userId }}
-                variant="empty"
-                showTrigger={showCreateEmptyState}
-                onCreated={() => {
-                  setPage(1);
-                  setRefresh(value => value + 1);
-                }}
-              />
-            ) : null}
-          </Access>
-
-          {error && credentials.length === 0 ? (
-            <EmptyState
-              icon={ApiKey}
-              title="API keys could not be loaded"
-              subtitle={error}
-              action="Try again"
-              actionIcon={Renew}
-              onAction={() => setRefresh(value => value + 1)}
-            />
-          ) : rows.length === 0 && criteria.length > 0 ? (
-            <EmptyState icon={ApiKey} title="No API keys match your search." />
-          ) : rows.length === 0 ? null : (
-            <>
-              <ScrollableTableSection className="shrink-0">
-                <DataTable rows={rows} headers={projectAPIKeyHeaders}>
-                  {({
-                    rows: tableRows,
-                    headers,
-                    getHeaderProps,
-                    getRowProps,
-                    getTableProps,
-                  }) => (
-                    <Table {...getTableProps()} className="min-w-[60rem]">
-                      <TableHead>
-                        <TableRow>
-                          {headers.map(header => (
-                            <TableHeader
-                              {...getHeaderProps({ header })}
-                              key={header.key}
-                              className="whitespace-nowrap"
-                            >
-                              {header.header}
-                            </TableHeader>
-                          ))}
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {tableRows.map(row => {
-                          const credential = credentials.find(
-                            current => current.getId() === row.id,
-                          );
-                          if (!credential) return null;
-                          const isVisible = visibleCredentialIds.has(row.id);
-                          return (
-                            <TableRow {...getRowProps({ row })} key={row.id}>
-                              {row.cells.map(cell => (
-                                <TableCell
-                                  key={cell.id}
-                                  className={
-                                    typographyClassNames['body-compact-01']
-                                  }
+              ) : rows.length === 0 && criteria.length > 0 ? (
+                <EmptyState
+                  icon={ApiKey}
+                  title="No API keys match your search."
+                />
+              ) : rows.length === 0 ? null : (
+                <>
+                  <div className="min-w-0 shrink-0">
+                    <DataTable rows={rows} headers={projectAPIKeyHeaders}>
+                      {({
+                        rows: tableRows,
+                        headers,
+                        getHeaderProps,
+                        getRowProps,
+                        getTableProps,
+                      }) => (
+                        <Table
+                          {...getTableProps()}
+                          aria-label="Project API keys"
+                          tabIndex={0}
+                          className="min-w-[60rem]"
+                        >
+                          <TableHead>
+                            <TableRow>
+                              {headers.map(header => (
+                                <TableHeader
+                                  {...getHeaderProps({ header })}
+                                  key={header.key}
+                                  className="whitespace-nowrap"
                                 >
-                                  {cell.info.header === 'name' ? (
-                                    credential.getName()
-                                  ) : cell.info.header === 'apiKey' ? (
-                                    <div className="flex w-80 items-center gap-1">
-                                      <Text
-                                        as="code"
-                                        variant="code-02"
-                                        id={`project-api-key-${row.id}`}
-                                        className="w-64 shrink-0 truncate"
-                                      >
-                                        {isVisible
-                                          ? credential.getKey()
-                                          : `${credential.getKey().slice(0, 6)}${'•'.repeat(24)}`}
-                                      </Text>
-                                      <IconOnlyButton
-                                        renderIcon={isVisible ? ViewOff : View}
-                                        iconDescription={`${isVisible ? 'Hide' : 'Show'} ${credential.getName()} API key`}
-                                        aria-expanded={isVisible}
-                                        aria-controls={`project-api-key-${row.id}`}
-                                        kind="ghost"
-                                        size="sm"
-                                        className="!min-h-0 !shrink-0 !p-1"
-                                        onClick={() =>
-                                          setVisibleCredentialIds(current => {
-                                            const next = new Set(current);
-                                            if (next.has(row.id))
-                                              next.delete(row.id);
-                                            else next.add(row.id);
-                                            return next;
-                                          })
-                                        }
-                                      />
-                                      <IconOnlyButton
-                                        renderIcon={
-                                          copiedCredentialId === row.id
-                                            ? Checkmark
-                                            : Copy
-                                        }
-                                        iconDescription={`Copy ${credential.getName()} API key`}
-                                        kind="ghost"
-                                        size="sm"
-                                        className="!min-h-0 !shrink-0 !p-1"
-                                        onClick={async () => {
-                                          try {
-                                            await navigator.clipboard.writeText(
-                                              credential.getKey(),
-                                            );
-                                            setCopiedCredentialId(row.id);
-                                            window.setTimeout(
-                                              () =>
-                                                setCopiedCredentialId(
-                                                  current =>
-                                                    current === row.id
-                                                      ? null
-                                                      : current,
-                                                ),
-                                              2000,
-                                            );
-                                            toast.success('API key copied.');
-                                          } catch {
-                                            toast.error(
-                                              'API key could not be copied. Copy it manually after showing it.',
-                                            );
-                                          }
-                                        }}
-                                      />
-                                    </div>
-                                  ) : cell.info.header === 'role' ? (
-                                    <Tag size="sm" type="cool-gray">
-                                      {credential.getRolename()}
-                                    </Tag>
-                                  ) : cell.info.header === 'actions' ? (
-                                    <Access
-                                      requirements={[
-                                        ConsoleAccess.projectAccessTokens
-                                          .revoke,
-                                      ]}
-                                    >
-                                      {currentProject?.id ? (
-                                        <ProjectCredentialRevokeAction
-                                          credential={credential}
-                                          projectId={currentProject.id}
-                                          auth={{
-                                            organizationId,
-                                            token,
-                                            userId,
-                                          }}
-                                          page={page}
-                                          pageSize={pageSize}
-                                          criteria={criteria}
-                                          onRevoked={() => {
-                                            if (
-                                              credentials.length === 1 &&
-                                              page > 1
-                                            ) {
-                                              setPage(value => value - 1);
-                                            } else {
-                                              setRefresh(value => value + 1);
-                                            }
-                                          }}
-                                          onInventoryConfirmed={(
-                                            nextCredentials,
-                                            nextTotalItems,
-                                          ) => {
-                                            setCredentials(nextCredentials);
-                                            setTotalItems(nextTotalItems);
-                                          }}
-                                        />
-                                      ) : null}
-                                    </Access>
-                                  ) : (
-                                    cell.value
-                                  )}
-                                </TableCell>
+                                  {header.header}
+                                </TableHeader>
                               ))}
                             </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  )}
-                </DataTable>
-              </ScrollableTableSection>
-              <Pagination
-                sticky
-                page={page}
-                pageSize={pageSize}
-                pageSizes={[10, 25, 50, 100]}
-                totalItems={totalItems}
-                onChange={value => {
-                  setPage(value.page);
-                  setPageSize(value.pageSize);
-                }}
-              />
-            </>
+                          </TableHead>
+                          <TableBody>
+                            {tableRows.map(row => {
+                              const credential = credentials.find(
+                                current => current.getId() === row.id,
+                              );
+                              if (!credential) return null;
+                              const isVisible = visibleCredentialIds.has(
+                                row.id,
+                              );
+                              return (
+                                <TableRow
+                                  {...getRowProps({ row })}
+                                  key={row.id}
+                                >
+                                  {row.cells.map(cell => (
+                                    <TableCell
+                                      key={cell.id}
+                                      className={
+                                        typographyClassNames['body-compact-01']
+                                      }
+                                    >
+                                      {cell.info.header === 'name' ? (
+                                        credential.getName()
+                                      ) : cell.info.header === 'apiKey' ? (
+                                        <div className="flex w-80 items-center gap-1">
+                                          <Text
+                                            as="code"
+                                            variant="code-02"
+                                            id={`project-api-key-${row.id}`}
+                                            className="min-w-0 flex-1 truncate"
+                                          >
+                                            {isVisible
+                                              ? credential.getKey()
+                                              : `${credential.getKey().slice(0, 6)}${'•'.repeat(24)}`}
+                                          </Text>
+                                          <IconOnlyButton
+                                            renderIcon={
+                                              isVisible ? ViewOff : View
+                                            }
+                                            iconDescription={`${isVisible ? 'Hide' : 'Show'} ${credential.getName()} API key`}
+                                            aria-expanded={isVisible}
+                                            aria-controls={`project-api-key-${row.id}`}
+                                            kind="ghost"
+                                            size="sm"
+                                            onClick={() =>
+                                              setVisibleCredentialIds(
+                                                current => {
+                                                  const next = new Set(current);
+                                                  if (next.has(row.id))
+                                                    next.delete(row.id);
+                                                  else next.add(row.id);
+                                                  return next;
+                                                },
+                                              )
+                                            }
+                                          />
+                                          <IconOnlyButton
+                                            renderIcon={
+                                              copiedCredentialId === row.id
+                                                ? Checkmark
+                                                : Copy
+                                            }
+                                            iconDescription={`Copy ${credential.getName()} API key`}
+                                            kind="ghost"
+                                            size="sm"
+                                            onClick={async () => {
+                                              try {
+                                                await navigator.clipboard.writeText(
+                                                  credential.getKey(),
+                                                );
+                                                setCopiedCredentialId(row.id);
+                                                window.setTimeout(
+                                                  () =>
+                                                    setCopiedCredentialId(
+                                                      current =>
+                                                        current === row.id
+                                                          ? null
+                                                          : current,
+                                                    ),
+                                                  2000,
+                                                );
+                                                toast.success(
+                                                  'API key copied.',
+                                                );
+                                              } catch {
+                                                toast.error(
+                                                  'API key could not be copied. Copy it manually after showing it.',
+                                                );
+                                              }
+                                            }}
+                                          />
+                                        </div>
+                                      ) : cell.info.header === 'role' ? (
+                                        <Tag type="cool-gray">
+                                          {credential.getRolename()}
+                                        </Tag>
+                                      ) : cell.info.header === 'actions' ? (
+                                        <Access
+                                          requirements={[
+                                            ConsoleAccess.projectAccessTokens
+                                              .revoke,
+                                          ]}
+                                        >
+                                          {currentProject?.id ? (
+                                            <ProjectCredentialRevokeAction
+                                              credential={credential}
+                                              projectId={currentProject.id}
+                                              auth={{
+                                                organizationId,
+                                                token,
+                                                userId,
+                                              }}
+                                              page={page}
+                                              pageSize={pageSize}
+                                              criteria={criteria}
+                                              onRevoked={() => {
+                                                if (
+                                                  credentials.length === 1 &&
+                                                  page > 1
+                                                ) {
+                                                  setPage(value => value - 1);
+                                                } else {
+                                                  setRefresh(
+                                                    value => value + 1,
+                                                  );
+                                                }
+                                              }}
+                                              onInventoryConfirmed={(
+                                                nextCredentials,
+                                                nextTotalItems,
+                                              ) => {
+                                                setCredentials(nextCredentials);
+                                                setTotalItems(nextTotalItems);
+                                              }}
+                                            />
+                                          ) : null}
+                                        </Access>
+                                      ) : (
+                                        cell.value
+                                      )}
+                                    </TableCell>
+                                  ))}
+                                </TableRow>
+                              );
+                            })}
+                          </TableBody>
+                        </Table>
+                      )}
+                    </DataTable>
+                  </div>
+                  <nav
+                    aria-label="API Key Pagination"
+                    className="sticky bottom-0 z-10 mt-auto shrink-0 bg-surface"
+                  >
+                    <Pagination
+                      page={page}
+                      pageSize={pageSize}
+                      pageSizes={[10, 25, 50, 100]}
+                      totalItems={totalItems}
+                      onChange={value => {
+                        setPage(value.page);
+                        setPageSize(value.pageSize);
+                      }}
+                    />
+                  </nav>
+                </>
+              )}
+            </TableSection>
           )}
-        </TableSection>
-      )}
-    </div>
+        </div>
+      </div>
+    </main>
   );
 }
 
 export function PersonalCredentialPage() {
-  /**
-   * authentication
-   */
   const { token, authId, projectId } = useCurrentCredential();
+  const documentationUrl = useDocumentationUrl(
+    '/integrations/rapida-credentials',
+  );
 
-  const [isVisible, setIsVisible] = useState(false);
-  const [isCopied, setIsCopied] = useState(false);
-
-  const copyToClipboard = async text => {
+  const copyCredential = async (value: string, label: string) => {
     try {
-      await navigator.clipboard.writeText(text);
-      setIsCopied(true);
-      setTimeout(() => setIsCopied(false), 2000);
-    } catch (err) {
-      console.error('Failed to copy:', err);
+      await navigator.clipboard.writeText(value);
+      toast.success(`${label} copied.`);
+    } catch {
+      toast.error(
+        `${label} could not be copied. Select the value and copy it manually.`,
+      );
     }
   };
 
-  const maskCredential = credential => {
-    return credential.substring(0, 6) + '•'.repeat(36);
-  };
-
-  /**
-   *
-   */
   return (
-    <div
+    <main
       data-page-scroll
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden"
+      className="min-h-0 flex-1 overflow-auto bg-surface text-foreground"
     >
-      <Helmet title="Providers and Models" />
-      <PageHeader
-        eyebrow={
-          <Text variant="label-01" className="text-primary">
-            Integrations
-          </Text>
-        }
-        title="Personal Tokens"
-        description="Use your personal access token to authenticate platform service requests across projects."
-      />
-      <DocNoticeBlock docPath="/integrations/rapida-credentials">
-        These are your personal access tokens. They are used to authenticate and
-        interact with the platform service across all your projects.
-      </DocNoticeBlock>
-      <section className="grid content-start grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 grow shrink-0 m-4">
-        <BaseCard>
-          {/* Card header */}
-          <div className="px-4 pt-4 pb-3">
-            <Text variant="heading-compact-01" className="text-foreground">
-              Personal Token
-            </Text>
-          </div>
-
-          {/* Fields */}
-          <div className="px-4 pb-4 border-t border-border-subtle pt-3 space-y-4">
-            <FieldSet>
-              <FormLabel>Authorization</FormLabel>
-              <div className="flex items-center gap-2">
-                <Text
-                  as="code"
-                  variant="code-01"
-                  className="min-w-0 flex-1 truncate bg-layer px-3 py-2"
+      <div className="flex min-h-full flex-col">
+        <Helmet title="Personal Tokens" />
+        <PageHeader
+          className="border-b-0"
+          contentClassName={pageContentBoundaryClassName}
+          title="Personal Tokens"
+          description="Use your account credentials to authenticate API requests."
+        />
+        <div className={`${pageContentBoundaryClassName} px-4 md:px-8`}>
+          <Divider />
+        </div>
+        <div
+          className={`${pageContentBoundaryClassName} flex min-w-0 flex-1 flex-col gap-8 p-4 md:px-8 md:py-8`}
+        >
+          <section
+            aria-labelledby="personal-access-token-heading"
+            className="grid w-full max-w-[60rem] gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+          >
+            <header>
+              <Text
+                as="h2"
+                id="personal-access-token-heading"
+                variant="heading-02"
+              >
+                Access Token
+              </Text>
+              <Text as="p" variant="body-01" className="mt-2 text-muted">
+                Authenticates requests with your account’s permissions.
+              </Text>
+              <div className="mt-4">
+                <Link
+                  href={documentationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
-                  {isVisible ? token : maskCredential(token)}
-                </Text>
-                <div className="flex shrink-0 border border-border-subtle divide-x divide-border-subtle ">
-                  <GhostButton
+                  Read Documentation
+                </Link>
+              </div>
+            </header>
+            <div className="min-w-0 space-y-2">
+              <div className="flex min-w-0 items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <PasswordInput
+                    id="personal-access-token"
+                    labelText="Authorization"
+                    value={token}
+                    readOnly
                     size="md"
-                    onClick={() => setIsVisible(!isVisible)}
-                    title={isVisible ? 'Hide' : 'Show'}
-                  >
-                    {isVisible ? <ViewOff size={16} /> : <View size={16} />}
-                  </GhostButton>
-                  <GhostButton
-                    size="md"
-                    onClick={() => copyToClipboard(token)}
-                    title="Copy"
-                  >
-                    {isCopied ? <Checkmark size={16} /> : <Copy size={16} />}
-                  </GhostButton>
+                    showPasswordLabel="Show Token"
+                    hidePasswordLabel="Hide Token"
+                    tooltipPosition="left"
+                    autoComplete="off"
+                    placeholder="Unavailable"
+                    disabled={!token}
+                  />
                 </div>
+                <IconOnlyButton
+                  size="md"
+                  kind="ghost"
+                  renderIcon={Copy}
+                  iconDescription="Copy Token"
+                  tooltipPosition="left"
+                  disabled={!token}
+                  onClick={() => copyCredential(token, 'Token')}
+                />
               </div>
-            </FieldSet>
-            <FieldSet>
-              <FormLabel>x-auth-id</FormLabel>
-              <div className="flex items-center gap-2">
-                <Text
-                  as="code"
-                  variant="code-01"
-                  className="min-w-0 flex-1 truncate bg-layer px-3 py-2"
-                >
-                  {isVisible ? authId : maskCredential(authId)}
-                </Text>
-                <div className="flex shrink-0 border border-border-subtle divide-x divide-border-subtle ">
-                  <CopyButton className="h-8 w-8">{authId}</CopyButton>
+              <Text as="p" variant="label-01" className="text-helper">
+                Pass this value in the authorization header.
+              </Text>
+            </div>
+          </section>
+          <Divider />
+          <section
+            aria-labelledby="personal-request-context-heading"
+            className="grid w-full max-w-[60rem] gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+          >
+            <header>
+              <Text
+                as="h2"
+                id="personal-request-context-heading"
+                variant="heading-02"
+              >
+                Request Context
+              </Text>
+              <Text as="p" variant="body-01" className="mt-2 text-muted">
+                Identifies your account and the selected project in API
+                requests.
+              </Text>
+            </header>
+            <div className="min-w-0 space-y-6">
+              {[
+                {
+                  id: 'personal-user-id',
+                  label: 'User ID',
+                  header: 'x-auth-id',
+                  value: authId,
+                },
+                {
+                  id: 'personal-project-id',
+                  label: 'Project ID',
+                  header: 'x-project-id',
+                  value: projectId,
+                },
+              ].map(field => (
+                <div key={field.id} className="space-y-2">
+                  <div className="flex min-w-0 items-end gap-2">
+                    <div className="min-w-0 flex-1">
+                      <TextInput
+                        id={field.id}
+                        labelText={field.label}
+                        value={field.value}
+                        readOnly
+                        placeholder="Unavailable"
+                      />
+                    </div>
+                    <IconOnlyButton
+                      size="md"
+                      kind="ghost"
+                      renderIcon={Copy}
+                      iconDescription={`Copy ${field.label}`}
+                      tooltipPosition="left"
+                      disabled={!field.value}
+                      onClick={() => copyCredential(field.value, field.label)}
+                    />
+                  </div>
+                  <Text as="p" variant="label-01" className="text-helper">
+                    Request header: <code>{field.header}</code>
+                  </Text>
                 </div>
-              </div>
-            </FieldSet>
-            <FieldSet>
-              <FormLabel>Project ID</FormLabel>
-              <div className="flex items-center gap-2">
-                <Text
-                  as="code"
-                  variant="code-01"
-                  className="min-w-0 flex-1 truncate bg-layer px-3 py-2"
-                >
-                  {isVisible ? projectId : maskCredential(projectId)}
-                </Text>
-                <div className="flex shrink-0 border border-border-subtle divide-x divide-border-subtle ">
-                  <CopyButton className="h-8 w-8">{projectId}</CopyButton>
-                </div>
-              </div>
-            </FieldSet>
-          </div>
-        </BaseCard>
-      </section>
-    </div>
+              ))}
+            </div>
+          </section>
+          <Divider />
+        </div>
+      </div>
+    </main>
   );
 }

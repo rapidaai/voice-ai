@@ -166,11 +166,6 @@ export function AssistantPage() {
     >
       <Helmet title="Assistant" />
       <PageHeader
-        eyebrow={
-          <Text variant="label-01" className="text-primary">
-            Deployment
-          </Text>
-        }
         title="Assistants"
         description="Create and manage assistants, versions, deployments, and connected experiences across your workspace."
         contextualActions={
@@ -506,7 +501,7 @@ function CreateAssistantDialog({
                   ref={index === 0 ? assistantTypesLauncherRef : undefined}
                   role="button"
                   onClick={() => onSelect(option.path)}
-                  className="group !flex !min-h-[220px] !flex-col !rounded-none !border !border-border-subtle !bg-layer !p-0 transition-colors hover:!border-primary "
+                  className="group !flex !min-h-[220px] !flex-col !border !border-border-subtle !bg-layer !p-0 transition-colors hover:!border-primary "
                 >
                   <div className="flex flex-1 flex-col p-5">
                     <div className="flex items-start justify-between gap-4">

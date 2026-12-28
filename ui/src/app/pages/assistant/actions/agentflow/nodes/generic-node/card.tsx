@@ -68,7 +68,7 @@ export function GenericNodeCard({
                 <span className="flex min-w-0 items-center gap-2 truncate text-muted ">
                   {input ? (
                     <>
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-layer" />
+                      <span className="h-2 w-2 shrink-0 app-radius-full bg-layer" />
                       <span className="truncate">{input}</span>
                     </>
                   ) : null}
@@ -77,7 +77,7 @@ export function GenericNodeCard({
                   {output ? (
                     <>
                       <span className="truncate">{output}</span>
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />
+                      <span className="h-2 w-2 shrink-0 app-radius-full bg-primary" />
                     </>
                   ) : null}
                 </span>

@@ -20,7 +20,8 @@ import (
 
 func TestWebAPIRouteRegistersProductUsageService(t *testing.T) {
 	server := grpc.NewServer()
-	WebApiRoute(&web_config.WebAppConfig{}, make([]byte, 32), gin.New(), server, nil, nil, nil)
+	configuration := &web_config.WebAppConfig{}
+	WebApiRoute(configuration, make([]byte, 32), gin.New(), server, nil, nil, nil)
 
 	if _, ok := server.GetServiceInfo()["billing_api.ProductUsageService"]; !ok {
 		t.Fatal("ProductUsageService is not registered")

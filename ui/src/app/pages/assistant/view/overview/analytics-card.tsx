@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/utils';
-import { Text } from '@/app/components/ui/primitives/text';
-import { Tile } from '@/app/components/ui/primitives/tile';
+import { MetricCard } from '@/app/components/ui/composites/metric-card';
 
 export interface AnalyticsCardProps {
   action?: ReactNode;
@@ -12,7 +11,7 @@ export interface AnalyticsCardProps {
   title: string;
 }
 
-/** Carbon tile structure shared by Assistant Overview analytics. */
+/** Shared card surface with room for assistant charts and detail panels. */
 export function AnalyticsCard({
   action,
   children,
@@ -22,34 +21,13 @@ export function AnalyticsCard({
   title,
 }: AnalyticsCardProps) {
   return (
-    <Tile
-      className={cn(
-        '!flex flex-col !rounded-none !bg-surface !p-0 border border-border-subtle',
-        className,
-      )}
+    <MetricCard
+      label={title}
+      action={action}
+      className={className}
+      contentClassName={cn('min-h-0', density === 'compact' ? 'p-4' : 'p-6')}
     >
-      <div
-        className={cn(
-          'flex shrink-0 items-center justify-between border-b border-border-subtle px-4',
-          density === 'compact' ? 'h-10' : 'h-12',
-        )}
-      >
-        <div className="min-w-0">
-          <Text
-            as="h3"
-            className="truncate text-foreground"
-            variant="heading-01"
-          >
-            {title}
-          </Text>
-        </div>
-        {action && <div className="ml-4 shrink-0">{action}</div>}
-      </div>
-      <div
-        className={cn('min-h-0 flex-1', density === 'compact' ? 'p-4' : 'p-6')}
-      >
-        <div className={cn('h-full min-h-0', contentClassName)}>{children}</div>
-      </div>
-    </Tile>
+      <div className={cn('h-full min-h-0', contentClassName)}>{children}</div>
+    </MetricCard>
   );
 }

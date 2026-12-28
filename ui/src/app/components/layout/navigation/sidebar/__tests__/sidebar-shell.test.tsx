@@ -83,15 +83,25 @@ jest.mock('@/app/components/layout/navigation/sidebar/external-tools', () => ({
 jest.mock('@/app/components/layout/navigation/sidebar/vault', () => ({
   Vault: () => null,
 }));
+jest.mock('@/app/components/layout/navigation/sidebar/organization', () => ({
+  OrganizationNavigation: () => <li data-testid="organization-item" />,
+}));
+
 jest.mock('@/app/components/layout/navigation/sidebar/team', () => ({
   Team: () => null,
 }));
 jest.mock('@/app/components/layout/navigation/sidebar/project', () => ({
-  Project: () => null,
+  Project: () => <li>Projects</li>,
 }));
 jest.mock('@/app/components/layout/navigation/sidebar/roles', () => ({
   Roles: () => <li>Roles & Permissions</li>,
 }));
+jest.mock(
+  '@/app/components/layout/navigation/sidebar/billing-payments',
+  () => ({
+    BillingPayments: () => <li>Billing and Payments</li>,
+  }),
+);
 
 jest.mock('@/app/components/ui/composites/coachmark', () => ({
   Coachmark: ({ actionLabel, children, onAction, open, title }: any) =>
@@ -132,6 +142,17 @@ describe('sidebar shell', () => {
     expect(screen.getByAltText('Rapida AI').parentElement).toHaveClass(
       'justify-start',
     );
+  });
+  it('starts Manage with Projects then Organization and keeps billing after roles', () => {
+    render(<SidebarNavigation />);
+    const projects = screen.getByText('Projects');
+    expect(projects.parentElement?.firstElementChild).toBe(projects);
+    expect(projects.nextElementSibling).toBe(
+      screen.getByTestId('organization-item'),
+    );
+    const roles = screen.getByText('Roles & Permissions');
+    expect(roles.nextElementSibling).toHaveTextContent('Billing and Payments');
+    expect(screen.getByText('Manage')).toBeInTheDocument();
   });
 
   it('uses the compact square logo centered in the collapsed rail', () => {

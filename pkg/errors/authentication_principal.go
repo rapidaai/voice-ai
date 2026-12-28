@@ -20,6 +20,34 @@ func (AuthenticationPrincipalInvalidError) Error() string {
 	return "authentication principal is invalid"
 }
 
+// AuthenticationRequirementInvalidError reports an unsupported principal precondition.
+type AuthenticationRequirementInvalidError struct{}
+
+func (AuthenticationRequirementInvalidError) Error() string {
+	return "authentication requirement is invalid"
+}
+
+// AuthenticationDirectUserRequiredError reports a principal that is not a direct user.
+type AuthenticationDirectUserRequiredError struct{}
+
+func (AuthenticationDirectUserRequiredError) Error() string {
+	return "user authentication is required"
+}
+
+// AuthenticationOrganizationRequiredError reports a missing selected organization.
+type AuthenticationOrganizationRequiredError struct{}
+
+func (AuthenticationOrganizationRequiredError) Error() string {
+	return "organization context is required"
+}
+
+// AuthenticationProjectRequiredError reports a missing selected project context.
+type AuthenticationProjectRequiredError struct{}
+
+func (AuthenticationProjectRequiredError) Error() string {
+	return "project context is required"
+}
+
 // AuthenticationPrincipalConflictError reports an occupied request principal context.
 type AuthenticationPrincipalConflictError struct{}
 

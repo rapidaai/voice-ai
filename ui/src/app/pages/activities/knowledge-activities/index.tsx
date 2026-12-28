@@ -106,11 +106,6 @@ export function ListingPage() {
       >
         <Helmet title="Knowledge Logs" />
         <PageHeader
-          eyebrow={
-            <Text variant="label-01" className="text-primary">
-              Observability
-            </Text>
-          }
           title="Knowledge Logs"
           description="Inspect knowledge retrieval activity, sources, latency, and results across assistant sessions."
           contextualActions={

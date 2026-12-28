@@ -73,6 +73,7 @@ describe('OnboardingLayout', () => {
       }),
     ).toBeInTheDocument();
     expect(workspaceSetup).toHaveClass(
+      'app-account-card',
       'max-w-[37rem]',
       'bg-surface',
       'border-0',

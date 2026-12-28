@@ -201,7 +201,7 @@ export function ProviderCredentialList({
     <Stack gap={4}>
       {credentials.map(credential => (
         <div
-          className="group border border-border-subtle bg-layer"
+          className="app-card group border border-border-subtle bg-layer"
           key={credential.getId()}
         >
           <div className="flex items-center px-4 py-3">

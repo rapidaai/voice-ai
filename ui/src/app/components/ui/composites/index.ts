@@ -8,3 +8,4 @@ export * from './query-search';
 export * from './rich-text-content';
 export * from './table-toolbar-filter';
 export * from './tag-input';
+export * from './catalog-card';

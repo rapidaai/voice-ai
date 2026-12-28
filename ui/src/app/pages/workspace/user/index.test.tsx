@@ -1,5 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import '@/test-utils/carbon-layout';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { FeatureFlags } from '@carbon/react';
 import { UserPage } from './index';
 import { AuthContext } from '@/context/auth-context';
 import { Permission, type PermissionKey } from '@/access';
@@ -141,22 +143,30 @@ function renderPage(
   ],
 ) {
   return render(
-    <AuthContext.Provider
-      value={
-        {
-          getCurrentOrganization: () => ({
-            rolesList: [
-              {
-                permissionsList: organizationPermissions.map(key => ({ key })),
-              },
-            ],
-          }),
-          getCurrentProject: () => ({ rolesList: [] }),
-        } as never
-      }
+    <FeatureFlags
+      enableV12Overflowmenu
+      enableV12Autoalign
+      enableV12DynamicFloatingStyles
     >
-      <UserPage />
-    </AuthContext.Provider>,
+      <AuthContext.Provider
+        value={
+          {
+            getCurrentOrganization: () => ({
+              rolesList: [
+                {
+                  permissionsList: organizationPermissions.map(key => ({
+                    key,
+                  })),
+                },
+              ],
+            }),
+            getCurrentProject: () => ({ rolesList: [] }),
+          } as never
+        }
+      >
+        <UserPage />
+      </AuthContext.Provider>
+    </FeatureFlags>,
   );
 }
 
@@ -165,117 +175,171 @@ describe('UserPage', () => {
     jest.clearAllMocks();
     mockStore.users = [user];
     mockGetAllUser.mockImplementation(
-      (_token, _authId, _projectId, _onError, onSuccess) => onSuccess([user]),
+      (_token, _authId, _organizationId, _projectId, _onError, onSuccess) =>
+        onSuccess([user]),
     );
   });
 
-  it('uses Carbon radio selection and batch actions for user actions', async () => {
+  it('keeps direct role management and a row menu visible without selection', async () => {
     const interaction = userEvent.setup();
     const { container } = renderPage();
 
     await screen.findByText('Ada Lovelace');
-    const selection = screen.getByRole('radio', { name: 'Select row' });
-    expect(selection.closest('td')).toHaveClass('cds--table-column-radio');
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(container.querySelector('.cds--batch-actions')).toBeNull();
-
-    await interaction.click(selection);
-
-    const batchActions = container.querySelector('.cds--batch-actions');
-    expect(batchActions).toHaveAttribute('aria-hidden', 'false');
-    expect(batchActions).toHaveTextContent('1 item selected');
-    expect(batchActions).not.toHaveTextContent('Make admin');
     expect(screen.getByText('Organization Member')).toBeInTheDocument();
     expect(screen.getByText('Organization Auditor')).toBeInTheDocument();
-
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toHaveStyle({
+      position: 'sticky',
+      insetInlineEnd: 0,
+    });
+    expect(
+      screen.getByRole('button', { name: 'Edit User' }).closest('td'),
+    ).toHaveClass('sticky', 'right-0');
+    await interaction.click(screen.getByRole('button', { name: 'Actions' }));
     await interaction.click(
-      within(batchActions as HTMLElement).getByRole('button', {
-        name: 'Invite to project',
-      }),
+      screen.getByRole('menuitem', { name: 'Invite to project' }),
     );
     expect(screen.getByRole('dialog')).toHaveTextContent(
       'Invite ada@example.test to project',
     );
   });
 
-  it('asks for confirmation before deleting the selected user', async () => {
+  it('asks for confirmation before removing a user from its row menu', async () => {
     const interaction = userEvent.setup();
-    const { container } = renderPage();
+    renderPage();
 
     await interaction.click(
-      await screen.findByRole('radio', { name: 'Select row' }),
+      await screen.findByRole('button', {
+        name: 'Actions',
+      }),
     );
-    await interaction.click(
-      within(
-        container.querySelector('.cds--batch-actions') as HTMLElement,
-      ).getByRole('button', { name: 'Delete' }),
-    );
-
+    await interaction.click(screen.getByRole('menuitem', { name: 'Remove' }));
     expect(mockDeleteOrganizationUser).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog')).toHaveTextContent('Delete user');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Remove user');
     expect(screen.getByRole('dialog')).toHaveTextContent('ada@example.test');
   });
 
-  it('opens multi-role management for a non-owner user', async () => {
+  it('opens multi-role management directly for a non-owner user', async () => {
     const interaction = userEvent.setup();
-    const { container } = renderPage();
+    renderPage();
 
     await interaction.click(
-      await screen.findByRole('radio', { name: 'Select row' }),
+      await screen.findByRole('button', {
+        name: 'Edit User',
+      }),
     );
-    await interaction.click(
-      within(
-        container.querySelector('.cds--batch-actions') as HTMLElement,
-      ).getByRole('button', { name: 'Manage roles' }),
-    );
-
     expect(screen.getByRole('dialog')).toHaveTextContent(
       'Manage roles for ada@example.test',
     );
   });
 
-  it('does not expose owner mutation actions', async () => {
+  it('allows project invitations for an owner but hides role changes and removal', async () => {
     mockStore.users = [ownerUser];
     const interaction = userEvent.setup();
-    const { container } = renderPage();
+    renderPage();
 
-    await interaction.click(
-      await screen.findByRole('radio', { name: 'Select row' }),
-    );
-    const batchActions = container.querySelector('.cds--batch-actions');
-    expect(batchActions).not.toHaveTextContent('Manage roles');
-    expect(batchActions).not.toHaveTextContent('Delete');
+    await screen.findByText('Ada Lovelace');
+    expect(
+      screen.queryByRole('button', {
+        name: 'Edit User',
+      }),
+    ).not.toBeInTheDocument();
+    await interaction.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(
+      screen.getByRole('menuitem', { name: 'Invite to project' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Remove' }),
+    ).not.toBeInTheDocument();
   });
 
   it('keeps access actions available with their required permissions', async () => {
     const interaction = userEvent.setup();
-    const { container } = renderPage();
+    renderPage();
 
     expect(await screen.findByText('Organization Member')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Invite user' }),
     ).toBeInTheDocument();
-
-    await interaction.click(screen.getByRole('radio', { name: 'Select row' }));
-    const batchActions = container.querySelector('.cds--batch-actions');
-    expect(batchActions).toHaveTextContent('Invite to project');
-    expect(batchActions).toHaveTextContent('Manage roles');
-    expect(batchActions).toHaveTextContent('Delete');
+    expect(
+      screen.getByRole('button', { name: 'Edit User' }),
+    ).toBeInTheDocument();
+    await interaction.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(
+      screen.getByRole('menuitem', { name: 'Invite to project' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('menuitem', { name: 'Remove' }),
+    ).toBeInTheDocument();
   });
 
-  it('hides access actions without their required permissions', async () => {
-    const interaction = userEvent.setup();
-    const { container } = renderPage([]);
+  it('hides access actions and the menu without their required permissions', async () => {
+    renderPage([]);
 
     expect(await screen.findByText('Organization Member')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Invite user' }),
     ).not.toBeInTheDocument();
-    await interaction.click(screen.getByRole('radio', { name: 'Select row' }));
-    const batchActions = container.querySelector('.cds--batch-actions');
-    expect(batchActions).not.toHaveTextContent('Invite to project');
-    expect(batchActions).not.toHaveTextContent('Manage roles');
-    expect(batchActions).not.toHaveTextContent('Delete');
+    expect(
+      screen.queryByRole('button', {
+        name: 'Edit User',
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Actions' }),
+    ).not.toBeInTheDocument();
     expect(mockDeleteOrganizationUser).not.toHaveBeenCalled();
+  });
+
+  it('shows only removal when that is the only allowed row action', async () => {
+    const interaction = userEvent.setup();
+    renderPage([Permission.OrganizationMembersRemove]);
+
+    await interaction.click(
+      await screen.findByRole('button', {
+        name: 'Actions',
+      }),
+    );
+    expect(
+      screen.queryByRole('button', {
+        name: 'Edit User',
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Invite to project' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('menuitem', { name: 'Remove' }),
+    ).toBeInTheDocument();
+  });
+
+  it('hides removal when only access management is allowed', async () => {
+    const interaction = userEvent.setup();
+    renderPage([Permission.OrganizationAccessManage]);
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Edit User',
+      }),
+    ).toBeInTheDocument();
+    await interaction.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(
+      screen.getByRole('menuitem', { name: 'Invite to project' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Remove' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('hides an owner menu when removal is the only granted permission', async () => {
+    mockStore.users = [ownerUser];
+    renderPage([Permission.OrganizationMembersRemove]);
+
+    await screen.findByText('Ada Lovelace');
+    expect(
+      screen.queryByRole('button', { name: 'Actions' }),
+    ).not.toBeInTheDocument();
   });
 
   it('keeps an in-place Carbon table skeleton while users load', async () => {
@@ -293,8 +357,7 @@ describe('UserPage', () => {
     );
     expect(skeleton).toBeInTheDocument();
     expect(container.querySelector('[data-page-scroll]')).toHaveClass(
-      'overflow-y-auto',
-      'overflow-x-hidden',
+      'overflow-auto',
     );
     expect(skeleton?.parentElement).not.toHaveClass(
       'items-center',
@@ -302,28 +365,21 @@ describe('UserPage', () => {
     );
   });
 
-  it('uses page scrolling while keeping horizontal table overflow local', async () => {
+  it('pins pagination at the page bottom while keeping horizontal table overflow local', async () => {
     const { container } = renderPage();
 
     await screen.findByText('Ada Lovelace');
     const pagination = container.querySelector('.cds--pagination');
     expect(
-      container
-        .querySelector('.cds--table-toolbar')
-        ?.closest('[data-page-header-sticky-toolbar]'),
-    ).toHaveClass('sticky', 'top-10', 'z-10');
-    expect(pagination).toHaveClass(
-      'sticky',
-      'bottom-0',
-      'z-10',
-      'mt-auto!',
-      'shrink-0',
-    );
-    expect(pagination?.previousElementSibling).toHaveClass(
-      'shrink-0',
-      'overflow-x-auto',
-    );
-    expect(pagination?.previousElementSibling).not.toHaveClass('flex-1');
+      container.querySelector('[data-page-header-sticky-toolbar]'),
+    ).not.toBeInTheDocument();
+    expect(pagination).not.toHaveClass('sticky');
+    expect(
+      screen.getByRole('navigation', { name: 'User Pagination' }),
+    ).toHaveClass('sticky', 'bottom-0', 'mt-auto', 'shrink-0');
+    const tableRegion = screen.getByRole('region', { name: 'Users Table' });
+    expect(tableRegion).toHaveClass('shrink-0', 'overflow-x-auto');
+    expect(tableRegion).not.toHaveClass('flex-1');
   });
 
   it('uses field-aware search to filter loaded users', async () => {

@@ -261,7 +261,7 @@ export function IconButtonWithBadge({
         <span
           className={cn(
             'absolute -top-1 -right-1 flex items-center justify-center',
-            'min-w-[18px] h-[18px] px-1 rounded-full',
+            'min-w-[18px] h-[18px] px-1 app-radius-full',
             'bg-support-error text-inverse text-[10px] font-semibold leading-none',
             'pointer-events-none',
           )}

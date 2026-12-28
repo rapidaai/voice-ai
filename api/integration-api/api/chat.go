@@ -37,7 +37,7 @@ func (iApi *integrationApi) Chat(
 		return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 	projectContext := iAuth.Tenant()
-	if projectContext.OrganizationID == 0 || projectContext.ProjectID == 0 {
+	if err := iAuth.Require(authentication.RequireProject); err != nil {
 		return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 
@@ -123,7 +123,7 @@ func (iApi *integrationApi) StreamChatBidirectionalUnified(
 		return status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 	projectContext := iAuth.Tenant()
-	if projectContext.OrganizationID == 0 || projectContext.ProjectID == 0 {
+	if err := iAuth.Require(authentication.RequireProject); err != nil {
 		return status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 	var (

@@ -141,7 +141,7 @@ export function SignUpPage() {
         onSubmit={handleSubmit(onRegisterUser)}
       >
         <div
-          className="mx-6 flex flex-col sm:mx-8"
+          className="app-fluid-input-group mx-6 flex flex-col sm:mx-8"
           data-testid="signup-input-stack"
         >
           <FluidTextInput

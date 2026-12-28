@@ -460,7 +460,47 @@ grpc:
     project_token:
       audience: runtime
       binding: project
+  "/billing_api.BillingService/GetAllPlans":
+    authorization: permission
+    actors: [user]
+    context: organization
+    permissions: [organization.billing.read]
+  "/billing_api.BillingService/GetAllAddons":
+    authorization: permission
+    actors: [user]
+    context: organization
+    permissions: [organization.billing.read]
+  "/billing_api.BillingService/GetSubscription":
+    authorization: permission
+    actors: [user]
+    context: organization
+    permissions: [organization.billing.read]
+  "/billing_api.BillingService/GetBillingOverview":
+    authorization: permission
+    actors: [user]
+    context: organization
+    permissions: [organization.billing.read]
+  "/billing_api.BillingService/ListInvoices":
+    authorization: permission
+    actors: [user]
+    context: organization
+    permissions: [organization.billing.read]
+  "/billing_api.BillingService/CreateCheckoutSession":
+    authorization: permission
+    actors: [user]
+    context: organization
+    permissions: [organization.billing.manage]
+  "/billing_api.BillingService/CreateBillingManagementSession":
+    authorization: permission
+    actors: [user]
+    context: organization
+    permissions: [organization.billing.manage]
   "/billing_api.ProductUsageService/GetOrganizationUsages":
+    authorization: permission
+    actors: [user]
+    context: organization
+    permissions: [organization.billing.read]
+  "/billing_api.ProductUsageService/GetOrganizationUsageSummary":
     authorization: permission
     actors: [user]
     context: organization
@@ -890,6 +930,15 @@ grpc:
     authorization: authenticated
     actors: [user]
     context: user
+  "/web_api.OrganizationService/ListOrganizations":
+    authorization: authenticated
+    actors: [user]
+    context: user
+  "/web_api.OrganizationService/ListOrganizationAuditEvents":
+    authorization: permission
+    actors: [user]
+    context: organization
+    permissions: [organization.audit.read]
   "/web_api.OrganizationService/DeleteUserFromOrganization":
     authorization: permission
     actors: [user]
@@ -907,11 +956,6 @@ grpc:
     permissions:
       - organization.members.invite
       - organization.access.manage
-  "/web_api.OrganizationService/UpdateBillingInformation":
-    authorization: permission
-    actors: [user]
-    context: organization
-    permissions: [organization.billing.manage]
   "/web_api.OrganizationService/UpdateOrganization":
     authorization: permission
     actors: [user]
@@ -1024,4 +1068,6 @@ http:
   "POST /v1/auth/authenticate/":
     authorization: public
   "POST /v1/auth/register-user/":
+    authorization: public
+  "POST /v1/billing/:provider/webhook/":
     authorization: public

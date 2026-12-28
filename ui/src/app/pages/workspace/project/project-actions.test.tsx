@@ -1,4 +1,7 @@
+import '@/test-utils/carbon-layout';
 import { render, screen, waitFor } from '@testing-library/react';
+import { FeatureFlags } from '@carbon/react';
+import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
 
 import {
@@ -14,19 +17,6 @@ jest.mock('@/clients', () => ({
 
 jest.mock('@/hooks/use-credential', () => ({
   useCredential: () => ['user-1', 'token-1', 'project-1', 'organization-1'],
-}));
-
-jest.mock('@/app/components/ui/primitives/carbon', () => ({
-  Button: ({ children, onClick }: any) => (
-    <button type="button" onClick={onClick}>
-      {children}
-    </button>
-  ),
-  TableBatchAction: ({ children, onClick }: any) => (
-    <button type="button" onClick={onClick}>
-      {children}
-    </button>
-  ),
 }));
 
 jest.mock('@/app/components/ui/feedback', () => ({
@@ -95,6 +85,18 @@ const project = {
   toObject: () => ({ id: 'project-1', name: 'Customer support' }),
 } as any;
 
+function renderAction(action: ReactNode) {
+  return render(
+    <FeatureFlags
+      enableV12Overflowmenu
+      enableV12Autoalign
+      enableV12DynamicFloatingStyles
+    >
+      {action}
+    </FeatureFlags>,
+  );
+}
+
 describe('workspace project actions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -105,7 +107,9 @@ describe('workspace project actions', () => {
     async variant => {
       const interaction = userEvent.setup();
       const onCreated = jest.fn();
-      render(<CreateProjectAction variant={variant} onCreated={onCreated} />);
+      renderAction(
+        <CreateProjectAction variant={variant} onCreated={onCreated} />,
+      );
 
       await interaction.click(
         screen.getByRole('button', { name: 'Create new project' }),
@@ -118,51 +122,48 @@ describe('workspace project actions', () => {
     },
   );
 
-  it('completes a project update and clears the batch action', async () => {
+  it('completes a project update and closes its dialog', async () => {
     const interaction = userEvent.setup();
-    const onActionStart = jest.fn();
     const onCompleted = jest.fn();
-    render(
-      <div data-testid="batch-actions">
-        <UpdateProjectAction
-          project={project}
-          onActionStart={onActionStart}
-          onCompleted={onCompleted}
-        />
+    renderAction(
+      <div data-testid="row-actions">
+        <UpdateProjectAction project={project} onCompleted={onCompleted} />
       </div>,
     );
 
-    await interaction.click(screen.getByRole('button', { name: 'Edit' }));
+    await interaction.click(
+      screen.getByRole('button', { name: 'Edit Project' }),
+    );
     expect(
-      screen.getByRole('dialog').closest('[data-testid="batch-actions"]'),
+      screen.getByRole('dialog').closest('[data-testid="row-actions"]'),
     ).toBeNull();
     await interaction.click(
       screen.getByRole('button', { name: 'Complete update' }),
     );
 
-    expect(onActionStart).toHaveBeenCalledTimes(1);
     expect(onCompleted).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('closes a project update and clears the batch action', async () => {
+  it('closes a project update and closes its dialog', async () => {
     const interaction = userEvent.setup();
-    const onActionStart = jest.fn();
-    render(
-      <UpdateProjectAction
-        project={project}
-        onActionStart={onActionStart}
-        onCompleted={jest.fn()}
-      />,
+    renderAction(
+      <UpdateProjectAction project={project} onCompleted={jest.fn()} />,
     );
 
-    await interaction.click(screen.getByRole('button', { name: 'Edit' }));
+    await interaction.click(
+      screen.getByRole('button', { name: 'Edit Project' }),
+    );
     await interaction.click(
       screen.getByRole('button', { name: 'Close update' }),
     );
 
-    expect(onActionStart).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Edit Project' }),
+      ).toHaveFocus(),
+    );
   });
 
   it('archives a project after confirmation', async () => {
@@ -170,21 +171,17 @@ describe('workspace project actions', () => {
       callback(null, { getSuccess: () => true }),
     );
     const interaction = userEvent.setup();
-    const onActionStart = jest.fn();
     const onCompleted = jest.fn();
-    render(
-      <div data-testid="batch-actions">
-        <ArchiveProjectAction
-          project={project}
-          onActionStart={onActionStart}
-          onCompleted={onCompleted}
-        />
+    renderAction(
+      <div data-testid="row-actions">
+        <ArchiveProjectAction project={project} onCompleted={onCompleted} />
       </div>,
     );
 
-    await interaction.click(screen.getByRole('button', { name: 'Delete' }));
+    await interaction.click(screen.getByRole('button', { name: 'Actions' }));
+    await interaction.click(screen.getByRole('menuitem', { name: 'Delete' }));
     expect(
-      screen.getByRole('dialog').closest('[data-testid="batch-actions"]'),
+      screen.getByRole('dialog').closest('[data-testid="row-actions"]'),
     ).toBeNull();
     await interaction.click(
       screen.getByRole('button', { name: 'Confirm archive' }),
@@ -200,7 +197,6 @@ describe('workspace project actions', () => {
       },
       callback: expect.any(Function),
     });
-    expect(onActionStart).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -210,15 +206,12 @@ describe('workspace project actions', () => {
     );
     const interaction = userEvent.setup();
     const onCompleted = jest.fn();
-    render(
-      <ArchiveProjectAction
-        project={project}
-        onActionStart={jest.fn()}
-        onCompleted={onCompleted}
-      />,
+    renderAction(
+      <ArchiveProjectAction project={project} onCompleted={onCompleted} />,
     );
 
-    await interaction.click(screen.getByRole('button', { name: 'Delete' }));
+    await interaction.click(screen.getByRole('button', { name: 'Actions' }));
+    await interaction.click(screen.getByRole('menuitem', { name: 'Delete' }));
     await interaction.click(
       screen.getByRole('button', { name: 'Confirm archive' }),
     );
@@ -227,43 +220,37 @@ describe('workspace project actions', () => {
     expect(onCompleted).not.toHaveBeenCalled();
   });
 
-  it('cancels an archive and clears the batch action', async () => {
+  it('cancels an archive and closes its dialog', async () => {
     const interaction = userEvent.setup();
-    const onActionStart = jest.fn();
-    render(
-      <ArchiveProjectAction
-        project={project}
-        onActionStart={onActionStart}
-        onCompleted={jest.fn()}
-      />,
+    renderAction(
+      <ArchiveProjectAction project={project} onCompleted={jest.fn()} />,
     );
 
-    await interaction.click(screen.getByRole('button', { name: 'Delete' }));
+    await interaction.click(screen.getByRole('button', { name: 'Actions' }));
+    await interaction.click(screen.getByRole('menuitem', { name: 'Delete' }));
     await interaction.click(
       screen.getByRole('button', { name: 'Cancel archive' }),
     );
 
-    expect(onActionStart).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(deleteWorkspaceProject).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Actions' })).toHaveFocus(),
+    );
   });
 
-  it('closes an archive and clears the batch action', async () => {
+  it('closes an archive and closes its dialog', async () => {
     const interaction = userEvent.setup();
-    const onActionStart = jest.fn();
-    render(
-      <ArchiveProjectAction
-        project={project}
-        onActionStart={onActionStart}
-        onCompleted={jest.fn()}
-      />,
+    renderAction(
+      <ArchiveProjectAction project={project} onCompleted={jest.fn()} />,
     );
 
-    await interaction.click(screen.getByRole('button', { name: 'Delete' }));
+    await interaction.click(screen.getByRole('button', { name: 'Actions' }));
+    await interaction.click(screen.getByRole('menuitem', { name: 'Delete' }));
     await interaction.click(
       screen.getByRole('button', { name: 'Close archive' }),
     );
 
-    expect(onActionStart).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

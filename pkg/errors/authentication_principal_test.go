@@ -15,6 +15,25 @@ func TestAuthenticationPrincipalInvalidError(t *testing.T) {
 	}
 }
 
+func TestAuthenticationRequirementErrors(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{name: "invalid requirement", err: AuthenticationRequirementInvalidError{}, want: "authentication requirement is invalid"},
+		{name: "direct user", err: AuthenticationDirectUserRequiredError{}, want: "user authentication is required"},
+		{name: "organization", err: AuthenticationOrganizationRequiredError{}, want: "organization context is required"},
+		{name: "project", err: AuthenticationProjectRequiredError{}, want: "project context is required"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := test.err.Error(); got != test.want {
+				t.Fatalf("Error() = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
 func TestAuthenticationPrincipalConflictError(t *testing.T) {
 	err := AuthenticationPrincipalConflictError{}
 	if got := err.Error(); got != "authentication principal conflicts with request context" {

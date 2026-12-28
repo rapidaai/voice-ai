@@ -124,11 +124,6 @@ export function EndpointPage() {
       <Helmet title="Hosted endpoints" />
 
       <PageHeader
-        eyebrow={
-          <Text variant="label-01" className="text-primary">
-            Deployment
-          </Text>
-        }
         title="Hosted Endpoints"
         description="Create and manage hosted model endpoints, versions, and runtime performance across your workspace."
         contextualActions={

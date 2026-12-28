@@ -412,3 +412,33 @@ func TestUserAuthenticationCanonicalizesLegacyDisplayText(t *testing.T) {
 		t.Fatalf("user = %+v, organization = %+v", user, organization)
 	}
 }
+
+func TestCanonicalOrganizationMembershipsRejectInvalidAssignments(t *testing.T) {
+	service, database, _ := newAssignmentServiceTest(t)
+	for _, statement := range []string{
+		`INSERT INTO user_organization_roles(status,user_auth_id,organization_id,role_definition_id,role_scope_type,role_subject_type) VALUES ('ACTIVE',1,10,202,'ORGANIZATION','USER')`,
+		`INSERT INTO user_organization_roles(status,user_auth_id,organization_id,role_definition_id,role_scope_type,role_subject_type) VALUES ('ACTIVE',1,10,109,'PROJECT','USER')`,
+		`INSERT INTO user_organization_roles(status,user_auth_id,organization_id,role_definition_id,role_scope_type,role_subject_type) VALUES ('INVITED',1,20,101,'ORGANIZATION','USER')`,
+	} {
+		if err := database.Exec(statement).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	roles, err := service.GetOrganizationRoles(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(roles) != 1 || roles[0].OrganizationId != 10 || roles[0].RoleDefinitionID != 101 {
+		t.Fatalf("canonical roles=%v", roles)
+	}
+	if err := database.Exec("UPDATE organizations SET status = 'ARCHIEVE' WHERE id = 10").Error; err != nil {
+		t.Fatal(err)
+	}
+	roles, err = service.GetOrganizationRoles(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(roles) != 0 {
+		t.Fatal("archived organization remained in canonical memberships")
+	}
+}

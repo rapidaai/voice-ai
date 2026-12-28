@@ -28,7 +28,7 @@ export function SelectKnowledgeCard({
   className,
 }: KnowledgeCardProps) {
   return (
-    <Card className={cn('p-0 rounded-[2px]', className)}>
+    <Card className={cn('p-0', className)}>
       <div className="p-4 flex-1 flex flex-col">
         <header className="flex justify-between">
           <Folders className="w-7 h-7" />

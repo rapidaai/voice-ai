@@ -14,7 +14,7 @@ export function AuthenticationLayout() {
       >
         <section
           aria-label="Account access"
-          className="mx-auto flex w-full max-w-[37rem] justify-center"
+          className="app-account-card mx-auto flex w-full max-w-[37rem] justify-center"
         >
           <Outlet />
         </section>

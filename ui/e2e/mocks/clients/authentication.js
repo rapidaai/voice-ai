@@ -27,9 +27,20 @@ function authenticationMessage({
   project = true,
   multipleOrganizations = false,
   selectedTenant = true,
+  organizationSettings = false,
+  organizationName,
 } = {}) {
   const hasProject = organization && project;
   const organizationPermissions = [
+    ...(organizationSettings
+      ? [
+          'organization.read',
+          'organization.update',
+          'organization.audit.read',
+          'organization.billing.read',
+          'organization.billing.manage',
+        ]
+      : []),
     'organization.members.read',
     'organization.members.invite',
     'organization.members.remove',
@@ -122,7 +133,8 @@ function authenticationMessage({
     protobufUnsignedInteger(1, 202),
     protobufString(
       2,
-      multipleOrganizations ? 'Acme Corporation' : 'E2E Organization',
+      organizationName ||
+        (multipleOrganizations ? 'Acme Corporation' : 'E2E Organization'),
     ),
     protobufBytes(3, organizationRole),
     ...(hasProject ? [protobufBytes(5, projectValue)] : []),

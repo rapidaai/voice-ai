@@ -389,7 +389,7 @@ export function ConfigPrompt({
                         className={isEditing ? '!p-0' : '!text-center'}
                       >
                         {isEditing ? (
-                          <span className="flex h-full items-stretch justify-center">
+                          <span className="app-button-toolbar flex h-full items-stretch justify-center">
                             <Button
                               type="button"
                               kind="ghost"

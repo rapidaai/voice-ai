@@ -9,6 +9,7 @@ import (
 	"time"
 
 	internal_entity "github.com/rapidaai/api/web-api/internal/entity"
+	internal_service "github.com/rapidaai/api/web-api/internal/service"
 	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/pkg/connectors"
@@ -26,19 +27,12 @@ var (
 	ErrProjectMismatch = errors.New("project does not belong to the authenticated organization")
 )
 
-type Service interface {
-	CreateProductUsage(context.Context, authentication.Principal, *protos.CreateProductUsageRequest) (*internal_entity.ProductUsage, error)
-	GetProductUsages(context.Context, authentication.Principal, string, []*protos.Criteria, *protos.Paginate) (int64, []*internal_entity.ProductUsage, error)
-	GetOrganizationUsages(context.Context, authentication.Principal, []*protos.Criteria, *protos.Paginate) (int64, []*internal_entity.ProductUsage, error)
-	GetDashboardUsage(context.Context, authentication.Principal, time.Time, time.Time) (*protos.DashboardUsageSection, error)
-}
-
 type productUsageService struct {
 	postgres connectors.PostgresConnector
 	logger   commons.Logger
 }
 
-func NewProductUsageService(postgres connectors.PostgresConnector, logger commons.Logger) Service {
+func NewProductUsageService(postgres connectors.PostgresConnector, logger commons.Logger) internal_service.ProductUsageService {
 	return &productUsageService{postgres: postgres, logger: logger}
 }
 
@@ -276,6 +270,33 @@ func (service *productUsageService) GetOrganizationUsages(ctx context.Context, a
 	return count, usages, nil
 }
 
+func (service *productUsageService) GetOrganizationUsageSummary(ctx context.Context, organizationID, projectID uint64, usageType, unit string, from, to time.Time) ([]*internal_entity.UsageTotal, error) {
+	db := service.postgres.DB(ctx)
+	if projectID != 0 {
+		var project internal_entity.Project
+		if err := db.Select("id").Where("id = ? AND organization_id = ? AND status = ?", projectID, organizationID, type_enums.RECORD_ACTIVE).Take(&project).Error; err != nil {
+			return nil, err
+		}
+	}
+	query := db.Model(&internal_entity.ProductUsage{}).
+		Select("project_id, usage_type, unit, SUM(usages) AS total, COUNT(*) AS event_count").
+		Where("organization_id = ? AND status = ? AND occurred_at >= ? AND occurred_at < ?", organizationID, type_enums.RECORD_ACTIVE, from, to)
+	if projectID != 0 {
+		query = query.Where("project_id = ?", projectID)
+	}
+	if usageType != "" {
+		query = query.Where("usage_type = ?", usageType)
+	}
+	if unit != "" {
+		query = query.Where("unit = ?", unit)
+	}
+	totals := make([]*internal_entity.UsageTotal, 0)
+	if err := query.Group("project_id, usage_type, unit").Order("project_id, usage_type, unit").Scan(&totals).Error; err != nil {
+		return nil, err
+	}
+	return totals, nil
+}
+
 func (service *productUsageService) GetDashboardUsage(ctx context.Context, auth authentication.Principal, fromDate, toDate time.Time) (*protos.DashboardUsageSection, error) {
 	tenant := auth.Tenant()
 	if tenant.OrganizationID == 0 || tenant.ProjectID == 0 {
@@ -385,6 +406,6 @@ func buildProductUsage(auth authentication.Principal, tenant authentication.Tena
 		UsageType:  input.GetUsageType(),
 		Usages:     input.GetUsages(),
 		Unit:       input.GetUnit(),
-		OccurredAt: input.GetOccurredAt().AsTime().UTC().Truncate(time.Microsecond),
+		OccurredAt: gorm_model.TimeWrapper(input.GetOccurredAt().AsTime().UTC().Truncate(time.Microsecond)),
 	}, nil
 }

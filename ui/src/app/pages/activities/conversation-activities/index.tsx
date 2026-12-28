@@ -237,11 +237,6 @@ export const ListingPage: FC<{}> = () => {
       >
         <Helmet title="Conversation Logs" />
         <PageHeader
-          eyebrow={
-            <Text variant="label-01" className="text-primary">
-              Observability
-            </Text>
-          }
           title="Conversation Logs"
           description="Review conversation events and message-level activity across assistants and deployments."
           contextualActions={
@@ -430,7 +425,7 @@ export const ListingPage: FC<{}> = () => {
                       <TableCell
                         className={`${typographyClassNames['body-01']}`}
                       >
-                        <div className="flex items-center gap-0">
+                        <div className="app-button-group flex items-center gap-0">
                           <IconOnlyButton
                             kind="ghost"
                             size="md"

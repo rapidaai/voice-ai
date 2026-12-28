@@ -6,6 +6,8 @@ import {
   DeleteUserFromOrganization,
   GetAllProject,
   GetOrganization,
+  ListOrganizations,
+  ListOrganizationAuditEvents,
   InviteUserToOrganization,
   UpdateOrganization,
   UpdateProject,
@@ -21,6 +23,8 @@ import {
   getWorkspaceOrganization,
   inviteOrganizationUser,
   listWorkspaceProjects,
+  listWorkspaceOrganizations,
+  listWorkspaceOrganizationAuditEvents,
   updateOrganizationUserRole,
   updateWorkspaceOrganization,
   updateWorkspaceProject,
@@ -124,7 +128,14 @@ jest.mock('@rapidaai/react', () => {
     }
   }
 
+  const sdk = jest.requireActual('@rapidaai/react');
   return {
+    Criteria: sdk.Criteria,
+    Paginate: sdk.Paginate,
+    ListOrganizationsRequest: sdk.ListOrganizationsRequest,
+    ListOrganizationAuditEventsRequest: sdk.ListOrganizationAuditEventsRequest,
+    ListOrganizations: jest.fn(),
+    ListOrganizationAuditEvents: jest.fn(),
     AddUserToProjects: jest.fn(),
     AddUserToProjectsRequest,
     CreateOrganization: jest.fn(),
@@ -200,7 +211,85 @@ describe('workspace client', () => {
       'Rapida',
       'Support',
       'ops@example.com',
+      undefined,
+      undefined,
+      undefined,
     );
+  });
+
+  it('targets another organization without a project header and preserves an empty phone clear', () => {
+    const callback = jest.fn();
+    updateWorkspaceOrganization({
+      organizationId: 'org-2',
+      size: 'agency',
+      contactName: 'Alex',
+      contactPhone: '',
+      auth: { ...auth, projectId: 'old-project' } as typeof auth,
+      callback,
+    });
+    expect(UpdateOrganization).toHaveBeenCalledWith(
+      { endpoint: 'test-endpoint' },
+      'org-2',
+      { ...metadata, 'x-organization-id': 'org-2' },
+      callback,
+      undefined,
+      undefined,
+      undefined,
+      'agency',
+      'Alex',
+      '',
+    );
+    getWorkspaceOrganization({
+      auth: {
+        ...auth,
+        organizationId: 'org-2',
+        projectId: 'old-project',
+      } as typeof auth,
+      callback,
+    });
+    expect(GetOrganization).toHaveBeenCalledWith(
+      { endpoint: 'test-endpoint' },
+      { ...metadata, 'x-organization-id': 'org-2' },
+      callback,
+    );
+  });
+
+  it('lists organizations with a contains criterion and forwards audit pagination', async () => {
+    (ListOrganizations as jest.Mock).mockResolvedValue({ success: true });
+    (ListOrganizationAuditEvents as jest.Mock).mockResolvedValue({
+      success: true,
+    });
+    await expect(
+      listWorkspaceOrganizations({
+        page: 2,
+        pageSize: 25,
+        name: ' Acme_100% ',
+        auth: { token: auth.token, userId: auth.userId },
+      }),
+    ).resolves.toEqual({ success: true });
+    const [, request, headers] = (ListOrganizations as jest.Mock).mock.calls[0];
+    expect(request.getPaginate().getPage()).toBe(2);
+    expect(request.getPaginate().getPagesize()).toBe(25);
+    expect(request.getCriteriasList()[0].toObject()).toEqual({
+      key: 'name',
+      logic: 'contains',
+      value: 'Acme_100%',
+    });
+    expect(headers).toEqual({
+      authorization: auth.token,
+      'x-auth-id': auth.userId,
+    });
+    await listWorkspaceOrganizationAuditEvents({ page: 3, pageSize: 5, auth });
+    const [, audit, auditHeaders] = (ListOrganizationAuditEvents as jest.Mock)
+      .mock.calls[0];
+    expect(audit.getPaginate().getPage()).toBe(3);
+    expect(audit.getPaginate().getPagesize()).toBe(5);
+    expect(auditHeaders).toEqual(metadata);
+    const failure = new Error('Request failed');
+    (ListOrganizations as jest.Mock).mockRejectedValueOnce(failure);
+    await expect(
+      listWorkspaceOrganizations({ page: 1, pageSize: 10, auth }),
+    ).rejects.toBe(failure);
   });
 
   it('creates, lists, updates, and deletes projects with workspace metadata', () => {

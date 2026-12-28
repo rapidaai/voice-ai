@@ -7,7 +7,8 @@ import {
   ServiceError,
 } from '@rapidaai/react';
 import { ApiKey, User } from '@carbon/icons-react';
-import { InlineLoading, Tag } from '@/app/components/ui/primitives/carbon';
+import { Tag } from '@/app/components/ui/primitives/tag';
+import { InlineLoading } from '@/app/components/ui/primitives/carbon';
 import { OverviewRow, RightSideModal } from '@/app/components/dialogs/shared';
 import { PrimaryButton, Tabs, Text } from '@/app/components/ui/primitives';
 import { getAccessRole } from '@/clients';
@@ -45,9 +46,6 @@ function responseStatus(response: {
     response.getCode?.() || response.getError?.()?.getErrorcode?.() || 0,
   );
 }
-
-const tabsClassName =
-  '[&_.cds--tabs__nav]:border-b [&_.cds--tabs__nav]:border-border-subtle [&_.cds--tab-content]:!h-full [&_.cds--tab-content]:!min-h-0 [&_.cds--tab-content]:!p-0';
 
 export function RoleDetailsSidePanel({
   open,
@@ -208,10 +206,8 @@ export function RoleDetailsSidePanel({
             contained
             fill
             aria-label="Role details tabs"
-            className={tabsClassName}
-            panelClassName="!h-full !min-h-0 !overflow-auto !p-0"
           >
-            <div className="w-full divide-y divide-border-subtle">
+            <div className="w-full min-h-0 overflow-auto divide-y divide-border-subtle">
               <OverviewRow
                 label="Description"
                 className="h-auto min-h-12 items-start py-3"
@@ -229,7 +225,7 @@ export function RoleDetailsSidePanel({
                 </Text>
               </OverviewRow>
               <OverviewRow label="Type">
-                <Tag size="sm" type={isBuiltIn ? 'cool-gray' : 'purple'}>
+                <Tag type={isBuiltIn ? 'cool-gray' : 'purple'}>
                   {isBuiltIn ? 'Built-in' : 'Custom'}
                 </Tag>
               </OverviewRow>
@@ -242,7 +238,6 @@ export function RoleDetailsSidePanel({
               </OverviewRow>
               <OverviewRow label="Subject">
                 <Tag
-                  size="md"
                   type="gray"
                   renderIcon={
                     role.getSubject() === RoleSubject.ROLE_SUBJECT_PROJECT_TOKEN
@@ -280,7 +275,7 @@ export function RoleDetailsSidePanel({
                 </Text>
               </OverviewRow>
             </div>
-            <div className="w-full divide-y divide-border-subtle">
+            <div className="w-full min-h-0 overflow-auto divide-y divide-border-subtle">
               {permissions.length === 0 ? (
                 <Text
                   as="p"

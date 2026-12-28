@@ -14,6 +14,7 @@ import (
 	web_config "github.com/rapidaai/api/web-api/config"
 	internal_service "github.com/rapidaai/api/web-api/internal/service"
 	internal_dashboard_service "github.com/rapidaai/api/web-api/internal/service/dashboard"
+	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/pkg/connectors"
 	pkg_errors "github.com/rapidaai/pkg/errors"
@@ -45,8 +46,8 @@ func (dashboardAPI *webDashboardGRPCApi) GetProjectDashboard(ctx context.Context
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
-	if !validator.NonZero(principal.Tenant().ProjectID) {
-		return nil, status.Error(codes.PermissionDenied, "project context is required")
+	if err := principal.Require(authentication.RequireProject); err != nil {
+		return nil, status.Error(codes.PermissionDenied, err.Error())
 	}
 
 	now := dashboardAPI.now().UTC()

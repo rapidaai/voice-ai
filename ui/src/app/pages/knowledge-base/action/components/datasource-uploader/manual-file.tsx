@@ -80,10 +80,10 @@ export const ManualFile: FC<ManualFileProps> = ({
         onClick={() => {
           open();
         }}
-        className="flex flex-col rounded-xl w-full py-4 group text-center"
+        className="app-card flex flex-col w-full py-4 group text-center"
       >
         <div className="h-full w-full text-center flex flex-col justify-center items-center px-4 space-y-4 min-h-[400px]">
-          <div className="p-4 border rounded-[4px] bg-surface/10 backdrop-blur-sm">
+          <div className="app-card p-4 border bg-surface/10 backdrop-blur-sm">
             <Upload className="h-8 w-8 flex-no-shrink opacity-60" />
           </div>
           <p

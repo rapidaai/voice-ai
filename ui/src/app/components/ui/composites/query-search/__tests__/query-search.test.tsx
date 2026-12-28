@@ -26,20 +26,28 @@ function QuerySearchHarness({ initialValue = '' }: { initialValue?: string }) {
 }
 
 describe('QuerySearch', () => {
-  it('uses the shared bottom divider on the search input row', () => {
+  it('uses Carbon field styling and the shared bottom divider', () => {
     render(<QuerySearchHarness />);
 
     expect(
       screen.getByPlaceholderText('Filter conversations').parentElement,
-    ).toHaveClass('border-b', 'border-border-subtle');
+    ).toHaveClass(
+      'h-12',
+      'px-4',
+      'bg-field',
+      'border-b',
+      'border-border-subtle',
+    );
   });
 
   it('renders a completed query token as an editable filter chip', () => {
     render(<QuerySearchHarness initialValue={'name:"Alice" '} />);
 
     expect(
-      screen.getByRole('button', { name: 'Remove Name filter' }),
-    ).toBeInTheDocument();
+      screen
+        .getByRole('button', { name: 'Remove Name filter' })
+        .closest('.cds--tag'),
+    ).toHaveClass('cds--tag--md', 'cds--tag--gray');
     expect(screen.getByRole('button', { name: 'Alice' })).toBeInTheDocument();
   });
 

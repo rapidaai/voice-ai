@@ -28,7 +28,6 @@ describe('PageHeader', () => {
   it('renders the page context and actions', () => {
     render(
       <PageHeader
-        eyebrow="Organization"
         title="Projects"
         description="Manage workspace projects."
         pageActions={<button type="button">Create project</button>}
@@ -37,10 +36,10 @@ describe('PageHeader', () => {
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Projects' }),
-    ).toHaveClass('text-[1.25rem]', 'leading-[1.75rem]', 'font-normal');
-    expect(screen.getByText('Organization')).toBeInTheDocument();
+    ).toHaveClass('text-[1.25rem]', 'leading-[1.75rem]', 'font-[500]');
     expect(screen.getByText('Manage workspace projects.')).toHaveClass(
-      'text-muted',
+      'text-helper',
+      'mt-2',
     );
     expect(
       screen.getByRole('button', { name: 'Create project' }),
@@ -64,13 +63,9 @@ describe('PageHeader', () => {
     ).toHaveClass('mx-auto', 'max-w-[1200px]');
   });
 
-  it('supports a compact title without a regular header divider', () => {
+  it('allows the regular header divider to be overridden through className', () => {
     const { container } = render(
-      <PageHeader
-        title="Dashboard"
-        titleVariant="heading-03"
-        showDivider={false}
-      />,
+      <PageHeader title="Dashboard" className="border-b-0" />,
     );
 
     expect(
@@ -79,32 +74,8 @@ describe('PageHeader', () => {
     expect(container.querySelector('[data-page-header]')).not.toHaveClass(
       'border-b',
     );
-  });
-
-  it('accepts a semantic weight override for the page title', () => {
-    render(<PageHeader title="Dashboard" titleClassName="text-primary" />);
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Dashboard' }),
-    ).toHaveClass('text-primary');
-  });
-
-  it('allows pages to override the shared title and description typography', () => {
-    render(
-      <PageHeader
-        title="Projects"
-        description="Manage workspace projects."
-        titleVariant="heading-04"
-        titleClassName="font-normal!"
-        descriptionClassName="text-foreground"
-      />,
-    );
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Projects' }),
-    ).toHaveClass('text-[1.75rem]', 'leading-[2.25rem]', 'font-normal!');
-    expect(screen.getByText('Manage workspace projects.')).toHaveClass(
-      'text-foreground',
+    expect(container.querySelector('[data-page-header]')).toHaveClass(
+      'border-b-0',
     );
   });
 
@@ -127,5 +98,45 @@ describe('PageHeader', () => {
     expect(stickyTitle).toHaveClass('flex');
     expect(stickyTitle).not.toHaveClass('hidden');
     expect(stickyTitle).toHaveTextContent('Providers and Models');
+  });
+
+  it('keeps a single action group when collapsing and restoring the header', () => {
+    render(
+      <PageHeader
+        title="Projects"
+        pageActions={({ isCollapsed }) => (
+          <button type="button">
+            {isCollapsed ? 'Create' : 'Create project'}
+          </button>
+        )}
+      />,
+    );
+
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(
+      screen.getByRole('button', { name: 'Create project' }),
+    ).toBeVisible();
+
+    act(() => {
+      intersectionCallback(
+        [{ isIntersecting: false } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      );
+    });
+
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Create' })).toBeVisible();
+
+    act(() => {
+      intersectionCallback(
+        [{ isIntersecting: true } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      );
+    });
+
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(
+      screen.getByRole('button', { name: 'Create project' }),
+    ).toBeVisible();
   });
 });

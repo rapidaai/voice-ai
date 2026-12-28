@@ -8,9 +8,14 @@ package web_router
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"testing"
 
+	"github.com/gin-gonic/gin"
+	web_config "github.com/rapidaai/api/web-api/config"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 
 	"github.com/rapidaai/config"
@@ -19,8 +24,50 @@ import (
 	"github.com/rapidaai/pkg/authentication/policy"
 	"github.com/rapidaai/pkg/authentication/resolver"
 	"github.com/rapidaai/pkg/clients"
+	"github.com/rapidaai/pkg/commons"
+	middleware_authentication "github.com/rapidaai/pkg/middlewares/authentication"
 	"github.com/rapidaai/pkg/types"
 )
+
+func TestBillingWebhookRoutesAllProvidersToControllerValidation(t *testing.T) {
+	servicePolicy, err := policy.NewWebAuthorizationPolicy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	logger, err := commons.NewApplicationLogger(commons.EnableConsole(true), commons.EnableFile(false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, selected := range []string{"", "stripe", "razorpay"} {
+		t.Run(selected, func(t *testing.T) {
+			cfg := &web_config.WebAppConfig{BillingConfig: &web_config.BillingConfig{Provider: selected}}
+			engine := gin.New()
+			engine.Use(middleware_authentication.NewPolicyHTTPMiddleware(servicePolicy, logger))
+			WebApiRoute(cfg, make([]byte, 32), engine, grpc.NewServer(), logger, nil, nil)
+			hasWebhook := false
+			for _, route := range engine.Routes() {
+				if route.Method == http.MethodPost && route.Path == "/v1/billing/:provider/webhook/" {
+					hasWebhook = true
+					break
+				}
+			}
+			if !hasWebhook {
+				t.Fatal("provider callback registration depends on deployment configuration")
+			}
+			for _, requested := range []string{"stripe", "razorpay", "unknown"} {
+				response := httptest.NewRecorder()
+				engine.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/v1/billing/"+requested+"/webhook/", nil))
+				want := http.StatusBadRequest
+				if selected == "stripe" && requested == "stripe" {
+					want = http.StatusServiceUnavailable
+				}
+				if response.Code != want {
+					t.Fatalf("configured=%q requested=%q status=%d want=%d", selected, requested, response.Code, want)
+				}
+			}
+		})
+	}
+}
 
 type webAuthorizationRule struct {
 	name      string
@@ -139,8 +186,18 @@ func TestWebAuthorizationPolicyRules(t *testing.T) {
 				CallerServices: []authorizer.CallerServicePolicy{{Issuer: "internal", ActorID: 1}}, Context: authorizer.ContextProject,
 				ProjectToken: &authorizer.ProjectTokenPolicy{Audience: authorizer.ProjectTokenAudienceRuntime, Binding: authorizer.ProjectTokenBindingProject}},
 		},
+		webOrganizationPermissionRule("organization billing read", "Billing reads require selected organization billing-read authority.", "organization.billing.read",
+			"/billing_api.BillingService/GetAllPlans",
+			"/billing_api.BillingService/GetAllAddons",
+			"/billing_api.BillingService/GetSubscription",
+			"/billing_api.BillingService/GetBillingOverview",
+			"/billing_api.BillingService/ListInvoices"),
+		webOrganizationPermissionRule("organization billing manage", "Hosted billing actions require selected organization billing-management authority.", "organization.billing.manage",
+			"/billing_api.BillingService/CreateCheckoutSession",
+			"/billing_api.BillingService/CreateBillingManagementSession"),
 		webOrganizationPermissionRule("organization usage read", "Organization usage reads require billing-read authority.", "organization.billing.read",
-			"/billing_api.ProductUsageService/GetOrganizationUsages"),
+			"/billing_api.ProductUsageService/GetOrganizationUsages",
+			"/billing_api.ProductUsageService/GetOrganizationUsageSummary"),
 		webDisabledRule("disabled gRPC operations", "Unimplemented or intentionally unavailable gRPC operations fail closed.",
 			"/connect_api.ConnectService/GeneralConnect",
 			"/endpoint_api.Deployment/Probe",
@@ -165,6 +222,7 @@ func TestWebAuthorizationPolicyRules(t *testing.T) {
 				"/web_api.AuthenticationService/GetUser",
 				"/web_api.AuthenticationService/UpdateUser",
 				"/web_api.OrganizationService/CreateOrganization",
+				"/web_api.OrganizationService/ListOrganizations",
 			},
 			want: authorizer.RoutePolicy{Authorization: authorizer.AuthorizationAuthenticated,
 				Actors: []authentication.IdentityType{authentication.IdentityUser}, Context: authorizer.ContextUser},
@@ -319,8 +377,8 @@ func webAdministrationAuthorizationRules() []webAuthorizationRule {
 		webOrganizationPermissionsRule("invite organization member", "Inviting a member requires both invitation and Organization-access authority.",
 			[]authentication.PermissionKey{"organization.members.invite", "organization.access.manage"},
 			"/web_api.OrganizationService/InviteUserToOrganization"),
-		webOrganizationPermissionRule("manage billing", "Billing changes require Organization billing-management authority.", "organization.billing.manage",
-			"/web_api.OrganizationService/UpdateBillingInformation"),
+		webOrganizationPermissionRule("read organization audit", "Organization audit history requires audit-read authority.", "organization.audit.read",
+			"/web_api.OrganizationService/ListOrganizationAuditEvents"),
 		webOrganizationPermissionRule("update organization", "Organization metadata changes require organization-update authority.", "organization.update",
 			"/web_api.OrganizationService/UpdateOrganization"),
 		webOrganizationPermissionRule("manage organization access", "Organization and Project role assignments require Organization access-management authority.", "organization.access.manage",
@@ -365,6 +423,8 @@ func webAdministrationAuthorizationRules() []webAuthorizationRule {
 			"GET /readiness/",
 			"POST /v1/auth/authenticate/",
 			"POST /v1/auth/register-user/"),
+		webPublicRule("billing webhook", "Provider signatures are verified by the billing webhook controller.", "http",
+			"POST /v1/billing/:provider/webhook/"),
 		webDisabledHTTPRule("disabled connector callbacks", "Connector callback routes remain unavailable until their authorization contract is implemented.",
 			"GET /v1/connect-action/gmail/",
 			"GET /v1/connect-action/jira/",

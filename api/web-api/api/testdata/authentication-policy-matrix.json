@@ -2352,8 +2352,7 @@
         "user"
       ],
       "required_contexts": [
-        "user",
-        "organization"
+        "user"
       ]
     },
     {
@@ -4310,6 +4309,17 @@
     },
     {
       "api": "web-api",
+      "file": "api/web-api/api/product_usage.go",
+      "handler": "GetOrganizationUsageSummary",
+      "route": "/billing_api.ProductUsageService/GetOrganizationUsageSummary",
+      "transport": "grpc",
+      "existing_accessor": "Principal",
+      "existing_checks": [],
+      "allowed_auth_types": ["user"],
+      "required_contexts": ["organization"]
+    },
+    {
+      "api": "web-api",
       "file": "api/web-api/api/auth.go",
       "handler": "VerifyToken",
       "route": "/web_api.AuthenticationService/VerifyToken",
@@ -4322,13 +4332,129 @@
     {
       "api": "web-api",
       "file": "api/web-api/api/organization.go",
-      "handler": "UpdateBillingInformation",
-      "route": "/web_api.OrganizationService/UpdateBillingInformation",
+      "handler": "ListOrganizations",
+      "route": "/web_api.OrganizationService/ListOrganizations",
+      "transport": "grpc",
+      "existing_accessor": "Principal",
+      "existing_checks": [],
+      "allowed_auth_types": ["user"],
+      "required_contexts": ["user"]
+    },
+    {
+      "api": "web-api",
+      "file": "api/web-api/api/organization.go",
+      "handler": "ListOrganizationAuditEvents",
+      "route": "/web_api.OrganizationService/ListOrganizationAuditEvents",
       "transport": "grpc",
       "existing_accessor": "Principal",
       "existing_checks": [],
       "allowed_auth_types": ["user"],
       "required_contexts": ["organization"]
+    },
+    {
+      "api": "web-api",
+      "file": "api/web-api/api/billing.go",
+      "handler": "GetAllPlans",
+      "route": "/billing_api.BillingService/GetAllPlans",
+      "transport": "grpc",
+      "existing_accessor": "Principal",
+      "existing_checks": [],
+      "allowed_auth_types": [
+        "user"
+      ],
+      "required_contexts": [
+        "organization"
+      ]
+    },
+    {
+      "api": "web-api",
+      "file": "api/web-api/api/billing.go",
+      "handler": "GetAllAddons",
+      "route": "/billing_api.BillingService/GetAllAddons",
+      "transport": "grpc",
+      "existing_accessor": "Principal",
+      "existing_checks": [],
+      "allowed_auth_types": [
+        "user"
+      ],
+      "required_contexts": [
+        "organization"
+      ]
+    },
+    {
+      "api": "web-api",
+      "file": "api/web-api/api/billing.go",
+      "handler": "GetSubscription",
+      "route": "/billing_api.BillingService/GetSubscription",
+      "transport": "grpc",
+      "existing_accessor": "Principal",
+      "existing_checks": [],
+      "allowed_auth_types": [
+        "user"
+      ],
+      "required_contexts": [
+        "organization"
+      ]
+    },
+    {
+      "api": "web-api",
+      "file": "api/web-api/api/billing.go",
+      "handler": "GetBillingOverview",
+      "route": "/billing_api.BillingService/GetBillingOverview",
+      "transport": "grpc",
+      "existing_accessor": "Principal",
+      "existing_checks": [],
+      "allowed_auth_types": [
+        "user"
+      ],
+      "required_contexts": [
+        "organization"
+      ]
+    },
+    {
+      "api": "web-api",
+      "file": "api/web-api/api/billing.go",
+      "handler": "ListInvoices",
+      "route": "/billing_api.BillingService/ListInvoices",
+      "transport": "grpc",
+      "existing_accessor": "Principal",
+      "existing_checks": [],
+      "allowed_auth_types": [
+        "user"
+      ],
+      "required_contexts": [
+        "organization"
+      ]
+    },
+    {
+      "api": "web-api",
+      "file": "api/web-api/api/billing.go",
+      "handler": "CreateCheckoutSession",
+      "route": "/billing_api.BillingService/CreateCheckoutSession",
+      "transport": "grpc",
+      "existing_accessor": "Principal",
+      "existing_checks": [],
+      "allowed_auth_types": [
+        "user"
+      ],
+      "required_contexts": [
+        "organization"
+      ]
+    },
+    {
+      "api": "web-api",
+      "file": "api/web-api/api/billing.go",
+      "handler": "CreateBillingManagementSession",
+      "route": "/billing_api.BillingService/CreateBillingManagementSession",
+      "transport": "grpc",
+      "existing_accessor": "Principal",
+      "existing_checks": [],
+      "allowed_auth_types": [
+        "user"
+      ],
+      "required_contexts": [
+        "organization"
+      ]
     }
   ]
 }

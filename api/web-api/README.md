@@ -36,7 +36,8 @@ They are outside the role-permission catalog and retain their dedicated authenti
 | `AuthenticationService/Authorize` | Existing authenticated-context validation |
 | `AuthenticationService/GetUser`, `UpdateUser`, `ChangePassword` | Authenticated user acting on self |
 | `NotificationService/GetNotificationSettting`, `UpdateNotificationSetting` | Authenticated user acting on self |
-| `OrganizationService/CreateOrganization` | User-only first-organization onboarding contract |
+| `OrganizationService/CreateOrganization` | Authenticated user creating an organization, with or without an existing organization context |
+| `OrganizationService/ListOrganizations` | Authenticated user listing their current organization memberships |
 
 `AuthenticationService/GetAllUser` is not self-service and requires
 `organization.members.read`.
@@ -47,7 +48,7 @@ They are outside the role-permission catalog and retain their dedicated authenti
 | --- | --- |
 | `OrganizationService/GetOrganization` | `organization.read` |
 | `OrganizationService/UpdateOrganization` | `organization.update` |
-| `OrganizationService/UpdateBillingInformation` | `organization.billing.manage` |
+| `OrganizationService/ListOrganizationAuditEvents` | `organization.audit.read`; actor names and emails additionally require `organization.members.read` and a current membership |
 | `AuthenticationService/GetAllUser` | `organization.members.read` |
 | `OrganizationService/InviteUserToOrganization` | `organization.members.invite` + access-management and target-role permission ceilings for every requested Organization or Project role |
 | `OrganizationService/UpdateUserOrganizationRole` | `organization.access.manage` + every permission in the target role |
@@ -56,7 +57,7 @@ They are outside the role-permission catalog and retain their dedicated authenti
 | `ProjectService/CreateProject` | `organization.projects.create` |
 
 No registered Web API currently maps to `organization.delete`,
-`organization.ownership.manage`, `organization.billing.read`, `organization.security.read`,
+`organization.ownership.manage`, `organization.security.read`,
 `organization.security.manage`, `organization.sessions.revoke`, or
 `organization.projects.archive`.
 
@@ -163,6 +164,107 @@ admits only a User or Project Principal delegated through the shared internal-se
 boundary with both runtime permissions. Direct Service and Organization Principals are denied.
 
 `Deployment/Probe` and `Deployment/Update` are disabled because they are unimplemented.
+
+## Billing APIs
+
+Billing RPCs require a user actor and a selected organization. The backend resolves the
+organization from authenticated context; requests cannot choose another organization's
+customer, subscription, or invoices.
+
+| RPC | Permission |
+| --- | --- |
+| `BillingService/GetAllPlans`, `GetAllAddons`, `GetSubscription`, `GetBillingOverview`, `ListInvoices` | `organization.billing.read` |
+| `BillingService/CreateCheckoutSession`, `CreateBillingManagementSession` | `organization.billing.manage` |
+
+The current increment reads local billing projections. Apply the approved billing schema
+before deploying these models. Billing contact name, email and phone come from Organization
+and are edited through `UpdateOrganization`; address, tax IDs and masked payment methods
+remain provider snapshots. No contact copy is edited through billing.
+
+`ListInvoices` accepts `Criteria` for number/planName (`contains`), status (`=`), and
+issuedAt (`>=`, `<`). Dates use UTC with an exclusive upper bound. Pagination defaults to
+page 1 and 10 items; page size cannot exceed 100. Issued invoices sort by issue date and
+local ID descending. Currency totals stay separate and unknown tax remains absent.
+
+Hosted payment operations validate requests and return `BILLING_DISABLED` (412, code 12608)
+without creating operations, customers or session URLs. `supportedActions` is empty until
+provider integration is implemented and activated. The add-on catalog is empty under the
+deferred activation contract. Subscription and invoice reads remain local during provider
+outages; an eligible upcoming invoice is `UNAVAILABLE` while provider preview is disabled.
+
+### Provider binding and webhook receipts
+
+Migrations `000021` and `000022` own billing state and the Launch catalog. They must precede
+provider use. Application startup performs no billing initialization or catalog scans.
+Migration `000022` seeds catalog data only; it does not backfill subscriptions or store
+previous-plan snapshots. New organizations receive Launch in their creation transaction.
+
+The `billing` section is optional. Its presence configures billing; omitting it or setting
+`billing: null` disables provider activity and requires no payment credentials. A deployment
+selects its provider through the existing Web API YAML configuration:
+
+```yaml
+billing:
+  provider: stripe
+  stripe:
+    secret_key: <restricted Stripe key>
+    webhook_secret: <endpoint signing secret>
+    api_version: "2025-10-29.clover"
+    livemode: false
+```
+
+Razorpay configuration uses its API key pair and a separate webhook signing secret:
+
+```yaml
+billing:
+  provider: razorpay
+  razorpay:
+    key_id: <Razorpay key ID>
+    key_secret: <Razorpay key secret>
+    webhook_secret: <endpoint signing secret>
+    livemode: false
+```
+
+These fields follow Razorpay's [API authentication](https://razorpay.com/docs/api/authentication)
+and [webhook verification](https://razorpay.com/docs/webhooks/validate-test) requirements.
+Test and live accounts use the same API URL with different keys. Credentials are excluded
+from configuration JSON. This defines Razorpay configuration only; its payment and webhook
+adapter is not implemented yet.
+
+The configuration loader uses the shared decoder and struct validation. The billing controller
+rejects unsupported adapters and empty webhook signing secrets. Configure the API version to
+match the pinned Stripe SDK and set the mode to match the account. The restricted key needs
+read access to the current account and balance for request-time identity verification.
+Configuration secrets are never persisted or logged. Controller construction performs no I/O.
+
+After authenticating a supported webhook, the controller reads the binding and verifies the
+provider account and mode. A missing binding is inserted atomically. The controller compares
+the stored or conflict-winning row before recording the event. Merchant, mode and deployment
+`env` remain immutable database provenance. Writes use the existing positive `service_id` as
+the service actor. Hosted checkout and management sessions still return `BILLING_DISABLED`
+until those operations are implemented.
+
+The router always registers `POST /v1/billing/:provider/webhook/`. The controller rejects an
+unsupported provider or one that differs from backend configuration with 400, before signature
+verification or persistence. The Stripe URL remains `/v1/billing/stripe/webhook/`. Public route
+admission does not enable another gateway. The controller authenticates the raw request with the endpoint signature. It
+reads the raw body through Gin with a 1 MiB limit. The shared Gin HTTP server limits complete
+request reads to 10 seconds and owns body cleanup. The controller checks signature age, mode
+and API version, and rejects Connect or
+delegated-context events. Recognized billing events commit their identity as `PENDING` before
+204; duplicate event IDs leave the original receipt and processing state unchanged. Valid
+events outside the billing event set return 204 without a record. Invalid requests return
+400; provider or persistence failures return 503 for retry. Binding lookup, provider identity,
+binding creation and receipt storage share a 10-second child context bounded by the parent
+request's remaining lifetime. Raw event payloads are never stored.
+
+Request failures log safe diagnostic codes while authentication and local billing reads remain
+available. A later webhook retries provider verification without cached startup readiness.
+Configuration changes require deployment reload. The immutable binding must not be edited to
+switch accounts. Receipt processing, reconciliation, hosted
+payment operations and verified paid-price activation are subsequent increments. Receipts
+remain pending until the worker is implemented; receipt acknowledgement alone changes no
+entitlement or invoice projection.
 
 ## Conversations, observability, usage, and audit
 

@@ -3,8 +3,14 @@ import { Helmet } from '@/app/components/app-shell/helmet';
 import { GetAllProjectResponse, Project, ServiceError } from '@rapidaai/react';
 import { useCredential } from '@/hooks/use-credential';
 import toast from 'react-hot-toast/headless';
-import { Pagination, Text } from '@/app/components/ui/primitives';
+import {
+  Divider,
+  IconOnlyButton,
+  Pagination,
+  Text,
+} from '@/app/components/ui/primitives';
 import { Folders, Renew } from '@carbon/icons-react';
+import { Tag } from '@/app/components/ui/primitives/tag';
 import {
   DataTable,
   DataTableSkeleton,
@@ -15,18 +21,12 @@ import {
   TableBody,
   TableCell,
   TableToolbar,
-  TableBatchActions,
   TableToolbarContent,
-  Button,
-  Tag,
-  TableSelectRow,
 } from '@/app/components/ui/primitives/carbon';
 import { ProjectUserGroupAvatar } from '@/app/components/domain/avatar/project-user-group-avatar';
 import { toHumanReadableDate } from '@/utils/date';
-import {
-  PageHeader,
-  PageHeaderStickyToolbar,
-} from '@/app/components/layout/page-header';
+import { PageHeader } from '@/app/components/layout/page-header';
+import { pageContentBoundaryClassName } from '@/app/components/layout/page-content';
 import { TableSection } from '@/app/components/layout/sections/table-section';
 import { AuthContext } from '@/context/auth-context';
 import { CarbonIconIndicator } from '@/app/components/ui/feedback';
@@ -51,7 +51,7 @@ const headers = [
   { key: 'status', header: 'Status' },
 ];
 
-const skeletonHeaders = [{ key: 'select', header: '' }, ...headers];
+const skeletonHeaders = [...headers, { key: 'actions', header: 'Actions' }];
 
 export function ProjectPage() {
   const [userId, token, , organizationId] = useCredential();
@@ -143,259 +143,280 @@ export function ProjectPage() {
   );
 
   return (
-    <div
+    <main
       data-page-scroll
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden bg-surface"
+      className="min-h-0 flex-1 overflow-auto bg-surface text-foreground"
     >
-      <Helmet title="Projects" />
-      <PageHeader
-        eyebrow={
-          <Text variant="label-01" className="text-primary">
-            Organization
-          </Text>
-        }
-        title="Projects"
-        description="Organize assistants, endpoints, credentials, and collaborators across your workspace."
-        contextualActions={
-          <Text variant="label-01" className="text-muted tabular-nums">
-            {visibleTableRows.length} of {totalCount}
-          </Text>
-        }
-        pageActions={
-          <Access requirements={[ConsoleAccess.organization.projects.create]}>
-            <CreateProjectAction
-              variant="header"
-              onCreated={() => getAllProject(page, pageSize, criteria)}
-            />
-          </Access>
-        }
-      />
-      {isFetching ? (
-        <TableSection className="min-h-0 overflow-hidden bg-surface">
-          <DataTableSkeleton
-            headers={skeletonHeaders}
-            columnCount={skeletonHeaders.length}
-            rowCount={5}
-            showHeader={false}
-            showToolbar
-            size="lg"
-            className="w-full"
-          />
-        </TableSection>
-      ) : (
-        <TableSection className="min-h-0 bg-surface">
-          <DataTable rows={visibleTableRows} headers={headers} radio>
-            {({
-              rows,
-              headers: tableHeaders,
-              selectedRows,
-              getBatchActionProps,
-              getHeaderProps,
-              getRowProps,
-              getSelectionProps,
-              getTableProps,
-              getToolbarProps,
-            }) => {
-              const batchActionProps = getBatchActionProps();
-              const selectedProject = selectedRows[0]
-                ? projects.find(
-                    project => project.getId() === selectedRows[0].id,
-                  )
-                : undefined;
-
-              return (
-                <>
-                  <PageHeaderStickyToolbar>
-                    <TableToolbar {...getToolbarProps()}>
-                      {selectedProject && (
-                        <TableBatchActions
-                          {...batchActionProps}
-                          shouldShowBatchActions
-                        >
-                          <Access
-                            requirements={[ConsoleAccess.project.update]}
-                            projectId={selectedProject.getId()}
-                          >
-                            <UpdateProjectAction
-                              project={selectedProject}
-                              onActionStart={batchActionProps.onCancel}
-                              onCompleted={() =>
-                                getAllProject(page, pageSize, criteria)
-                              }
-                            />
-                          </Access>
-                          <Access
-                            requirements={[ConsoleAccess.project.archive]}
-                            projectId={selectedProject.getId()}
-                          >
-                            <ArchiveProjectAction
-                              project={selectedProject}
-                              onActionStart={batchActionProps.onCancel}
-                              onCompleted={() =>
-                                setProjects(current =>
-                                  current.filter(
-                                    project =>
-                                      project.getId() !==
-                                      selectedProject.getId(),
-                                  ),
-                                )
-                              }
-                            />
-                          </Access>
-                        </TableBatchActions>
-                      )}
-                      <TableToolbarContent>
-                        <ProjectQuerySearch
-                          value={querySearchValue}
-                          onChange={setQuerySearchValue}
-                          onApply={filters => {
-                            setPage(1);
-                            setSearchFilters(filters);
-                          }}
-                        />
-                        <Button
-                          hasIconOnly
-                          renderIcon={Renew}
-                          iconDescription="Refresh"
-                          kind="ghost"
-                          onClick={() =>
-                            getAllProject(page, pageSize, criteria)
-                          }
-                          tooltipPosition="bottom"
-                        />
-                      </TableToolbarContent>
-                    </TableToolbar>
-                  </PageHeaderStickyToolbar>
-
-                  {visibleTableRows.length > 0 ? (
+      <div className="flex min-h-full flex-col">
+        <Helmet title="Projects" />
+        <PageHeader
+          className="border-b-0"
+          contentClassName={pageContentBoundaryClassName}
+          title="Projects"
+          description="Organize assistants, endpoints, credentials, and collaborators across your workspace."
+          contextualActions={
+            <Text variant="label-01" className="text-muted tabular-nums">
+              {visibleTableRows.length} of {totalCount}
+            </Text>
+          }
+          pageActions={
+            <Access requirements={[ConsoleAccess.organization.projects.create]}>
+              <CreateProjectAction
+                variant="header"
+                onCreated={() => getAllProject(page, pageSize, criteria)}
+              />
+            </Access>
+          }
+        />
+        <div className={`${pageContentBoundaryClassName} px-4 md:px-8`}>
+          <Divider />
+        </div>
+        <div
+          className={`${pageContentBoundaryClassName} flex min-w-0 flex-1 flex-col px-4 pt-4 md:px-8 md:pt-8`}
+        >
+          {isFetching ? (
+            <TableSection className="min-h-0 min-w-0 overflow-hidden bg-surface">
+              <DataTableSkeleton
+                headers={skeletonHeaders}
+                columnCount={skeletonHeaders.length}
+                rowCount={5}
+                showHeader={false}
+                showToolbar
+                size="lg"
+                className="w-full"
+              />
+            </TableSection>
+          ) : (
+            <TableSection className="min-h-0 min-w-0 bg-surface">
+              <DataTable rows={visibleTableRows} headers={headers}>
+                {({
+                  rows,
+                  headers: tableHeaders,
+                  getHeaderProps,
+                  getRowProps,
+                  getTableProps,
+                  getToolbarProps,
+                }) => {
+                  return (
                     <>
-                      <div className="shrink-0 overflow-x-auto">
-                        <Table {...getTableProps()} className="min-w-max">
-                          <TableHead>
-                            <TableRow>
-                              <TableHeader className="!w-12" />
-                              {tableHeaders.map(header => (
-                                <TableHeader
-                                  {...getHeaderProps({ header })}
-                                  key={header.key}
-                                >
-                                  {header.header}
-                                </TableHeader>
-                              ))}
-                            </TableRow>
-                          </TableHead>
-                          <TableBody>
-                            {rows.map(tableRow => {
-                              const project = projects.find(
-                                candidate => candidate.getId() === tableRow.id,
-                              );
-                              if (!project) return null;
-                              const assignedRoles =
-                                authenticatedProjects?.find(
-                                  authenticatedProject =>
-                                    authenticatedProject.id === project.getId(),
-                                )?.rolesList || [];
-
-                              return (
-                                <TableRow
-                                  {...getRowProps({ row: tableRow })}
-                                  key={tableRow.id}
-                                >
-                                  <TableSelectRow
-                                    {...getSelectionProps({ row: tableRow })}
-                                  />
-                                  <TableCell>{project.getName()}</TableCell>
-                                  <TableCell>
-                                    {project.getCreateddate() &&
-                                      toHumanReadableDate(
-                                        project.getCreateddate()!,
-                                      )}
-                                  </TableCell>
-                                  <TableCell>
-                                    <div className="flex flex-wrap gap-1">
-                                      {assignedRoles.length > 0
-                                        ? assignedRoles.map(role => (
-                                            <Tag
-                                              key={role.id}
-                                              type="gray"
-                                              size="sm"
-                                            >
-                                              {role.name}
-                                            </Tag>
-                                          ))
-                                        : '-'}
-                                    </div>
-                                  </TableCell>
-                                  <TableCell>
-                                    <ProjectUserGroupAvatar
-                                      members={project
-                                        .getMembersList()
-                                        .map(member => ({
-                                          name: member.getName(),
-                                        }))}
-                                      size="sm"
-                                    />
-                                  </TableCell>
-                                  <TableCell>
-                                    <CarbonIconIndicator
-                                      state={project.getStatus?.()}
-                                    />
-                                  </TableCell>
-                                </TableRow>
-                              );
-                            })}
-                          </TableBody>
-                        </Table>
-                      </div>
-                      <Pagination
-                        sticky
-                        totalItems={totalCount}
-                        page={page}
-                        pageSize={pageSize}
-                        pageSizes={[10, 20, 50]}
-                        onChange={({ page: newPage, pageSize: newSize }) => {
-                          setPage(newPage);
-                          setPageSize(newSize);
-                        }}
-                      />
-                    </>
-                  ) : (
-                    <div className="flex flex-1 items-center justify-center">
-                      {searchFilters.length > 0 ? (
-                        <EmptyState
-                          icon={Folders}
-                          title="No projects found"
-                          subtitle="No projects match your current filters."
-                        />
-                      ) : (
-                        <Access
-                          requirements={[
-                            ConsoleAccess.organization.projects.create,
-                          ]}
-                          fallback={
-                            <EmptyState
-                              icon={Folders}
-                              title="No projects"
-                              subtitle="No projects are available in this organization."
-                            />
-                          }
-                        >
-                          <CreateProjectAction
-                            variant="empty"
-                            onCreated={() =>
+                      <TableToolbar
+                        {...getToolbarProps()}
+                        aria-label="Project Toolbar"
+                      >
+                        <TableToolbarContent>
+                          <ProjectQuerySearch
+                            value={querySearchValue}
+                            onChange={setQuerySearchValue}
+                            onApply={filters => {
+                              setPage(1);
+                              setSearchFilters(filters);
+                            }}
+                          />
+                          <IconOnlyButton
+                            size="lg"
+                            renderIcon={Renew}
+                            iconDescription="Refresh"
+                            kind="ghost"
+                            onClick={() =>
                               getAllProject(page, pageSize, criteria)
                             }
+                            tooltipPosition="bottom"
                           />
-                        </Access>
+                        </TableToolbarContent>
+                      </TableToolbar>
+
+                      {visibleTableRows.length > 0 ? (
+                        <>
+                          <div
+                            className="min-w-0 shrink-0 overflow-x-auto"
+                            role="region"
+                            aria-label="Projects Table"
+                          >
+                            <Table
+                              {...getTableProps()}
+                              aria-label="Projects"
+                              tabIndex={0}
+                              className="min-w-max"
+                              overflowMenuOnHover={false}
+                            >
+                              <TableHead>
+                                <TableRow>
+                                  {tableHeaders.map(header => (
+                                    <TableHeader
+                                      {...getHeaderProps({ header })}
+                                      key={header.key}
+                                    >
+                                      {header.header}
+                                    </TableHeader>
+                                  ))}
+                                  <TableHeader
+                                    className="z-[1] min-w-28 shadow-[-1px_0_0] shadow-border-subtle"
+                                    style={{
+                                      position: 'sticky',
+                                      insetInlineEnd: 0,
+                                    }}
+                                  >
+                                    Actions
+                                  </TableHeader>
+                                </TableRow>
+                              </TableHead>
+                              <TableBody>
+                                {rows.map(tableRow => {
+                                  const project = projects.find(
+                                    candidate =>
+                                      candidate.getId() === tableRow.id,
+                                  );
+                                  if (!project) return null;
+                                  const assignedRoles =
+                                    authenticatedProjects?.find(
+                                      authenticatedProject =>
+                                        authenticatedProject.id ===
+                                        project.getId(),
+                                    )?.rolesList || [];
+
+                                  return (
+                                    <TableRow
+                                      {...getRowProps({ row: tableRow })}
+                                      key={tableRow.id}
+                                      className="group"
+                                    >
+                                      <TableCell>{project.getName()}</TableCell>
+                                      <TableCell>
+                                        {project.getCreateddate() &&
+                                          toHumanReadableDate(
+                                            project.getCreateddate()!,
+                                          )}
+                                      </TableCell>
+                                      <TableCell>
+                                        <div className="flex flex-wrap gap-1">
+                                          {assignedRoles.length > 0
+                                            ? assignedRoles.map(role => (
+                                                <Tag key={role.id} type="gray">
+                                                  {role.name}
+                                                </Tag>
+                                              ))
+                                            : '-'}
+                                        </div>
+                                      </TableCell>
+                                      <TableCell>
+                                        <ProjectUserGroupAvatar
+                                          members={project
+                                            .getMembersList()
+                                            .map(member => ({
+                                              name: member.getName(),
+                                            }))}
+                                          size="sm"
+                                        />
+                                      </TableCell>
+                                      <TableCell>
+                                        <CarbonIconIndicator
+                                          state={project.getStatus?.()}
+                                        />
+                                      </TableCell>
+                                      <TableCell className="sticky right-0 z-[1] min-w-28 bg-layer shadow-[-1px_0_0] shadow-border-subtle group-hover:bg-layer-hover">
+                                        <div className="flex items-center justify-end">
+                                          <Access
+                                            requirements={[
+                                              ConsoleAccess.project.update,
+                                            ]}
+                                            projectId={project.getId()}
+                                          >
+                                            <UpdateProjectAction
+                                              project={project}
+                                              onCompleted={() =>
+                                                getAllProject(
+                                                  page,
+                                                  pageSize,
+                                                  criteria,
+                                                )
+                                              }
+                                            />
+                                          </Access>
+                                          <Access
+                                            requirements={[
+                                              ConsoleAccess.project.archive,
+                                            ]}
+                                            projectId={project.getId()}
+                                          >
+                                            <ArchiveProjectAction
+                                              project={project}
+                                              onCompleted={() =>
+                                                setProjects(current =>
+                                                  current.filter(
+                                                    item =>
+                                                      item.getId() !==
+                                                      project.getId(),
+                                                  ),
+                                                )
+                                              }
+                                            />
+                                          </Access>
+                                        </div>
+                                      </TableCell>
+                                    </TableRow>
+                                  );
+                                })}
+                              </TableBody>
+                            </Table>
+                          </div>
+                          <nav
+                            className="sticky bottom-0 z-10 mt-auto shrink-0 bg-surface"
+                            aria-label="Project Pagination"
+                          >
+                            <Pagination
+                              totalItems={totalCount}
+                              page={page}
+                              pageSize={pageSize}
+                              pageSizes={[10, 20, 50]}
+                              onChange={({
+                                page: newPage,
+                                pageSize: newSize,
+                              }) => {
+                                setPage(newPage);
+                                setPageSize(newSize);
+                              }}
+                            />
+                          </nav>
+                        </>
+                      ) : (
+                        <div className="flex flex-1 items-center justify-center">
+                          {searchFilters.length > 0 ? (
+                            <EmptyState
+                              icon={Folders}
+                              title="No projects found"
+                              subtitle="No projects match your current filters."
+                            />
+                          ) : (
+                            <Access
+                              requirements={[
+                                ConsoleAccess.organization.projects.create,
+                              ]}
+                              fallback={
+                                <EmptyState
+                                  icon={Folders}
+                                  title="No projects"
+                                  subtitle="No projects are available in this organization."
+                                />
+                              }
+                            >
+                              <CreateProjectAction
+                                variant="empty"
+                                onCreated={() =>
+                                  getAllProject(page, pageSize, criteria)
+                                }
+                              />
+                            </Access>
+                          )}
+                        </div>
                       )}
-                    </div>
-                  )}
-                </>
-              );
-            }}
-          </DataTable>
-        </TableSection>
-      )}
-    </div>
+                    </>
+                  );
+                }}
+              </DataTable>
+            </TableSection>
+          )}
+        </div>
+      </div>
+    </main>
   );
 }

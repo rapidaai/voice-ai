@@ -143,7 +143,7 @@ export const NotificationSetting = () => {
               type="submit"
               isLoading={isSaving}
               disabled={isSaving}
-              className="h-full min-w-[12rem] px-6 rounded-none border-l border-border-subtle "
+              className="h-full min-w-[12rem] px-6 app-radius-none border-l border-border-subtle "
             >
               Save changes
             </PrimaryButton>

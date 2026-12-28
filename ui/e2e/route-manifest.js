@@ -11,7 +11,7 @@ const routeRoots = [
   { root: '/integration', journey: 'integration.models' },
   { root: '/account', journey: 'account.settings' },
   { root: '/logs', journey: 'logs.request' },
-  { root: '/organization', journey: 'organization.overview' },
+  { root: '/organization', journey: 'organization.all' },
   {
     root: '/preview',
     deferredReason:
@@ -450,10 +450,10 @@ const routeJourneys = [
     checks: ['smoke', 'a11y', 'screenshot'],
   },
   {
-    id: 'organization.overview',
+    id: 'organization.all',
     path: '/organization',
     auth: true,
-    expectText: 'Organization Profile',
+    expectText: 'Organizations',
     checks: ['smoke', 'a11y', 'screenshot'],
   },
   {
@@ -482,10 +482,11 @@ const routeJourneys = [
       'Role catalog screenshots need access-management list fixtures.',
   },
   {
-    id: 'organization.security',
-    path: '/organization/security',
+    id: 'organization.billing',
+    path: '/organization/billing',
     auth: true,
-    expectText: 'Organization Security',
+    expectText: 'Billing and Payments',
+    readyText: 'Current Plan',
     checks: ['smoke', 'a11y', 'screenshot'],
   },
   {
@@ -861,12 +862,12 @@ const sourceRouteInventory = {
     { path: 'project', journey: 'onboarding.project' },
   ],
   'organization.tsx': [
-    { path: '/', journey: 'organization.overview' },
+    { path: '/', journey: 'organization.all' },
     { path: 'users', journey: 'organization.users' },
     { path: 'projects', journey: 'organization.projects' },
     { path: 'roles', journey: 'organization.roles' },
     { path: 'roles/:roleDefinitionId', journey: 'organization.roles' },
-    { path: 'security', journey: 'organization.security' },
+    { path: 'billing', journey: 'organization.billing' },
   ],
   'preview.tsx': [
     {

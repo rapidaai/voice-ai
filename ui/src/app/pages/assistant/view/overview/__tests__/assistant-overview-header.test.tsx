@@ -119,7 +119,7 @@ describe('Assistant overview header', () => {
     const resourceHeader = container.querySelector(
       '[data-resource-detail-header]',
     );
-    expect(resourceHeader).toHaveClass('h-12', 'bg-shell');
+    expect(resourceHeader).toHaveClass('min-h-12', 'bg-shell');
 
     const overviewSurface = container.querySelector(
       '[data-assistant-overview-surface]',
@@ -136,7 +136,7 @@ describe('Assistant overview header', () => {
     const toolbar = screen.getByRole('toolbar', {
       name: 'Assistant overview header actions',
     });
-    expect(toolbar).toHaveClass('h-full');
+    expect(toolbar).toHaveClass('h-12!');
     expect(toolbar).toHaveClass('items-center');
     expect(toolbar).not.toHaveClass('pr-4');
     expect(within(toolbar).getByText('source-control')).toBeInTheDocument();

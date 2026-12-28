@@ -22,7 +22,12 @@ import { Access, ConsoleAccess } from '@/access';
 import { useCredential } from '@/hooks/use-credential';
 import { toDate, toDateString } from '@/utils/date';
 import { getTotalTokenMetric } from '@/utils/metadata';
-import { Dropdown, typographyClassNames } from '@/app/components/ui/primitives';
+import {
+  Dropdown,
+  Text,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
+import { MetricCard } from '@/app/components/ui/composites/metric-card';
 import {
   pageCardSurfaceClassName,
   pageContentBoundaryClassName,
@@ -59,70 +64,6 @@ type EndpointActivityDashboardProps = {
   onOpenLogs: () => void;
   onOpenPlayground: () => void;
 };
-
-function MetricTile(props: {
-  title: string;
-  label: string;
-  value: string;
-  unit?: string;
-  description: string;
-  loading: boolean;
-}) {
-  return (
-    <article className={`${pageCardSurfaceClassName} h-[156px]`}>
-      <div className="flex h-10 items-center border-b border-border-subtle px-4 ">
-        <h3
-          className={`${typographyClassNames['heading-01']} truncate text-foreground`}
-        >
-          {props.title}
-        </h3>
-      </div>
-      <div className="flex h-[116px] flex-col justify-between p-4">
-        {props.loading ? (
-          <>
-            <div>
-              <SkeletonText width="44%" className="mb-0!" />
-              <div className="mt-3 flex items-end gap-2">
-                <SkeletonText heading width="96px" className="mb-0!" />
-                <SkeletonPlaceholder className="h-4! w-8!" />
-              </div>
-            </div>
-            <SkeletonText width="78%" className="mb-0!" />
-          </>
-        ) : (
-          <>
-            <div>
-              <p
-                className={`${typographyClassNames['label-01']} truncate text-muted`}
-              >
-                {props.label}
-              </p>
-              <div className="mt-2 flex items-baseline gap-1">
-                <span
-                  className={`${typographyClassNames['heading-06']} tabular-nums text-foreground`}
-                >
-                  {props.value}
-                </span>
-                {props.unit && (
-                  <span
-                    className={`${typographyClassNames['body-01']} text-muted`}
-                  >
-                    {props.unit}
-                  </span>
-                )}
-              </div>
-            </div>
-            <p
-              className={`${typographyClassNames['label-01']} truncate text-muted`}
-            >
-              {props.description}
-            </p>
-          </>
-        )}
-      </div>
-    </article>
-  );
-}
 
 function formatInteger(value: number): string {
   return new Intl.NumberFormat('en-US', {
@@ -457,7 +398,18 @@ export function EndpointActivityDashboard({
 
       <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {metrics.map(metric => (
-          <MetricTile key={metric.label} loading={loading} {...metric} />
+          <MetricCard
+            key={metric.label}
+            label={metric.title}
+            valueLabel={metric.label}
+            value={metric.value}
+            unit={metric.unit}
+            isLoading={loading}
+          >
+            <Text as="p" variant="label-01" className="text-muted">
+              {metric.description}
+            </Text>
+          </MetricCard>
         ))}
       </div>
 
@@ -539,7 +491,7 @@ export function EndpointActivityDashboard({
             </div>
           ) : (
             <div
-              className="h-[262px] px-4 pb-4 pt-6"
+              className="app-endpoint-latency-chart h-[262px] px-4 pb-4 pt-6"
               role="img"
               aria-label={`Latency for ${chartData.length} recent endpoint requests`}
               data-testid="endpoint-request-performance-chart"
@@ -590,7 +542,6 @@ export function EndpointActivityDashboard({
                     formatter={value => [`${value} ms`, 'Latency']}
                     contentStyle={{
                       border: '1px solid var(--color-border-subtle)',
-                      borderRadius: 0,
                       background: 'var(--color-layer)',
                       color: 'var(--color-foreground)',
                       fontSize: 12,

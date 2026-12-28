@@ -1,0 +1,249 @@
+@use '@carbon/styles/scss/border-radius' as radius;
+@use '@carbon/styles/scss/components/button/radius' as button;
+
+:root {
+  --app-radius-control: #{radius.$border-radius-08};
+  --app-radius-surface: #{radius.$border-radius-08};
+  --app-radius-none: #{radius.$border-radius-00};
+  --app-radius-full: #{radius.$border-radius-max};
+
+  @include button.radius(var(--app-radius-control));
+}
+
+.cds--text-input,
+.cds--text-area,
+.cds--select-input,
+.cds--list-box,
+.cds--list-box__field,
+.cds--search-input,
+.cds--date-picker__input,
+.cds--number input[type='number'],
+.cds--number input[type='text'],
+.cds--text-input--fluid.cds--text-input-wrapper,
+.cds--text-input--fluid .cds--text-input__field-wrapper,
+.cds--select--fluid .cds--select,
+.cds--select--fluid .cds--select-input__wrapper,
+.cds--text-area--fluid .cds--text-area__wrapper,
+.cds--list-box__wrapper--fluid.cds--list-box__wrapper,
+.cds--number-input--fluid,
+.app-textarea,
+.app-radius-control,
+.app-rich-text :is(code, div[data-lang]),
+.app-button-group,
+.cds--content-switcher,
+.text-provider-combo-row,
+.domain-connected-dropdown-row,
+.cds--inline-notification,
+.cds--toast-notification {
+  border-radius: var(--app-radius-control);
+}
+
+.cds--tile,
+.c4p--options-tile,
+.c4p--options-tile__header,
+.app-card,
+.app-page-card,
+.app-account-card,
+.app-radius-surface,
+.markdown-editor img,
+.cds--modal-container,
+.cds--popover-content,
+.cds--overflow-menu-options,
+.cds--menu,
+.cds--list-box__menu {
+  border-radius: var(--app-radius-surface);
+}
+
+.app-radius-full {
+  border-radius: var(--app-radius-full) !important;
+}
+
+// Explicit square shapes also override library resize handles and chart styles.
+.app-radius-none,
+.app-endpoint-latency-chart .recharts-default-tooltip {
+  border-radius: var(--app-radius-none) !important;
+}
+
+@keyframes morph {
+  0% {
+    border-radius: 40% 60% 60% 40% / 70% 30% 70% 30%;
+  }
+
+  100% {
+    border-radius: 40% 60%;
+  }
+}
+
+.app-account-card > .bg-surface {
+  border-radius: inherit;
+}
+
+// Joined fluid fields round only the outside of the group, including outlines.
+.app-fluid-input-group {
+  > .cds--form-item {
+    border-radius: radius.$border-radius-00;
+
+    &:first-child {
+      border-start-start-radius: var(--app-radius-control);
+      border-start-end-radius: var(--app-radius-control);
+    }
+
+    &:last-child {
+      border-end-start-radius: var(--app-radius-control);
+      border-end-end-radius: var(--app-radius-control);
+    }
+  }
+
+  :is(
+      .cds--text-input__field-outer-wrapper,
+      .cds--text-input__field-wrapper,
+      .cds--text-input,
+      .cds--select,
+      .cds--select-input__wrapper,
+      .cds--select-input,
+      .cds--text-area__wrapper,
+      .cds--text-area
+    ) {
+    border-radius: inherit;
+  }
+}
+
+details[open] > .c4p--options-tile__header {
+  border-radius: var(--app-radius-surface) var(--app-radius-surface)
+    radius.$border-radius-00 radius.$border-radius-00;
+}
+
+.app-page-card,
+.app-page-card > .border-border-subtle {
+  border-color: color-mix(
+    in srgb,
+    var(--cds-border-subtle-01) 75%,
+    transparent
+  );
+}
+
+// Attached controls retain straight seams where their surfaces meet.
+.cds--btn-set,
+.app-button-group,
+.app-button-toolbar,
+.cds--table-toolbar,
+.cds--pagination,
+.cds--modal-footer,
+.text-provider-combo-row,
+.domain-connected-dropdown-row {
+  @include button.radius(
+    $ss: radius.$border-radius-00,
+    $se: radius.$border-radius-00,
+    $es: radius.$border-radius-00,
+    $ee: radius.$border-radius-00
+  );
+}
+
+.app-button-group,
+.cds--btn-set:not(
+    .cds--modal-footer,
+    .c4p--action-set,
+    .cds--btn-set--stacked
+  ) {
+  > :first-child {
+    @include button.radius(
+      $ss: var(--app-radius-control),
+      $es: var(--app-radius-control)
+    );
+  }
+
+  > :last-child {
+    @include button.radius(
+      $se: var(--app-radius-control),
+      $ee: var(--app-radius-control)
+    );
+  }
+}
+
+.cds--content-switcher {
+  .cds--content-switcher-btn {
+    border-radius: radius.$border-radius-00;
+
+    &::after,
+    &:focus::before,
+    &:focus:hover::after {
+      border-radius: inherit;
+    }
+  }
+
+  &:not(.cds--content-switcher--icon-only) {
+    .cds--content-switcher-btn:first-child {
+      border-start-start-radius: var(--app-radius-control);
+      border-end-start-radius: var(--app-radius-control);
+    }
+
+    .cds--content-switcher-btn:last-child {
+      border-start-end-radius: var(--app-radius-control);
+      border-end-end-radius: var(--app-radius-control);
+    }
+  }
+}
+
+.cds--table-toolbar .cds--search-input,
+.cds--pagination .cds--select-input,
+.text-provider-combo-row .cds--text-input,
+.text-provider-combo-row .cds--list-box,
+.text-provider-combo-row .cds--list-box__field,
+.domain-connected-dropdown-row .cds--list-box,
+.domain-connected-dropdown-row .cds--list-box__field {
+  border-radius: radius.$border-radius-00;
+}
+
+.text-provider-combo-row > :first-child,
+.domain-connected-dropdown-row > :first-child {
+  .cds--list-box,
+  .cds--list-box__field {
+    border-start-start-radius: var(--app-radius-control);
+    border-end-start-radius: var(--app-radius-control);
+  }
+}
+
+.text-provider-combo-row > :last-child {
+  .cds--text-input,
+  .cds--list-box,
+  .cds--list-box__field {
+    border-start-end-radius: var(--app-radius-control);
+    border-end-end-radius: var(--app-radius-control);
+  }
+}
+
+.domain-connected-dropdown-row > :last-child {
+  @include button.radius(
+    $se: var(--app-radius-control),
+    $ee: var(--app-radius-control)
+  );
+}
+
+.cds--modal-footer .cds--btn:first-child {
+  @include button.radius($es: calc(var(--app-radius-surface) - 1px));
+}
+
+.cds--modal-footer .cds--btn:last-child {
+  @include button.radius($ee: calc(var(--app-radius-surface) - 1px));
+}
+
+// Hover accents follow the card instead of drawing square corners over it.
+.app-card-corners {
+  border-radius: inherit;
+
+  > :nth-child(1) {
+    border-top-left-radius: inherit;
+  }
+
+  > :nth-child(2) {
+    border-top-right-radius: inherit;
+  }
+
+  > :nth-child(3) {
+    border-bottom-left-radius: inherit;
+  }
+
+  > :nth-child(4) {
+    border-bottom-right-radius: inherit;
+  }
+}

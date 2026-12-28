@@ -1,7 +1,8 @@
 import React from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ProjectCredentialPage } from './index';
+import { PersonalCredentialPage, ProjectCredentialPage } from './index';
+import { useCurrentCredential } from '@/hooks/use-credential';
 import { AuthContext } from '@/context/auth-context';
 import { listProjectCredentials, revokeProjectCredential } from '@/clients';
 import toast from 'react-hot-toast/headless';
@@ -41,10 +42,6 @@ jest.mock(
 );
 
 jest.mock('@/app/components/app-shell/helmet', () => ({ Helmet: () => null }));
-jest.mock(
-  '@/app/components/layout/container/message/notice-block/doc-notice-block',
-  () => ({ DocNoticeBlock: ({ children }: any) => <div>{children}</div> }),
-);
 jest.mock('@/utils/date', () => ({
   toHumanReadableDate: () => 'Nov 9, 2026',
   toHumanReadableDateTime: () => 'Nov 9, 2026',
@@ -158,6 +155,14 @@ describe('ProjectCredentialPage', () => {
       screen.getAllByRole('columnheader').map(header => header.textContent),
     ).toEqual(['Name', 'API key', 'Access role', 'Created', 'Actions']);
     expect(screen.getByText('Runtime')).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveClass('overflow-auto');
+    expect(screen.getByRole('separator')).toBeInTheDocument();
+    expect(
+      screen.getByRole('table', { name: 'Project API keys' }),
+    ).toHaveAttribute('tabindex', '0');
+    expect(
+      screen.getByRole('navigation', { name: 'API Key Pagination' }),
+    ).toHaveClass('sticky', 'bottom-0', 'mt-auto');
     expect(screen.getByText('1 of 1')).toBeInTheDocument();
     expect(
       screen.queryByText(/Use a separate API key for each application/),
@@ -498,5 +503,104 @@ describe('ProjectCredentialPage', () => {
       ),
     );
     expect(screen.getByText('Web widget')).toBeInTheDocument();
+  });
+});
+
+describe('PersonalCredentialPage', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (useCurrentCredential as jest.Mock).mockReturnValue({
+      token: 'personal-secret-token',
+      authId: 'user-123',
+      projectId: 'project-456',
+    });
+  });
+
+  const renderPersonalPage = () =>
+    render(
+      <ThemeProvider theme={theme}>
+        <PersonalCredentialPage />
+      </ThemeProvider>,
+    );
+
+  it('separates the masked token from readable request identifiers', async () => {
+    const user = userEvent.setup();
+    renderPersonalPage();
+    const token = screen.getByLabelText('Authorization');
+    expect(token).toHaveAttribute('type', 'password');
+    expect(token).toHaveAttribute('readonly');
+    expect(
+      screen.getByRole('region', { name: 'Access Token' }),
+    ).toContainElement(token);
+    expect(
+      screen.getByRole('region', { name: 'Request Context' }),
+    ).toContainElement(screen.getByLabelText('User ID'));
+    expect(screen.getByLabelText('User ID')).toHaveValue('user-123');
+    expect(screen.getByLabelText('Project ID')).toHaveValue('project-456');
+    expect(
+      screen.getByRole('link', { name: 'Read Documentation' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('/integrations/rapida-credentials'),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Show Token' }));
+    expect(token).toHaveAttribute('type', 'text');
+    expect(token).toHaveValue('personal-secret-token');
+    expect(screen.getByLabelText('User ID')).toHaveValue('user-123');
+    await user.click(screen.getByRole('button', { name: 'Hide Token' }));
+    expect(token).toHaveAttribute('type', 'password');
+  });
+
+  it('copies each value independently without revealing the token', async () => {
+    const user = userEvent.setup();
+    const writeText = jest
+      .spyOn(navigator.clipboard, 'writeText')
+      .mockResolvedValue(undefined);
+    renderPersonalPage();
+    for (const [label, value] of [
+      ['Token', 'personal-secret-token'],
+      ['User ID', 'user-123'],
+      ['Project ID', 'project-456'],
+    ]) {
+      await user.click(screen.getByRole('button', { name: `Copy ${label}` }));
+      expect(writeText).toHaveBeenLastCalledWith(value);
+      expect(toast.success).toHaveBeenLastCalledWith(`${label} copied.`);
+      expect(screen.getByLabelText('Authorization')).toHaveAttribute(
+        'type',
+        'password',
+      );
+    }
+  });
+
+  it('reports a clipboard failure without showing a success message', async () => {
+    const user = userEvent.setup();
+    jest
+      .spyOn(navigator.clipboard, 'writeText')
+      .mockRejectedValue(new Error('Clipboard unavailable'));
+    renderPersonalPage();
+    await user.click(screen.getByRole('button', { name: 'Copy Token' }));
+    expect(toast.error).toHaveBeenCalledWith(
+      'Token could not be copied. Select the value and copy it manually.',
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Authorization')).toHaveAttribute(
+      'type',
+      'password',
+    );
+  });
+
+  it('disables copying when a credential value is unavailable', () => {
+    (useCurrentCredential as jest.Mock).mockReturnValue({
+      token: '',
+      authId: '',
+      projectId: '',
+    });
+    renderPersonalPage();
+    for (const label of ['Token', 'User ID', 'Project ID']) {
+      expect(
+        screen.getByRole('button', { name: `Copy ${label}` }),
+      ).toBeDisabled();
+    }
   });
 });

@@ -80,12 +80,12 @@ export const ScalableTextarea = React.forwardRef<
   return (
     <div
       className={cn(
-        'block w-full px-4 py-2.5',
+        'app-textarea block w-full px-4 py-2.5',
         'bg-light-background bg-surface',
         'border-0 border-b border-border-subtle ',
         'outline-solid outline-[1.5px] outline-transparent outline-offset-[-1.5px]',
         'focus-within:outline-primary focus-within:border-primary',
-        'rounded-none transition-colors duration-100',
+        'transition-colors duration-100',
         wrapperClassName,
       )}
     >

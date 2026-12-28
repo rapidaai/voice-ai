@@ -14,6 +14,7 @@ import (
 	internal_connects "github.com/rapidaai/api/web-api/internal/connect"
 	internal_services "github.com/rapidaai/api/web-api/internal/service"
 	internal_vault_service "github.com/rapidaai/api/web-api/internal/service/vault"
+	"github.com/rapidaai/pkg/authentication"
 	commons "github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/pkg/connectors"
 	middleware_authentication "github.com/rapidaai/pkg/middlewares/authentication"
@@ -88,8 +89,7 @@ func (wConnectApi *webConnectGRPCApi) GeneralConnect(ctx context.Context, kcr *p
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
-	tenant := principal.Tenant()
-	if tenant.ProjectID == 0 {
+	if err := principal.Require(authentication.RequireProject); err != nil {
 		return utils.AuthenticateError[protos.GeneralConnectResponse]()
 	}
 	decodedState, err := wConnectApi.googleDriveConnect.DecodeState(ctx, principal, kcr.State)
@@ -398,7 +398,7 @@ func (connectApi *webConnectGRPCApi) GetConnectorFiles(ctx context.Context,
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
 	tenant := principal.Tenant()
-	if tenant.OrganizationID == 0 {
+	if err := principal.Require(authentication.RequireOrganization); err != nil {
 		return utils.AuthenticateError[protos.GetConnectorFilesResponse]()
 	}
 

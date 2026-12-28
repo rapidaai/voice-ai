@@ -17,6 +17,7 @@ import (
 
 	internal_services "github.com/rapidaai/api/web-api/internal/service"
 	accessmanagement "github.com/rapidaai/api/web-api/internal/service/accessmanagement"
+	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/pkg/connectors"
 	pkg_errors "github.com/rapidaai/pkg/errors"
@@ -47,8 +48,8 @@ func (api *accessManagementGRPC) ListPermissions(ctx context.Context, request *p
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
 	tenant := principal.Tenant()
-	if tenant.OrganizationID == 0 {
-		return nil, status.Error(codes.PermissionDenied, "organization context is required")
+	if err := principal.Require(authentication.RequireOrganization); err != nil {
+		return nil, status.Error(codes.PermissionDenied, err.Error())
 	}
 	if len(request.GetCriterias()) > 1 {
 		return &protos.ListPermissionsResponse{Code: pkg_errors.AccessManagementInvalidPermissionCriteria.HTTPStatusCodeInt32(), Error: &protos.Error{ErrorCode: uint64(pkg_errors.AccessManagementInvalidPermissionCriteria.Code), ErrorMessage: pkg_errors.AccessManagementInvalidPermissionCriteria.Error, HumanMessage: pkg_errors.AccessManagementInvalidPermissionCriteria.ErrorMessage}}, nil
@@ -131,8 +132,8 @@ func (api *accessManagementGRPC) ListRoles(ctx context.Context, request *protos.
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
 	tenant := principal.Tenant()
-	if tenant.OrganizationID == 0 {
-		return nil, status.Error(codes.PermissionDenied, "organization context is required")
+	if err := principal.Require(authentication.RequireOrganization); err != nil {
+		return nil, status.Error(codes.PermissionDenied, err.Error())
 	}
 	if len(request.GetCriterias()) > 5 {
 		return &protos.ListRolesResponse{Code: pkg_errors.AccessManagementInvalidRoleCriteria.HTTPStatusCodeInt32(), Error: &protos.Error{ErrorCode: uint64(pkg_errors.AccessManagementInvalidRoleCriteria.Code), ErrorMessage: pkg_errors.AccessManagementInvalidRoleCriteria.Error, HumanMessage: pkg_errors.AccessManagementInvalidRoleCriteria.ErrorMessage}}, nil
@@ -257,8 +258,8 @@ func (api *accessManagementGRPC) GetRole(ctx context.Context, request *protos.Ge
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
 	tenant := principal.Tenant()
-	if tenant.OrganizationID == 0 {
-		return nil, status.Error(codes.PermissionDenied, "organization context is required")
+	if err := principal.Require(authentication.RequireOrganization); err != nil {
+		return nil, status.Error(codes.PermissionDenied, err.Error())
 	}
 	if !validator.Between(request.GetRoleDefinitionId(), uint64(1), uint64(math.MaxInt64)) {
 		return &protos.GetRoleResponse{Code: pkg_errors.AccessManagementInvalidRoleID.HTTPStatusCodeInt32(), Error: &protos.Error{ErrorCode: uint64(pkg_errors.AccessManagementInvalidRoleID.Code), ErrorMessage: pkg_errors.AccessManagementInvalidRoleID.Error, HumanMessage: pkg_errors.AccessManagementInvalidRoleID.ErrorMessage}}, nil
@@ -348,8 +349,8 @@ func (api *accessManagementGRPC) CreateCustomRole(ctx context.Context, request *
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
 	tenant := principal.Tenant()
-	if tenant.OrganizationID == 0 {
-		return nil, status.Error(codes.PermissionDenied, "organization context is required")
+	if err := principal.Require(authentication.RequireOrganization); err != nil {
+		return nil, status.Error(codes.PermissionDenied, err.Error())
 	}
 	scope := ""
 	switch request.GetScope() {
@@ -482,8 +483,8 @@ func (api *accessManagementGRPC) UpdateCustomRole(ctx context.Context, request *
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
 	tenant := principal.Tenant()
-	if tenant.OrganizationID == 0 {
-		return nil, status.Error(codes.PermissionDenied, "organization context is required")
+	if err := principal.Require(authentication.RequireOrganization); err != nil {
+		return nil, status.Error(codes.PermissionDenied, err.Error())
 	}
 	if !validator.Between(request.GetRoleDefinitionId(), uint64(1), uint64(math.MaxInt64)) {
 		return &protos.UpdateCustomRoleResponse{Code: pkg_errors.AccessManagementInvalidRoleID.HTTPStatusCodeInt32(), Error: &protos.Error{ErrorCode: uint64(pkg_errors.AccessManagementInvalidRoleID.Code), ErrorMessage: pkg_errors.AccessManagementInvalidRoleID.Error, HumanMessage: pkg_errors.AccessManagementInvalidRoleID.ErrorMessage}}, nil
@@ -580,8 +581,8 @@ func (api *accessManagementGRPC) ReduceCustomRolePermissions(ctx context.Context
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
 	tenant := principal.Tenant()
-	if tenant.OrganizationID == 0 {
-		return nil, status.Error(codes.PermissionDenied, "organization context is required")
+	if err := principal.Require(authentication.RequireOrganization); err != nil {
+		return nil, status.Error(codes.PermissionDenied, err.Error())
 	}
 	correlationID, ok := ctx.Value(types.REQUEST_ID_KEY).(string)
 	if !ok || strings.TrimSpace(correlationID) == "" {
@@ -778,8 +779,8 @@ func (api *accessManagementGRPC) ArchiveCustomRole(ctx context.Context, request 
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
 	tenant := principal.Tenant()
-	if tenant.OrganizationID == 0 {
-		return nil, status.Error(codes.PermissionDenied, "organization context is required")
+	if err := principal.Require(authentication.RequireOrganization); err != nil {
+		return nil, status.Error(codes.PermissionDenied, err.Error())
 	}
 	correlationID, ok := ctx.Value(types.REQUEST_ID_KEY).(string)
 	if !ok || strings.TrimSpace(correlationID) == "" {

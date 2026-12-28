@@ -110,7 +110,10 @@ export function CreateProjectPage() {
         }}
         onSubmit={handleSubmit(onCreateProject)}
       >
-        <div className="flex flex-col" data-testid="project-fields">
+        <div
+          className="app-fluid-input-group flex flex-col"
+          data-testid="project-fields"
+        >
           <FluidTextInput
             id="project-name"
             labelText="Project name"

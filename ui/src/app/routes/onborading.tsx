@@ -36,7 +36,7 @@ export function OnboardingLayout() {
       >
         <section
           aria-label="Workspace setup"
-          className="my-auto w-full max-w-[37rem] border-0 bg-surface p-6 sm:p-8"
+          className="app-account-card my-auto w-full max-w-[37rem] border-0 bg-surface p-6 sm:p-8"
         >
           <div className="mb-10 flex items-start justify-between gap-4">
             <div>

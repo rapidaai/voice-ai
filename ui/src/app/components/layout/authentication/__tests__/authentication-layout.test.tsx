@@ -105,6 +105,7 @@ describe('AuthenticationLayout', () => {
       'sm:p-10',
     );
     expect(accountAccess).toHaveClass(
+      'app-account-card',
       'max-w-[37rem]',
       'mx-auto',
       'flex',
@@ -120,6 +121,7 @@ describe('AuthenticationLayout', () => {
     renderLayout(baseTheme, '/auth/signup');
 
     expect(screen.getByRole('region', { name: 'Account access' })).toHaveClass(
+      'app-account-card',
       'max-w-[37rem]',
     );
   });

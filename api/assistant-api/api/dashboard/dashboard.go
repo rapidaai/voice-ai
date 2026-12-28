@@ -6,6 +6,7 @@ import (
 
 	internal_services "github.com/rapidaai/api/assistant-api/internal/services"
 	internal_dashboard_service "github.com/rapidaai/api/assistant-api/internal/services/dashboard"
+	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/pkg/connectors"
 	middleware_authentication "github.com/rapidaai/pkg/middlewares/authentication"
@@ -35,7 +36,7 @@ func (dashboardAPI *projectDashboardAnalyticsGRPCApi) GetProjectDashboardAnalyti
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
 	projectContext := principal.Tenant()
-	if projectContext.ProjectID == 0 {
+	if err := principal.Require(authentication.RequireProject); err != nil {
 		return nil, status.Error(codes.PermissionDenied, "project authentication is required")
 	}
 

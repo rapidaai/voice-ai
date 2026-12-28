@@ -90,6 +90,18 @@ type ProofReference struct {
 	Value string
 }
 
+// PrincipalRequirement identifies a precondition on an authenticated principal.
+type PrincipalRequirement string
+
+const (
+	// RequireDirectUser requires a user subject without a delegated service actor.
+	RequireDirectUser PrincipalRequirement = "direct_user"
+	// RequireOrganization requires a selected organization, regardless of identity type.
+	RequireOrganization PrincipalRequirement = "organization"
+	// RequireProject requires a selected project and its organization, regardless of identity type.
+	RequireProject PrincipalRequirement = "project"
+)
+
 // Principal is an immutable authenticated request identity and authority snapshot.
 type Principal struct {
 	subject     Identity
@@ -190,6 +202,33 @@ func NewDelegatedPrincipal(subject Identity, actor ServiceActor, tenant Tenant, 
 		return Principal{}, pkg_errors.AuthenticationPrincipalInvalidError{}
 	}
 	return principal, nil
+}
+
+// Require checks every precondition in order; it does not authorize a route.
+// With no requirements, it only rejects an unconstructed principal.
+func (principal Principal) Require(requirements ...PrincipalRequirement) error {
+	if !validator.NonZero(principal.subject.ID) {
+		return pkg_errors.AuthenticationPrincipalInvalidError{}
+	}
+	for _, requirement := range requirements {
+		switch requirement {
+		case RequireDirectUser:
+			if principal.subject.Type != IdentityUser || principal.actor != nil {
+				return pkg_errors.AuthenticationDirectUserRequiredError{}
+			}
+		case RequireOrganization:
+			if !validator.NonZero(principal.tenant.OrganizationID) {
+				return pkg_errors.AuthenticationOrganizationRequiredError{}
+			}
+		case RequireProject:
+			if !validator.AllNonZero(principal.tenant.OrganizationID, principal.tenant.ProjectID) {
+				return pkg_errors.AuthenticationProjectRequiredError{}
+			}
+		default:
+			return pkg_errors.AuthenticationRequirementInvalidError{}
+		}
+	}
+	return nil
 }
 
 // Subject returns the effective request identity.

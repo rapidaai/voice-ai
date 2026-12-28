@@ -47,7 +47,7 @@ func (als *auditLoggingGRPCApi) GetAuditLog(c context.Context, ir *integration_a
 		return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 	projectContext := iAuth.Tenant()
-	if projectContext.OrganizationID == 0 || projectContext.ProjectID == 0 {
+	if err := iAuth.Require(authentication.RequireProject); err != nil {
 		return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 
@@ -97,7 +97,7 @@ func (als *auditLoggingGRPCApi) GetAllAuditLog(c context.Context, ir *integratio
 		return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 	projectContext := iAuth.Tenant()
-	if projectContext.OrganizationID == 0 || projectContext.ProjectID == 0 {
+	if err := iAuth.Require(authentication.RequireProject); err != nil {
 		return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 
@@ -137,7 +137,7 @@ func (als *auditLoggingGRPCApi) CreateMetadata(c context.Context, cmr *integrati
 		return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 	projectContext := iAuth.Tenant()
-	if projectContext.OrganizationID == 0 || projectContext.ProjectID == 0 {
+	if err := iAuth.Require(authentication.RequireProject); err != nil {
 		return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 	_adt, err := als.auditService.Get(c, projectContext.OrganizationID, projectContext.ProjectID, cmr.GetId())

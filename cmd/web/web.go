@@ -142,7 +142,7 @@ func (app *AppRunner) serve(ctx context.Context, listener net.Listener) error {
 	)
 	httpListener := cmuxListener.Match(cmux.Any())
 
-	ginServer := &http.Server{Handler: app.E, ReadHeaderTimeout: 10 * time.Second}
+	ginServer := &http.Server{Handler: app.E, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Second}
 	grpcWebServer := &http.Server{
 		Handler:           grpcweb.WrapServer(app.S, grpcweb.WithOriginFunc(func(string) bool { return true })),
 		ReadHeaderTimeout: 10 * time.Second,

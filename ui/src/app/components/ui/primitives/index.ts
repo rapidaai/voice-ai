@@ -9,6 +9,7 @@ export { default as CheckboxCard } from './checkbox-card';
 export * from './corner-border';
 export * from './custom-link';
 export * from './disclosure';
+export * from './divider';
 export {
   ComboBox,
   Dropdown,
@@ -37,6 +38,7 @@ export * from './select';
 export * from './slider';
 export * from './switch';
 export * from './tabs';
+export * from './tag';
 export * from './text';
 export * from './textarea';
 export * from './tile';

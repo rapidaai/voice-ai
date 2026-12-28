@@ -75,11 +75,6 @@ export function KnowledgePage() {
       <Helmet title="Knowledge" />
       <HowKnowledgeWorksDialog setModalOpen={sethiw} modalOpen={hiw} />
       <PageHeader
-        eyebrow={
-          <Text variant="label-01" className="text-primary">
-            Knowledge
-          </Text>
-        }
         title="Knowledge Bases"
         description="Create and manage reusable knowledge sources that ground assistant responses."
         contextualActions={
@@ -89,7 +84,7 @@ export function KnowledgePage() {
           </Text>
         }
         pageActions={
-          <div className="flex w-full items-stretch md:w-auto">
+          <div className="app-button-group flex w-full items-stretch md:w-auto">
             <GhostButton
               size="md"
               type="button"

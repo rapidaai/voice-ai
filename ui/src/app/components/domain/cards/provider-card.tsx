@@ -1,16 +1,11 @@
-import {
-  BaseCard,
-  CardDescription,
-  CardTitle,
-} from '@/app/components/ui/primitives';
+import { CatalogCard } from '@/app/components/ui/composites/catalog-card';
 import { useAllProviderCredentials } from '@/hooks/use-model';
-import { cn } from '@/utils';
 import type { HTMLAttributes } from 'react';
 import { memo, useMemo, useState } from 'react';
 import { CreateProviderCredentialDialog } from '@/app/components/dialogs/provider';
 import { ViewProviderCredentialDialog } from '@/app/components/dialogs/provider';
 import { IntegrationProvider } from '@/providers';
-import { Launch } from '@carbon/icons-react';
+import { Launch, Plug } from '@carbon/icons-react';
 import { useGlobalNavigation } from '@/hooks/use-global-navigator';
 import { OverflowMenu, OverflowMenuItem } from '@/app/components/ui/primitives';
 import { PrimaryButton, GhostButton } from '@/app/components/ui/primitives';
@@ -100,7 +95,7 @@ function SetupProviderCredentialAction({
         className="invisible group-hover:visible"
         onClick={() => setIsOpen(true)}
       >
-        Setup Credential
+        Set Up
       </PrimaryButton>
       <CreateProviderCredentialDialog
         modalOpen={isOpen}
@@ -114,6 +109,7 @@ function SetupProviderCredentialAction({
 function ProviderCardComponent({ provider, className }: ProviderCardProps) {
   const { goTo } = useGlobalNavigation();
   const { providerCredentials } = useAllProviderCredentials();
+  const [failedImage, setFailedImage] = useState<string>();
 
   const isConnected = useMemo(
     () =>
@@ -124,30 +120,31 @@ function ProviderCardComponent({ provider, className }: ProviderCardProps) {
   );
 
   return (
-    <BaseCard className={cn('p-4 md:p-5', className)} data-id={provider.code}>
-      <header className="flex items-start justify-between">
-        <div className="flex items-center justify-center shrink-0 h-10 w-10 border border-border-subtle bg-layer">
+    <CatalogCard
+      className={className}
+      data-id={provider.code}
+      title={provider.name}
+      description={provider.description}
+      icon={
+        !provider.image || failedImage === provider.image ? (
+          <Plug size={24} aria-hidden="true" />
+        ) : (
           <img
             src={provider.image}
             alt={provider.name}
             className="h-8 w-8 object-contain"
+            onError={() => setFailedImage(provider.image)}
           />
-        </div>
-        <ProviderCredentialActionsMenu provider={provider} />
-      </header>
-
-      <div className="mt-3 flex-1">
-        <CardTitle>{provider.name}</CardTitle>
-        <CardDescription>{provider.description}</CardDescription>
-      </div>
-
-      <div className="flex items-center justify-between mt-4">
-        <div>
-          {isConnected && (
-            <IconIndicator kind="succeeded" label="Connected" size={16} />
-          )}
-        </div>
-        <div className="flex items-center gap-1">
+        )
+      }
+      headerActions={<ProviderCredentialActionsMenu provider={provider} />}
+      status={
+        isConnected && (
+          <IconIndicator kind="succeeded" label="Connected" size={16} />
+        )
+      }
+      actions={
+        <>
           {!isConnected && (
             <Access requirements={[ConsoleAccess.providerCredentials.create]}>
               <SetupProviderCredentialAction provider={provider} />
@@ -162,9 +159,9 @@ function ProviderCardComponent({ provider, className }: ProviderCardProps) {
               onClick={() => goTo(provider.url!)}
             />
           )}
-        </div>
-      </div>
-    </BaseCard>
+        </>
+      }
+    />
   );
 }
 

@@ -7,6 +7,8 @@ export * from './connection';
 export * from './credential.client';
 export * from './endpoint.client';
 export * from './knowledge.client';
+export * from './billing.client';
+export * from './product-usage.client';
 export * from './runtime.client';
 export * from './user.client';
 export * from './workspace.client';

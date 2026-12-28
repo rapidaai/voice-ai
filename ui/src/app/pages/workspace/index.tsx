@@ -1,20 +1,15 @@
 import { lazyLoad } from '@/utils/loadable';
 import { PageLoader } from '@/app/components/ui/feedback';
-
-export const OrganizationAccessSecurityPage = lazyLoad(
-  () => import('./access-security'),
-  module => module.AccessSecurityPage,
-  {
-    fallback: <PageLoader />,
-  },
+export const BillingPaymentsPage = lazyLoad(
+  () => import('./billing-payments'),
+  module => module.BillingPaymentsPage,
+  { fallback: <PageLoader /> },
 );
 
-export const OrganizationOverviewPage = lazyLoad(
-  () => import('./overview'),
-  module => module.OverviewPage,
-  {
-    fallback: <PageLoader />,
-  },
+export const OrganizationsPage = lazyLoad(
+  () => import('./organizations'),
+  module => module.OrganizationsPage,
+  { fallback: <PageLoader /> },
 );
 
 export const OrganizationUserPage = lazyLoad(

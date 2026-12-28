@@ -3,11 +3,13 @@ package internal_productusage_service
 import (
 	"context"
 	"errors"
+	"math"
 	"strconv"
 	"testing"
 	"time"
 
 	internal_entity "github.com/rapidaai/api/web-api/internal/entity"
+	internal_service "github.com/rapidaai/api/web-api/internal/service"
 	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/connectors"
 	gorm_model "github.com/rapidaai/pkg/models/gorm"
@@ -41,7 +43,7 @@ func (connector *productUsageTestPostgres) DB(ctx context.Context) *gorm.DB {
 	return connector.db.WithContext(ctx)
 }
 
-func newProductUsageServiceTest(t *testing.T) (Service, *gorm.DB) {
+func newProductUsageServiceTest(t *testing.T) (internal_service.ProductUsageService, *gorm.DB) {
 	t.Helper()
 	database, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Discard})
 	require.NoError(t, err)
@@ -121,7 +123,7 @@ func insertProductUsage(t *testing.T, database *gorm.DB, organizationID, project
 		UsageType:  usageType,
 		Usages:     usages,
 		Unit:       string(types.ProductUsageUnitNanosecond),
-		OccurredAt: occurredAt,
+		OccurredAt: gorm_model.TimeWrapper(occurredAt),
 	}
 	require.NoError(t, database.Create(&usage).Error)
 	return usage
@@ -176,7 +178,7 @@ func TestCreateProductUsageGeneratesIDAndAllowsRepeatedEvents(t *testing.T) {
 	require.Equal(t, int64(25), first.Usages)
 	require.Equal(t, string(authentication.IdentityUser), first.CreatedActorType)
 	require.Equal(t, uint64(1), first.CreatedActorID)
-	require.Equal(t, request.GetOccurredAt().AsTime().UTC().Truncate(time.Microsecond), first.OccurredAt)
+	require.Equal(t, request.GetOccurredAt().AsTime().UTC().Truncate(time.Microsecond), time.Time(first.OccurredAt))
 
 	var count int64
 	require.NoError(t, database.Table("product_usages").Count(&count).Error)
@@ -265,4 +267,55 @@ func TestGetOrganizationUsagesRejectsUnsafeCriteria(t *testing.T) {
 		nil,
 	)
 	require.ErrorIs(t, err, ErrInvalidRequest)
+}
+
+func TestOrganizationUsageSummaryGroupsFullPeriodAndTenant(t *testing.T) {
+	service, db := newProductUsageServiceTest(t)
+	from := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	to := from.AddDate(0, 1, 0)
+	for i := 0; i < 125; i++ {
+		insertProductUsage(t, db, 10, 100, "llm_duration", 100, from)
+	}
+	insertProductUsage(t, db, 10, 101, "llm_duration", 200, from)
+	insertProductUsage(t, db, 10, 100, "stt_duration", 300, to.Add(-time.Microsecond))
+	insertProductUsage(t, db, 20, 200, "llm_duration", 900, from)
+	insertProductUsage(t, db, 10, 100, "llm_duration", 900, from.Add(-time.Microsecond))
+	insertProductUsage(t, db, 10, 100, "llm_duration", 900, to)
+	archived := insertProductUsage(t, db, 10, 100, "llm_duration", 900, from)
+	require.NoError(t, db.Model(&archived).Update("status", "ARCHIEVE").Error)
+	rows, err := service.GetOrganizationUsageSummary(context.Background(), 10, 0, "", "", from, to)
+	require.NoError(t, err)
+	require.Len(t, rows, 3)
+	require.Equal(t, &internal_entity.UsageTotal{ProjectId: 100, UsageType: "llm_duration", Unit: "nanosecond", Total: 12500, EventCount: 125}, rows[0])
+	require.Equal(t, int64(300), rows[1].Total)
+	require.Equal(t, uint64(101), rows[2].ProjectId)
+	rows, err = service.GetOrganizationUsageSummary(context.Background(), 10, 100, "llm_duration", "nanosecond", from, to)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.Equal(t, int64(12500), rows[0].Total)
+	rows, err = service.GetOrganizationUsageSummary(context.Background(), 10, 0, "", "", to, to.AddDate(0, 1, 0))
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.Equal(t, int64(900), rows[0].Total)
+	rows, err = service.GetOrganizationUsageSummary(context.Background(), 10, 0, "", "", to.AddDate(0, 1, 0), to.AddDate(0, 2, 0))
+	require.NoError(t, err)
+	require.Empty(t, rows)
+	for _, projectID := range []uint64{200, 300, 999} {
+		_, err = service.GetOrganizationUsageSummary(context.Background(), 10, projectID, "", "", from, to)
+		require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	}
+}
+
+func TestOrganizationUsageSummaryFailsWithoutPartialTotals(t *testing.T) {
+	service, db := newProductUsageServiceTest(t)
+	from := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	insertProductUsage(t, db, 10, 100, "llm_duration", math.MaxInt64, from)
+	insertProductUsage(t, db, 10, 100, "llm_duration", 1, from)
+	rows, err := service.GetOrganizationUsageSummary(context.Background(), 10, 0, "", "", from, from.AddDate(0, 1, 0))
+	require.Error(t, err)
+	require.Nil(t, rows)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err = service.GetOrganizationUsageSummary(ctx, 10, 0, "", "", from, from.AddDate(0, 1, 0))
+	require.ErrorIs(t, err, context.Canceled)
 }

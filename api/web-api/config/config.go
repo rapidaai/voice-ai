@@ -3,7 +3,7 @@ package config
 import (
 	"log"
 	"os"
-	"strings"
+	"strconv"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/spf13/viper"
@@ -48,6 +48,29 @@ type OAuth2Config struct {
 	HubspotClientSecret string `mapstructure:"hubspot_client_secret"`
 }
 
+// BillingConfig selects the deployment gateway when billing is configured.
+type BillingConfig struct {
+	Provider string                 `mapstructure:"provider"`
+	Stripe   *StripeBillingConfig   `mapstructure:"stripe"`
+	Razorpay *RazorpayBillingConfig `mapstructure:"razorpay"`
+}
+
+// StripeBillingConfig holds private gateway credentials and the pinned event contract.
+type StripeBillingConfig struct {
+	SecretKey     string `mapstructure:"secret_key" json:"-"`
+	WebhookSecret string `mapstructure:"webhook_secret" json:"-"`
+	APIVersion    string `mapstructure:"api_version"`
+	Livemode      bool   `mapstructure:"livemode"`
+}
+
+// RazorpayBillingConfig holds gateway credentials, webhook signing secret and account mode.
+type RazorpayBillingConfig struct {
+	KeyID         string `mapstructure:"key_id" json:"-"`
+	KeySecret     string `mapstructure:"key_secret" json:"-"`
+	WebhookSecret string `mapstructure:"webhook_secret" json:"-"`
+	Livemode      bool   `mapstructure:"livemode"`
+}
+
 type WebAppConfig struct {
 	config.AppConfig `mapstructure:",squash"`
 	PostgresConfig   configs.PostgresConfig   `mapstructure:"postgres" validate:"required"`
@@ -56,6 +79,7 @@ type WebAppConfig struct {
 	OAuthConfig      OAuth2Config             `mapstructure:"oauth2" validate:"required"`
 	//
 	EmailerConfig *configs.EmailerConfig `mapstructure:"emailer"`
+	BillingConfig *BillingConfig         `mapstructure:"billing"`
 }
 
 // reading config and intializing configs for application
@@ -64,7 +88,7 @@ func InitConfig() (*viper.Viper, error) {
 
 	path := os.Getenv("ENV_PATH")
 	if path != "" {
-		log.Printf("config path %v", path)
+		log.Printf("config path %s", strconv.Quote(path))
 		vConfig.SetConfigFile(path)
 	} else {
 		vConfig.AddConfigPath("./env/")
@@ -86,11 +110,6 @@ func InitConfig() (*viper.Viper, error) {
 func GetApplicationConfig(v *viper.Viper) (*WebAppConfig, error) {
 	if v.IsSet("service_assertion") {
 		return nil, pkg_errors.ApplicationConfigurationInvalidError{}
-	}
-	for _, key := range v.AllKeys() {
-		if key == "service_assertion" || strings.HasPrefix(key, "service_assertion.") {
-			return nil, pkg_errors.ApplicationConfigurationInvalidError{}
-		}
 	}
 	var config WebAppConfig
 	err := v.Unmarshal(&config)

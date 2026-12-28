@@ -1,15 +1,17 @@
-//go:build integration && cgo
-// +build integration,cgo
-
 package web_api
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"math"
+	"strings"
 	"testing"
 	"time"
 
 	web_config "github.com/rapidaai/api/web-api/config"
 	internal_entity "github.com/rapidaai/api/web-api/internal/entity"
+	internal_service "github.com/rapidaai/api/web-api/internal/service"
 	internal_organization_service "github.com/rapidaai/api/web-api/internal/service/organization"
 	internal_project_service "github.com/rapidaai/api/web-api/internal/service/project"
 	internal_user_service "github.com/rapidaai/api/web-api/internal/service/user"
@@ -27,6 +29,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/reflect/protoreflect"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -91,7 +94,7 @@ func newProjectAPITest(t *testing.T) (*webProjectGRPCApi, *gorm.DB, *testEmailer
 	require.NoError(t, err)
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger2Discard()})
 	require.NoError(t, err)
-	require.NoError(t, db.Exec(`CREATE TABLE organizations (id integer primary key, created_date datetime, updated_date datetime, status text, created_actor_type text, created_actor_id integer, updated_actor_type text, updated_actor_id integer, name text, description text, size text, industry text, contact text)`).Error)
+	require.NoError(t, db.Exec(`CREATE TABLE organizations (id integer primary key, created_date datetime, updated_date datetime, status text, created_actor_type text, created_actor_id integer, updated_actor_type text, updated_actor_id integer, name text, description text, size text, industry text, contact text, contact_name text NOT NULL DEFAULT '', contact_phone text NOT NULL DEFAULT '')`).Error)
 	require.NoError(t, db.Exec(`CREATE TABLE projects (id integer primary key, created_date datetime, updated_date datetime, status text, created_actor_type text, created_actor_id integer, updated_actor_type text, updated_actor_id integer, organization_id integer, name text, description text)`).Error)
 	require.NoError(t, db.Exec(`CREATE TABLE user_auths (id integer primary key, created_date datetime, updated_date datetime, status text, created_actor_type text, created_actor_id integer, updated_actor_type text, updated_actor_id integer, name text, email text, password text, source text)`).Error)
 	require.NoError(t, db.Exec(`CREATE TABLE user_auth_tokens (id integer primary key, created_date datetime, updated_date datetime, status text, created_actor_type text, created_actor_id integer, updated_actor_type text, updated_actor_id integer, user_auth_id integer, token_type text, token text, expire_at datetime)`).Error)
@@ -102,25 +105,33 @@ func newProjectAPITest(t *testing.T) (*webProjectGRPCApi, *gorm.DB, *testEmailer
 	require.NoError(t, db.Exec(`CREATE UNIQUE INDEX user_organization_roles_current_assignment_idx ON user_organization_roles(user_auth_id, organization_id, role_definition_id) WHERE status IN ('ACTIVE','INVITED')`).Error)
 	require.NoError(t, db.Exec(`CREATE TABLE user_project_roles (id integer primary key, created_date datetime, updated_date datetime, status text, created_actor_type text, created_actor_id integer, updated_actor_type text, updated_actor_id integer, user_auth_id integer, project_id integer, role_definition_id integer, role_scope_type text, role_subject_type text)`).Error)
 	require.NoError(t, db.Exec(`CREATE UNIQUE INDEX user_project_roles_current_assignment_idx ON user_project_roles(user_auth_id, project_id, role_definition_id) WHERE status IN ('ACTIVE','INVITED')`).Error)
+	for _, statement := range []string{
+		`CREATE TABLE billing_plans (id INTEGER PRIMARY KEY, slug TEXT, is_default BOOLEAN, is_active BOOLEAN)`,
+		`CREATE TABLE billing_subscriptions (id INTEGER PRIMARY KEY, organization_id INTEGER UNIQUE, billing_plan_id INTEGER, billing_interval TEXT, current_period_start DATETIME, current_period_end DATETIME, metadata TEXT DEFAULT '{}', status TEXT, created_date DATETIME, updated_date DATETIME, created_actor_type TEXT, created_actor_id INTEGER, updated_actor_type TEXT, updated_actor_id INTEGER, provider_binding_id INTEGER, provider_subscription_id TEXT, provider_price_id TEXT, subscription_state TEXT NOT NULL DEFAULT 'UNLINKED', cancel_at_period_end BOOLEAN NOT NULL DEFAULT false, pending_change_kind TEXT, pending_billing_plan_id INTEGER, pending_change_effective_at DATETIME, provider_synced_at DATETIME)`,
+		`CREATE TABLE organization_audit_events (id INTEGER PRIMARY KEY, organization_id INTEGER, created_date DATETIME, created_actor_type TEXT, created_actor_id INTEGER, updated_actor_type TEXT, updated_actor_id INTEGER, action TEXT, category TEXT, outcome TEXT, summary TEXT)`,
+		`INSERT INTO billing_plans VALUES (201,'launch',true,true)`,
+	} {
+		require.NoError(t, db.Exec(statement).Error)
+	}
 	require.NoError(t, db.Create(&internal_entity.Organization{
 		Audited: gorm_models.Audited{Id: 10},
 		Mutable: gorm_models.Mutable{
 			Status: type_enums.RECORD_ACTIVE,
 		},
-		Name:        "Acme",
-		Description: "Acme org",
-		Industry:    "software",
-		Contact:     "admin@example.com",
+		Name:         "Acme",
+		Description:  "Acme org",
+		Industry:     "software",
+		ContactEmail: "admin@example.com",
 	}).Error)
 	require.NoError(t, db.Create(&internal_entity.Organization{
 		Audited: gorm_models.Audited{Id: 20},
 		Mutable: gorm_models.Mutable{
 			Status: type_enums.RECORD_ACTIVE,
 		},
-		Name:        "Other",
-		Description: "Other org",
-		Industry:    "software",
-		Contact:     "admin@example.com",
+		Name:         "Other",
+		Description:  "Other org",
+		Industry:     "software",
+		ContactEmail: "admin@example.com",
 	}).Error)
 	require.NoError(t, db.Create(&internal_entity.Project{
 		Audited: gorm_models.Audited{Id: 100},
@@ -190,22 +201,6 @@ func newProjectAPITest(t *testing.T) (*webProjectGRPCApi, *gorm.DB, *testEmailer
 	}, db, emailer
 }
 
-func newOrganizationAPITest(t *testing.T) (*webOrganizationGRPCApi, *gorm.DB, *testEmailer) {
-	t.Helper()
-	projectApi, db, emailer := newProjectAPITest(t)
-	return &webOrganizationGRPCApi{
-		webOrganizationApi: webOrganizationApi{
-			cfg:                 projectApi.cfg,
-			logger:              projectApi.logger,
-			postgres:            projectApi.postgres,
-			organizationService: internal_organization_service.NewOrganizationService(projectApi.logger, projectApi.postgres),
-			projectService:      projectApi.projectService,
-			userService:         projectApi.userService,
-			emailerClient:       emailer,
-		},
-	}, db, emailer
-}
-
 func logger2Discard() logger.Interface {
 	return logger.Discard.LogMode(logger.Silent)
 }
@@ -218,6 +213,27 @@ func ownerContext(roleDefinitionID uint64) context.Context {
 	principal, err := authentication.NewDirectPrincipal(
 		authentication.Identity{Type: authentication.IdentityUser, ID: userID},
 		authentication.Tenant{OrganizationID: 10},
+		authentication.Proof{
+			Method:    authentication.AuthenticationUserSession,
+			Reference: authentication.ProofReference{Type: authentication.ProofReferenceUserSession, Value: "test-session"},
+		},
+		nil,
+	)
+	if err != nil {
+		panic(err)
+	}
+	ctx, err := middleware_authentication.ContextWithPrincipal(context.Background(), principal)
+	if err != nil {
+		panic(err)
+	}
+	return ctx
+}
+
+// projectContext selects project projectID in organization 10, as project-context routes require.
+func projectContext(projectID uint64) context.Context {
+	principal, err := authentication.NewDirectPrincipal(
+		authentication.Identity{Type: authentication.IdentityUser, ID: 1},
+		authentication.Tenant{OrganizationID: 10, ProjectID: projectID},
 		authentication.Proof{
 			Method:    authentication.AuthenticationUserSession,
 			Reference: authentication.ProofReference{Type: authentication.ProofReferenceUserSession, Value: "test-session"},
@@ -271,8 +287,13 @@ func TestOnboardingCreatesOrganizationBeforeProject(t *testing.T) {
 	requestContext, err := middleware_authentication.ContextWithPrincipal(context.Background(), principal)
 	require.NoError(t, err)
 
+	var projectsBefore, projectsAfter int64
+	require.NoError(t, db.Model(&internal_entity.Project{}).Count(&projectsBefore).Error)
 	_, err = projectAPI.CreateProject(requestContext, &protos.CreateProjectRequest{ProjectName: "First Project"})
-	require.Equal(t, codes.Unauthenticated, status.Code(err))
+	var denied pkg_errors.RouteAuthorizationDeniedError
+	require.ErrorAs(t, err, &denied)
+	require.NoError(t, db.Model(&internal_entity.Project{}).Count(&projectsAfter).Error)
+	require.Equal(t, projectsBefore, projectsAfter)
 
 	organizationAPI := &webOrganizationGRPCApi{webOrganizationApi: webOrganizationApi{
 		logger:              projectAPI.logger,
@@ -282,7 +303,7 @@ func TestOnboardingCreatesOrganizationBeforeProject(t *testing.T) {
 	}}
 	organizationResponse, err := organizationAPI.CreateOrganization(requestContext, &protos.CreateOrganizationRequest{
 		OrganizationName:     "Onboarding Organization",
-		OrganizationSize:     "small",
+		OrganizationSize:     "agency",
 		OrganizationIndustry: "software",
 	})
 	require.NoError(t, err)
@@ -681,7 +702,7 @@ func TestDeleteUserFromProjectArchivesOnlySelectedProjectRole(t *testing.T) {
 		RoleDefinitionID: 110,
 	}).Error)
 
-	res, err := api.DeleteUserFromProject(ownerContext(uint64(101)), &protos.DeleteUserFromProjectRequest{
+	res, err := api.DeleteUserFromProject(projectContext(100), &protos.DeleteUserFromProjectRequest{
 		UserId:    130,
 		ProjectId: 100,
 	})
@@ -729,9 +750,12 @@ func TestDeleteUserFromProjectRejectsAuthAndValidationFailures(t *testing.T) {
 	}).Error)
 
 	res, err := api.DeleteUserFromProject(context.Background(), &protos.DeleteUserFromProjectRequest{UserId: 140, ProjectId: 100})
-	require.Error(t, err)
-	require.False(t, res.GetSuccess())
-	require.Equal(t, pkg_errors.DeleteUserFromProjectUnauthenticated.HTTPStatusCodeInt32(), res.GetCode())
+	require.Equal(t, codes.Unauthenticated, status.Code(err))
+	require.Nil(t, res)
+
+	res, err = api.DeleteUserFromProject(projectContext(101), &protos.DeleteUserFromProjectRequest{UserId: 140, ProjectId: 100})
+	require.Equal(t, codes.PermissionDenied, status.Code(err))
+	require.Nil(t, res)
 
 	tests := []struct {
 		name          string
@@ -741,32 +765,26 @@ func TestDeleteUserFromProjectRejectsAuthAndValidationFailures(t *testing.T) {
 		expectError   bool
 	}{
 		{
-			name:          "non admin",
-			ctx:           ownerContext(uint64(108)),
-			req:           &protos.DeleteUserFromProjectRequest{UserId: 140, ProjectId: 100},
-			platformError: pkg_errors.DeleteUserFromProjectUnauthorized,
-		},
-		{
 			name:          "zero user id",
-			ctx:           ownerContext(uint64(102)),
+			ctx:           projectContext(100),
 			req:           &protos.DeleteUserFromProjectRequest{ProjectId: 100},
 			platformError: pkg_errors.DeleteUserFromProjectInvalidUser,
 		},
 		{
 			name:          "zero project id",
-			ctx:           ownerContext(uint64(102)),
+			ctx:           projectContext(100),
 			req:           &protos.DeleteUserFromProjectRequest{UserId: 140},
 			platformError: pkg_errors.DeleteUserFromProjectInvalidProject,
 		},
 		{
 			name:          "project outside organization",
-			ctx:           ownerContext(uint64(102)),
+			ctx:           projectContext(200),
 			req:           &protos.DeleteUserFromProjectRequest{UserId: 140, ProjectId: 200},
 			platformError: pkg_errors.DeleteUserFromProjectInvalidProject,
 		},
 		{
 			name:          "user not in project",
-			ctx:           ownerContext(uint64(102)),
+			ctx:           projectContext(100),
 			req:           &protos.DeleteUserFromProjectRequest{UserId: 140, ProjectId: 100},
 			platformError: pkg_errors.DeleteUserFromProjectUserNotInProject,
 		},
@@ -785,6 +803,442 @@ func TestDeleteUserFromProjectRejectsAuthAndValidationFailures(t *testing.T) {
 			require.EqualValues(t, tt.platformError.Code, res.GetError().GetErrorCode())
 			require.Equal(t, tt.platformError.Error, res.GetError().GetErrorMessage())
 			require.Equal(t, tt.platformError.ErrorMessage, res.GetError().GetHumanMessage())
+		})
+	}
+}
+
+type projectCredentialServiceStub struct {
+	internal_service.ProjectService
+	createCredential func(context.Context, authentication.Principal, string, uint64, uint64, uint64) (*internal_entity.ProjectCredential, error)
+	getAllCredential func(context.Context, authentication.Principal, uint64, uint64, []*protos.Criteria, *protos.Paginate) (int64, []*internal_entity.ProjectCredential, error)
+	revokeCredential func(context.Context, authentication.Principal, uint64, uint64, uint64) (uint64, error)
+}
+
+func (stub *projectCredentialServiceStub) CreateCredential(ctx context.Context, auth authentication.Principal, name string, projectID, organizationID, roleDefinitionID uint64) (*internal_entity.ProjectCredential, error) {
+	return stub.createCredential(ctx, auth, name, projectID, organizationID, roleDefinitionID)
+}
+
+func (stub *projectCredentialServiceStub) GetAllCredential(ctx context.Context, auth authentication.Principal, projectID, organizationID uint64, criterias []*protos.Criteria, paginate *protos.Paginate) (int64, []*internal_entity.ProjectCredential, error) {
+	return stub.getAllCredential(ctx, auth, projectID, organizationID, criterias, paginate)
+}
+
+func (stub *projectCredentialServiceStub) RevokeCredential(ctx context.Context, auth authentication.Principal, credentialID, projectID, organizationID uint64) (uint64, error) {
+	return stub.revokeCredential(ctx, auth, credentialID, projectID, organizationID)
+}
+
+type projectCredentialUserServiceStub struct {
+	internal_service.UserService
+	role *internal_entity.UserOrganizationRole
+	err  error
+}
+
+func (stub *projectCredentialUserServiceStub) HasOrganizationPermissions(context.Context, uint64, uint64, ...string) (bool, error) {
+	return stub.role != nil && stub.role.Status == type_enums.RECORD_ACTIVE && (stub.role.RoleDefinitionID == 101 || stub.role.RoleDefinitionID == 102), stub.err
+}
+
+func projectCredentialContext() context.Context {
+	return projectCredentialContextWithTenant(9, 100)
+}
+
+func projectCredentialContextWithTenant(organizationID, projectID uint64) context.Context {
+	principal, err := authentication.NewDirectPrincipal(
+		authentication.Identity{Type: authentication.IdentityUser, ID: 7},
+		authentication.Tenant{OrganizationID: organizationID, ProjectID: projectID},
+		authentication.Proof{
+			Method:    authentication.AuthenticationUserSession,
+			Reference: authentication.ProofReference{Type: authentication.ProofReferenceUserSession, Value: "test-session"},
+		},
+		[]authentication.PermissionKey{"project.credential.manage"},
+	)
+	if err != nil {
+		panic(err)
+	}
+	ctx, err := middleware_authentication.ContextWithPrincipal(context.Background(), principal)
+	if err != nil {
+		panic(err)
+	}
+	return ctx
+}
+
+func TestCreateProjectCredentialRequiresAndForwardsRole(t *testing.T) {
+	callCount := 0
+	api := &webProjectGRPCApi{webProjectApi: webProjectApi{projectService: &projectCredentialServiceStub{
+		createCredential: func(_ context.Context, _ authentication.Principal, name string, projectID, organizationID, roleDefinitionID uint64) (*internal_entity.ProjectCredential, error) {
+			callCount++
+			require.Equal(t, "publishable key", name)
+			require.Equal(t, uint64(100), projectID)
+			require.Equal(t, uint64(9), organizationID)
+			require.Equal(t, uint64(117), roleDefinitionID)
+			return &internal_entity.ProjectCredential{
+				Name: name, Key: "rpx_secret", RoleDefinitionID: roleDefinitionID, RoleSubjectType: "PROJECT_TOKEN",
+				RoleDefinition: &internal_entity.RoleDefinition{Name: "Runtime"},
+			}, nil
+		},
+	}}}
+
+	tests := []struct {
+		name          string
+		request       *protos.CreateProjectCredentialRequest
+		platformError pkg_errors.PlatformError
+	}{
+		{name: "project is validated first", request: &protos.CreateProjectCredentialRequest{Name: " ", RoleDefinitionId: 0}, platformError: pkg_errors.CreateProjectCredentialInvalidProject},
+		{name: "project exceeds signed bigint", request: &protos.CreateProjectCredentialRequest{ProjectId: uint64(math.MaxInt64) + 1, Name: "publishable key", RoleDefinitionId: 117}, platformError: pkg_errors.CreateProjectCredentialInvalidProject},
+		{name: "trimmed name is validated before role", request: &protos.CreateProjectCredentialRequest{ProjectId: 100, Name: " \t "}, platformError: pkg_errors.CreateProjectCredentialMissingName},
+		{name: "role is required", request: &protos.CreateProjectCredentialRequest{ProjectId: 100, Name: "publishable key"}, platformError: pkg_errors.CreateProjectCredentialInvalidRole},
+		{name: "role exceeds signed bigint", request: &protos.CreateProjectCredentialRequest{ProjectId: 100, Name: "publishable key", RoleDefinitionId: uint64(math.MaxInt64) + 1}, platformError: pkg_errors.CreateProjectCredentialInvalidRole},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			response, err := api.CreateProjectCredential(projectCredentialContext(), test.request)
+			require.NoError(t, err)
+			require.False(t, response.GetSuccess())
+			require.Nil(t, response.GetData())
+			require.Equal(t, test.platformError.HTTPStatusCodeInt32(), response.GetCode())
+			require.EqualValues(t, test.platformError.Code, response.GetError().GetErrorCode())
+			require.Equal(t, test.platformError.Error, response.GetError().GetErrorMessage())
+			require.Equal(t, test.platformError.ErrorMessage, response.GetError().GetHumanMessage())
+		})
+	}
+	require.Zero(t, callCount)
+
+	response, err := api.CreateProjectCredential(projectCredentialContext(), &protos.CreateProjectCredentialRequest{
+		ProjectId: 100, Name: "  publishable key  ", RoleDefinitionId: 117,
+	})
+	require.NoError(t, err)
+	require.Equal(t, 1, callCount)
+	require.Equal(t, int32(200), response.GetCode())
+	require.True(t, response.GetSuccess())
+	require.Equal(t, "rpx_secret", response.GetData().GetKey())
+	require.Equal(t, uint64(117), response.GetData().GetRoleDefinitionId())
+	require.Equal(t, "Runtime", response.GetData().GetRoleName())
+}
+
+func TestGetAllProjectCredentialValidatesAndMapsRoleMetadata(t *testing.T) {
+	createdDate := gorm_models.TimeWrapper(time.Date(2026, time.November, 9, 10, 0, 0, 0, time.UTC))
+	service := &projectCredentialServiceStub{
+		getAllCredential: func(_ context.Context, _ authentication.Principal, projectID, organizationID uint64, criterias []*protos.Criteria, paginate *protos.Paginate) (int64, []*internal_entity.ProjectCredential, error) {
+			require.Equal(t, uint64(100), projectID)
+			require.Equal(t, uint64(9), organizationID)
+			require.Equal(t, []*protos.Criteria{{Key: "role", Logic: "contains", Value: "runtime"}}, criterias)
+			require.Equal(t, uint32(1), paginate.GetPage())
+			require.Equal(t, uint32(25), paginate.GetPageSize())
+			return 1, []*internal_entity.ProjectCredential{{
+				Audited:          gorm_models.Audited{Id: 31, CreatedDate: createdDate},
+				Organizational:   gorm_models.Organizational{ProjectId: 100, OrganizationId: 9},
+				Name:             "Web widget",
+				Key:              "rpx_secret",
+				RoleDefinitionID: 117,
+				Mutable:          gorm_models.Mutable{Status: type_enums.RECORD_ACTIVE, CreatedActorType: string(authentication.IdentityUser), CreatedActorID: 7},
+				RoleDefinition:   &internal_entity.RoleDefinition{Name: "Runtime"},
+			}}, nil
+		},
+	}
+	api := &webProjectGRPCApi{webProjectApi: webProjectApi{projectService: service}}
+	response, err := api.GetAllProjectCredential(projectCredentialContext(), &protos.GetAllProjectCredentialRequest{
+		ProjectId: 100,
+		Criterias: []*protos.Criteria{{Key: "role", Logic: "contains", Value: "  runtime  "}},
+		Paginate:  &protos.Paginate{},
+	})
+	require.NoError(t, err)
+	require.True(t, response.GetSuccess())
+	require.Equal(t, uint32(1), response.GetPaginated().GetCurrentPage())
+	require.Equal(t, uint32(1), response.GetPaginated().GetTotalItem())
+	require.Len(t, response.GetData(), 1)
+	require.Equal(t, "rpx_secret", response.GetData()[0].GetKey())
+	require.Equal(t, uint64(117), response.GetData()[0].GetRoleDefinitionId())
+	require.Equal(t, "Runtime", response.GetData()[0].GetRoleName())
+	require.Equal(t, uint64(7), response.GetData()[0].GetCreatedActor().GetId())
+	require.Equal(t, createdDate, gorm_models.TimeWrapper(response.GetData()[0].GetCreatedDate().AsTime()))
+}
+
+func TestGetAllProjectCredentialRejectsInvalidRequests(t *testing.T) {
+	api := &webProjectGRPCApi{webProjectApi: webProjectApi{projectService: &projectCredentialServiceStub{
+		getAllCredential: func(context.Context, authentication.Principal, uint64, uint64, []*protos.Criteria, *protos.Paginate) (int64, []*internal_entity.ProjectCredential, error) {
+			t.Fatal("GetAllCredential() should not be called")
+			return 0, nil, nil
+		},
+	}}}
+	tests := []struct {
+		name          string
+		request       *protos.GetAllProjectCredentialRequest
+		platformError pkg_errors.PlatformError
+	}{
+		{name: "invalid project", request: &protos.GetAllProjectCredentialRequest{}, platformError: pkg_errors.ListProjectAPIKeyInvalidProject},
+		{name: "partial pagination", request: &protos.GetAllProjectCredentialRequest{ProjectId: 100, Paginate: &protos.Paginate{Page: 1}}, platformError: pkg_errors.ListProjectAPIKeyInvalidPagination},
+		{name: "oversized page", request: &protos.GetAllProjectCredentialRequest{ProjectId: 100, Paginate: &protos.Paginate{Page: 1, PageSize: 101}}, platformError: pkg_errors.ListProjectAPIKeyInvalidPagination},
+		{name: "nil criteria", request: &protos.GetAllProjectCredentialRequest{ProjectId: 100, Criterias: []*protos.Criteria{nil}}, platformError: pkg_errors.ListProjectAPIKeyInvalidCriteria},
+		{name: "unsupported key", request: &protos.GetAllProjectCredentialRequest{ProjectId: 100, Criterias: []*protos.Criteria{{Key: "key", Logic: "contains", Value: "secret"}}}, platformError: pkg_errors.ListProjectAPIKeyInvalidCriteria},
+		{name: "unsupported logic", request: &protos.GetAllProjectCredentialRequest{ProjectId: 100, Criterias: []*protos.Criteria{{Key: "name", Logic: "=", Value: "widget"}}}, platformError: pkg_errors.ListProjectAPIKeyInvalidCriteria},
+		{name: "duplicate key", request: &protos.GetAllProjectCredentialRequest{ProjectId: 100, Criterias: []*protos.Criteria{{Key: "name", Logic: "contains", Value: "widget"}, {Key: "name", Logic: "contains", Value: "phone"}}}, platformError: pkg_errors.ListProjectAPIKeyInvalidCriteria},
+		{name: "blank value", request: &protos.GetAllProjectCredentialRequest{ProjectId: 100, Criterias: []*protos.Criteria{{Key: "name", Logic: "contains", Value: "  "}}}, platformError: pkg_errors.ListProjectAPIKeyInvalidCriteria},
+		{name: "nul value", request: &protos.GetAllProjectCredentialRequest{ProjectId: 100, Criterias: []*protos.Criteria{{Key: "name", Logic: "contains", Value: "web\x00widget"}}}, platformError: pkg_errors.ListProjectAPIKeyInvalidCriteria},
+		{name: "long value", request: &protos.GetAllProjectCredentialRequest{ProjectId: 100, Criterias: []*protos.Criteria{{Key: "name", Logic: "contains", Value: strings.Repeat("界", 201)}}}, platformError: pkg_errors.ListProjectAPIKeyInvalidCriteria},
+		{name: "too many criteria", request: &protos.GetAllProjectCredentialRequest{ProjectId: 100, Criterias: []*protos.Criteria{{Key: "name", Logic: "contains", Value: "web"}, {Key: "role", Logic: "contains", Value: "runtime"}, {Key: "extra", Logic: "contains", Value: "value"}}}, platformError: pkg_errors.ListProjectAPIKeyInvalidCriteria},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			response, err := api.GetAllProjectCredential(projectCredentialContext(), test.request)
+			require.NoError(t, err)
+			require.False(t, response.GetSuccess())
+			require.Equal(t, test.platformError.HTTPStatusCodeInt32(), response.GetCode())
+			require.EqualValues(t, test.platformError.Code, response.GetError().GetErrorCode())
+		})
+	}
+}
+
+func TestGetAllProjectCredentialPreservesOmittedPagination(t *testing.T) {
+	api := &webProjectGRPCApi{webProjectApi: webProjectApi{projectService: &projectCredentialServiceStub{
+		getAllCredential: func(_ context.Context, _ authentication.Principal, _ uint64, _ uint64, criterias []*protos.Criteria, paginate *protos.Paginate) (int64, []*internal_entity.ProjectCredential, error) {
+			require.Empty(t, criterias)
+			require.Nil(t, paginate)
+			return 0, nil, nil
+		},
+	}}}
+	response, err := api.GetAllProjectCredential(projectCredentialContext(), &protos.GetAllProjectCredentialRequest{ProjectId: 100})
+	require.NoError(t, err)
+	require.True(t, response.GetSuccess())
+	require.Equal(t, uint32(1), response.GetPaginated().GetCurrentPage())
+}
+
+func TestGetAllProjectCredentialMapsTransportFailures(t *testing.T) {
+	tests := []struct {
+		name       string
+		serviceErr error
+		code       codes.Code
+	}{
+		{name: "canceled", serviceErr: context.Canceled, code: codes.Canceled},
+		{name: "deadline", serviceErr: context.DeadlineExceeded, code: codes.DeadlineExceeded},
+		{name: "internal", serviceErr: errors.New("database detail"), code: codes.Internal},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			api := &webProjectGRPCApi{webProjectApi: webProjectApi{projectService: &projectCredentialServiceStub{
+				getAllCredential: func(context.Context, authentication.Principal, uint64, uint64, []*protos.Criteria, *protos.Paginate) (int64, []*internal_entity.ProjectCredential, error) {
+					return 0, nil, test.serviceErr
+				},
+			}}}
+			response, err := api.GetAllProjectCredential(projectCredentialContext(), &protos.GetAllProjectCredentialRequest{ProjectId: 100})
+			require.Nil(t, response)
+			require.Equal(t, test.code, status.Code(err))
+		})
+	}
+}
+
+func TestProjectCredentialCriteriaDescriptor(t *testing.T) {
+	descriptor := (&protos.GetAllProjectCredentialRequest{}).ProtoReflect().Descriptor()
+	criterias := descriptor.Fields().ByName("criterias")
+	require.NotNil(t, criterias)
+	require.Equal(t, protoreflect.FieldNumber(2), criterias.Number())
+	require.True(t, criterias.IsList())
+	require.Nil(t, descriptor.Fields().ByName("query"))
+	for index := 0; index < descriptor.ReservedRanges().Len(); index++ {
+		reserved := descriptor.ReservedRanges().Get(index)
+		require.False(t, protoreflect.FieldNumber(4) >= reserved[0] && protoreflect.FieldNumber(4) < reserved[1])
+	}
+	for index := 0; index < descriptor.ReservedNames().Len(); index++ {
+		require.NotEqual(t, protoreflect.Name("query"), descriptor.ReservedNames().Get(index))
+	}
+}
+
+func TestRevokeProjectCredentialUsesRouteAuthorizedPrincipalAndIsSecretFree(t *testing.T) {
+	service := &projectCredentialServiceStub{
+		revokeCredential: func(_ context.Context, _ authentication.Principal, credentialID, projectID, organizationID uint64) (uint64, error) {
+			require.Equal(t, uint64(31), credentialID)
+			require.Equal(t, uint64(100), projectID)
+			require.Equal(t, uint64(9), organizationID)
+			return credentialID, nil
+		},
+	}
+	api := &webProjectGRPCApi{webProjectApi: webProjectApi{projectService: service}}
+	response, err := api.RevokeProjectCredential(projectCredentialContext(), &protos.RevokeProjectCredentialRequest{ProjectId: 100, CredentialId: 31})
+	require.NoError(t, err)
+	require.True(t, response.GetSuccess())
+	require.Equal(t, uint64(31), response.GetId())
+	require.Nil(t, response.GetError())
+}
+
+func TestProjectCredentialControllersPreserveTenantDenials(t *testing.T) {
+	api := &webProjectGRPCApi{}
+	for _, test := range []struct {
+		name           string
+		organizationID uint64
+		listMessage    string
+	}{
+		{"missing organization", 0, "project API key listing permission denied"},
+		{"missing project", 21, "project context does not match request"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, err := middleware_authentication.ContextWithPrincipal(context.Background(), onboardingAuthentication(t, 11, test.organizationID))
+			require.NoError(t, err)
+			_, err = api.GetAllProjectCredential(ctx, &protos.GetAllProjectCredentialRequest{ProjectId: 100})
+			require.Equal(t, codes.PermissionDenied, status.Code(err))
+			require.Equal(t, test.listMessage, status.Convert(err).Message())
+			_, err = api.RevokeProjectCredential(ctx, &protos.RevokeProjectCredentialRequest{ProjectId: 100, CredentialId: 31})
+			require.Equal(t, codes.PermissionDenied, status.Code(err))
+			require.Equal(t, "project API key revocation permission denied", status.Convert(err).Message())
+		})
+	}
+}
+
+func TestRevokeProjectCredentialMapsValidationAndServiceFailures(t *testing.T) {
+	role := &internal_entity.UserOrganizationRole{RoleDefinitionID: 101}
+	role.Status = type_enums.RECORD_ACTIVE
+	tests := []struct {
+		name          string
+		request       *protos.RevokeProjectCredentialRequest
+		serviceErr    error
+		platformError *pkg_errors.PlatformError
+		grpcCode      codes.Code
+	}{
+		{name: "invalid project", request: &protos.RevokeProjectCredentialRequest{CredentialId: 31}, platformError: &pkg_errors.RevokeProjectAPIKeyInvalidProject},
+		{name: "invalid credential", request: &protos.RevokeProjectCredentialRequest{ProjectId: 100}, platformError: &pkg_errors.RevokeProjectAPIKeyInvalidCredential},
+		{name: "hidden credential", request: &protos.RevokeProjectCredentialRequest{ProjectId: 100, CredentialId: 31}, serviceErr: fmt.Errorf("wrapped: %w", pkg_errors.ProjectAPIKeyNotFoundError{}), platformError: &pkg_errors.RevokeProjectAPIKeyNotFound},
+		{name: "canceled", request: &protos.RevokeProjectCredentialRequest{ProjectId: 100, CredentialId: 31}, serviceErr: context.Canceled, grpcCode: codes.Canceled},
+		{name: "deadline", request: &protos.RevokeProjectCredentialRequest{ProjectId: 100, CredentialId: 31}, serviceErr: context.DeadlineExceeded, grpcCode: codes.DeadlineExceeded},
+		{name: "internal", request: &protos.RevokeProjectCredentialRequest{ProjectId: 100, CredentialId: 31}, serviceErr: errors.New("database detail"), grpcCode: codes.Internal},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			api := &webProjectGRPCApi{webProjectApi: webProjectApi{
+				userService: &projectCredentialUserServiceStub{role: role},
+				projectService: &projectCredentialServiceStub{revokeCredential: func(context.Context, authentication.Principal, uint64, uint64, uint64) (uint64, error) {
+					return 0, test.serviceErr
+				}},
+			}}
+			response, err := api.RevokeProjectCredential(projectCredentialContext(), test.request)
+			if test.platformError != nil {
+				require.NoError(t, err)
+				require.False(t, response.GetSuccess())
+				require.EqualValues(t, test.platformError.Code, response.GetError().GetErrorCode())
+				return
+			}
+			require.Nil(t, response)
+			require.Equal(t, test.grpcCode, status.Code(err))
+		})
+	}
+}
+
+func TestCreateProjectCredentialAcceptsSignedBigIntBoundaries(t *testing.T) {
+	tests := []struct {
+		name string
+		id   uint64
+	}{
+		{name: "minimum", id: 1},
+		{name: "maximum", id: math.MaxInt64},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			callCount := 0
+			api := &webProjectGRPCApi{webProjectApi: webProjectApi{projectService: &projectCredentialServiceStub{
+				createCredential: func(_ context.Context, _ authentication.Principal, name string, projectID, organizationID, roleDefinitionID uint64) (*internal_entity.ProjectCredential, error) {
+					callCount++
+					require.Equal(t, "publishable key", name)
+					require.Equal(t, test.id, projectID)
+					require.Equal(t, test.id, organizationID)
+					require.Equal(t, test.id, roleDefinitionID)
+					return &internal_entity.ProjectCredential{
+						Name: name, Key: "rpx_secret", RoleDefinitionID: roleDefinitionID, RoleSubjectType: "PROJECT_TOKEN",
+						RoleDefinition: &internal_entity.RoleDefinition{Name: "Runtime"},
+					}, nil
+				},
+			}}}
+
+			response, err := api.CreateProjectCredential(
+				projectCredentialContextWithTenant(test.id, test.id),
+				&protos.CreateProjectCredentialRequest{ProjectId: test.id, Name: "  publishable key  ", RoleDefinitionId: test.id},
+			)
+			require.NoError(t, err)
+			require.True(t, response.GetSuccess())
+			require.Equal(t, int32(200), response.GetCode())
+			require.Equal(t, 1, callCount)
+		})
+	}
+}
+
+func TestCreateProjectCredentialRejectsMissingPrincipalBeforeService(t *testing.T) {
+	called := false
+	api := &webProjectGRPCApi{webProjectApi: webProjectApi{projectService: &projectCredentialServiceStub{
+		createCredential: func(context.Context, authentication.Principal, string, uint64, uint64, uint64) (*internal_entity.ProjectCredential, error) {
+			called = true
+			return nil, nil
+		},
+	}}}
+
+	response, err := api.CreateProjectCredential(
+		context.Background(),
+		&protos.CreateProjectCredentialRequest{ProjectId: 100, Name: "publishable key", RoleDefinitionId: 117},
+	)
+	require.Nil(t, response)
+	require.Equal(t, codes.Unauthenticated, status.Code(err))
+	require.False(t, called)
+}
+
+func TestCreateProjectCredentialMapsSelectionAndTransportFailures(t *testing.T) {
+	tests := []struct {
+		name       string
+		serviceErr error
+		code       codes.Code
+		envelope   bool
+	}{
+		{name: "hidden selection", serviceErr: fmt.Errorf("wrapped selection: %w", pkg_errors.CredentialSelectionNotFoundError{}), code: codes.OK, envelope: true},
+		{name: "canceled", serviceErr: context.Canceled, code: codes.Canceled},
+		{name: "deadline", serviceErr: context.DeadlineExceeded, code: codes.DeadlineExceeded},
+		{name: "internal", serviceErr: errors.New("database detail"), code: codes.Internal},
+		{name: "defensive invalid organization", serviceErr: fmt.Errorf("wrapped organization: %w", pkg_errors.CredentialOrganizationInvalidError{}), code: codes.Internal},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			api := &webProjectGRPCApi{webProjectApi: webProjectApi{projectService: &projectCredentialServiceStub{
+				createCredential: func(context.Context, authentication.Principal, string, uint64, uint64, uint64) (*internal_entity.ProjectCredential, error) {
+					return nil, test.serviceErr
+				},
+			}}}
+			response, err := api.CreateProjectCredential(projectCredentialContext(), &protos.CreateProjectCredentialRequest{
+				ProjectId: 100, Name: "publishable key", RoleDefinitionId: 117,
+			})
+			require.Equal(t, test.code, status.Code(err))
+			if test.envelope {
+				require.NotNil(t, response)
+				require.False(t, response.GetSuccess())
+				require.Nil(t, response.GetData())
+				require.Equal(t, pkg_errors.CreateProjectCredentialSelectionNotFound.HTTPStatusCodeInt32(), response.GetCode())
+				require.EqualValues(t, pkg_errors.CreateProjectCredentialSelectionNotFound.Code, response.GetError().GetErrorCode())
+				require.Equal(t, pkg_errors.CreateProjectCredentialSelectionNotFound.Error, response.GetError().GetErrorMessage())
+				require.Equal(t, pkg_errors.CreateProjectCredentialSelectionNotFound.ErrorMessage, response.GetError().GetHumanMessage())
+			} else {
+				require.Nil(t, response)
+			}
+		})
+	}
+}
+
+func TestAddUserToProjectsValidatesRoleSelectionsInline(t *testing.T) {
+	ctx, err := middleware_authentication.ContextWithPrincipal(context.Background(), onboardingAuthentication(t, 1, 10))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name string
+		ids  []uint64
+	}{
+		{name: "empty roles"},
+		{name: "zero role", ids: []uint64{0}},
+		{name: "duplicate role", ids: []uint64{112, 112}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			response, err := (&webProjectGRPCApi{}).AddUserToProjects(ctx, &protos.AddUserToProjectsRequest{
+				UserId: 2,
+				ProjectRoles: []*protos.ProjectRoleAssignment{{
+					ProjectId:         100,
+					RoleDefinitionIds: test.ids,
+				}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if response.GetCode() != pkg_errors.AddUserToProjectsInvalidProjectRole.HTTPStatusCodeInt32() || response.GetError().GetErrorCode() != uint64(pkg_errors.AddUserToProjectsInvalidProjectRole.Code) {
+				t.Fatalf("response = %+v", response)
+			}
 		})
 	}
 }

@@ -43,7 +43,7 @@ test('new account completes onboarding before opening the dashboard', async ({
   await expect(page).toHaveURL(/\/onboarding\/organization$/);
   await page.getByLabel('Organization type').selectOption('agency');
   await page.getByLabel('Industry').fill('Agency services');
-  await page.getByRole('button', { name: 'Create organization' }).click();
+  await page.getByRole('button', { name: 'Create Organization' }).click();
 
   await expect(page).toHaveURL(/\/onboarding\/project$/);
   await page.getByRole('button', { name: 'Create project' }).click();
@@ -87,7 +87,7 @@ test('onboarding uses the shared shell and step context without mobile overflow'
   );
   await expect(page.getByLabel('Industry')).not.toHaveAttribute('placeholder');
   await expect(
-    page.getByRole('button', { name: 'Create organization' }),
+    page.getByRole('button', { name: 'Create Organization' }),
   ).toBeVisible();
 
   const hasHorizontalOverflow = await page.evaluate(

@@ -73,7 +73,7 @@ export function CreateKnowledgeDocumentPage() {
       </div>
 
       <div className="flex items-center justify-between px-6 pb-6">
-        <ErrorMessage message={errorMessage} className="rounded-none!" />
+        <ErrorMessage message={errorMessage} className="app-radius-none" />
         <ButtonSet className="!w-full [&>button]:!flex-1 [&>button]:!max-w-none">
           <SecondaryButton size="lg" onClick={() => goBack()}>
             Cancel

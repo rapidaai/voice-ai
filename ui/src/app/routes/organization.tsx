@@ -1,10 +1,10 @@
 import {
-  OrganizationOverviewPage,
+  BillingPaymentsPage,
   OrganizationUserPage,
   OrganizationProjectPage,
-  OrganizationAccessSecurityPage,
   OrganizationRoleCatalogPage,
   OrganizationRoleDetailPage,
+  OrganizationsPage,
 } from '@/app/pages/workspace';
 import type { RouteObject } from 'react-router-dom';
 import { ConsoleAccess } from '@/access';
@@ -19,13 +19,7 @@ export const organizationRoute: RouteObject = {
   children: [
     {
       index: true,
-      element: (
-        <WorkspaceAccessBoundary
-          requirements={[ConsoleAccess.organization.read]}
-        >
-          <OrganizationOverviewPage />
-        </WorkspaceAccessBoundary>
-      ),
+      element: <OrganizationsPage />,
     },
     {
       path: 'users',
@@ -72,15 +66,15 @@ export const organizationRoute: RouteObject = {
       handle: breadcrumb('Role detail'),
     },
     {
-      path: 'security',
+      path: 'billing',
       element: (
         <WorkspaceAccessBoundary
-          requirements={[ConsoleAccess.organization.security.read]}
+          requirements={[ConsoleAccess.organization.billing.read]}
         >
-          <OrganizationAccessSecurityPage />
+          <BillingPaymentsPage />
         </WorkspaceAccessBoundary>
       ),
-      handle: breadcrumb('Security'),
+      handle: breadcrumb('Billing and Payments'),
     },
   ],
 };

@@ -127,7 +127,7 @@ type telemetryQueryParts struct {
 
 func newTelemetryQueryParts(auth authentication.Principal) (telemetryQueryParts, error) {
 	projectContext := auth.Tenant()
-	if projectContext.ProjectID == 0 {
+	if err := auth.Require(authentication.RequireProject); err != nil {
 		return telemetryQueryParts{}, pkg_errors.AuthenticationPrincipalInvalidError{}
 	}
 	return telemetryQueryParts{

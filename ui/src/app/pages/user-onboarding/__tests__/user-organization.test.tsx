@@ -43,7 +43,27 @@ jest.mock('@/app/components/app-shell/helmet', () => ({
   Helmet: () => null,
 }));
 
+jest.mock('@/app/components/ui/composites/help-toggletip', () => ({
+  HelpToggletip: ({ label }: { label: string }) => (
+    <button type="button" aria-label={`${label} information`} />
+  ),
+}));
+
 jest.mock('@/app/components/ui/primitives/form', () => ({
+  Form: ({ children, ...props }: any) => <form {...props}>{children}</form>,
+  Stack: ({ children }: any) => <div>{children}</div>,
+  TextInput: require('react').forwardRef(
+    (
+      { labelText, helperText, hideLabel, invalid, invalidText, ...props }: any,
+      ref: any,
+    ) => (
+      <label>
+        {labelText}
+        <input ref={ref} aria-invalid={invalid} {...props} />
+        {invalid ? <span>{invalidText}</span> : null}
+      </label>
+    ),
+  ),
   FluidForm: ({ children, ...props }: any) => (
     <form data-fluid-form="true" {...props}>
       {children}
@@ -78,17 +98,41 @@ jest.mock('@/app/components/ui/primitives/form', () => ({
 }));
 
 jest.mock('@/app/components/ui/primitives/button', () => ({
+  SecondaryButton: ({ children, ...props }: any) => (
+    <button {...props}>{children}</button>
+  ),
   PrimaryButton: ({ children, isLoading, renderIcon, ...props }: any) => (
     <button {...props}>{children}</button>
   ),
 }));
 
 jest.mock('@/app/components/ui/feedback/notification', () => ({
-  Notification: ({ subtitle }: any) => <div>{subtitle}</div>,
+  Notification: ({ title, subtitle }: any) => (
+    <div role="alert">
+      <span>{title}</span>
+      <span>{subtitle}</span>
+    </div>
+  ),
 }));
 
 jest.mock('@carbon/react', () => ({
+  Select: require('react').forwardRef(
+    (
+      { labelText, hideLabel, children, invalid, invalidText, ...props }: any,
+      ref: any,
+    ) => (
+      <label>
+        {labelText}
+        <select ref={ref} aria-invalid={invalid} {...props}>
+          {children}
+        </select>
+        {invalid ? <span>{invalidText}</span> : null}
+      </label>
+    ),
+  ),
   SelectItem: ({ value, text }: any) => <option value={value}>{text}</option>,
+  ModalBody: ({ children }: any) => <div>{children}</div>,
+  ModalFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 const renderWithAuth = (authorize = jest.fn()) =>
@@ -117,7 +161,7 @@ describe('CreateOrganizationPage', () => {
     await user.type(screen.getByLabelText('Organization name'), '   ');
     await user.type(industry, '   ');
     await user.click(
-      screen.getByRole('button', { name: 'Create organization' }),
+      screen.getByRole('button', { name: 'Create Organization' }),
     );
 
     expect(
@@ -134,7 +178,7 @@ describe('CreateOrganizationPage', () => {
 
     await user.type(screen.getByLabelText('Industry'), 'Software');
     await user.click(
-      screen.getByRole('button', { name: 'Create organization' }),
+      screen.getByRole('button', { name: 'Create Organization' }),
     );
 
     expect(
@@ -198,6 +242,9 @@ describe('CreateOrganizationPage', () => {
       ),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('organization-actions')).toHaveClass('mt-12');
+    expect(
+      screen.queryByRole('button', { name: / information$/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('submits and navigates to onboarding project on success', async () => {
@@ -221,7 +268,7 @@ describe('CreateOrganizationPage', () => {
     await user.type(screen.getByLabelText('Industry'), 'Software');
     await user.selectOptions(screen.getByRole('combobox'), 'agency');
     await user.click(
-      screen.getByRole('button', { name: 'Create organization' }),
+      screen.getByRole('button', { name: 'Create Organization' }),
     );
 
     await waitFor(() => {
@@ -251,7 +298,7 @@ describe('CreateOrganizationPage', () => {
     await user.type(screen.getByLabelText('Industry'), 'Software');
     await user.selectOptions(screen.getByRole('combobox'), 'agency');
     await user.click(
-      screen.getByRole('button', { name: 'Create organization' }),
+      screen.getByRole('button', { name: 'Create Organization' }),
     );
 
     expect(
@@ -266,29 +313,197 @@ describe('CreateOrganizationPage', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows the actionable API error when creation is unsuccessful', async () => {
+  it.each([false, true])(
+    'shows the shared error message for failed creation (additional: %s)',
+    async isAdditionalOrganization => {
+      const user = userEvent.setup({ writeToClipboard: false });
+      (CreateOrganization as jest.Mock).mockImplementation(
+        (_cfg, _name, _size, _industry, _headers, callback) => {
+          callback(null, {
+            getSuccess: () => false,
+            getError: () => ({
+              getHumanmessage: () => 'An organization with this name exists.',
+            }),
+          });
+        },
+      );
+
+      render(
+        <AuthContext.Provider value={{ authorize: jest.fn() }}>
+          <CreateOrganizationPage
+            isAdditionalOrganization={isAdditionalOrganization}
+          />
+        </AuthContext.Provider>,
+      );
+      const name = screen.getByLabelText(
+        isAdditionalOrganization ? 'Organization Name' : 'Organization name',
+      );
+      await user.clear(name);
+      await user.type(name, 'Acme');
+
+      await user.type(screen.getByLabelText('Industry'), 'Software');
+      await user.selectOptions(screen.getByRole('combobox'), 'agency');
+      await user.click(
+        screen.getByRole('button', { name: 'Create Organization' }),
+      );
+
+      expect(
+        await screen.findByText('An organization with this name exists.'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('Error');
+      expect(name).toHaveValue('Acme');
+    },
+  );
+  it('selects the created organization and completes the dialog after refreshing memberships', async () => {
     const user = userEvent.setup({ writeToClipboard: false });
+    const created = {
+      id: 'new-org',
+      name: 'Northwind',
+      projectsList: [],
+      rolesList: [],
+    };
+    const setCurrentContext = jest.fn(() => true);
+    const authorize = jest.fn(success => success());
+    const onCreated = jest.fn();
     (CreateOrganization as jest.Mock).mockImplementation(
-      (_cfg, _name, _size, _industry, _headers, callback) => {
+      (_cfg, _name, _size, _industry, _headers, callback) =>
         callback(null, {
-          getSuccess: () => false,
-          getError: () => ({
-            getHumanmessage: () => 'An organization with this name exists.',
-          }),
-        });
-      },
+          getSuccess: () => true,
+          getData: () => ({ getId: () => 'new-org' }),
+        }),
     );
-
-    renderWithAuth();
-
+    render(
+      <AuthContext.Provider
+        value={
+          {
+            authorize,
+            getOrganizations: () => [created],
+            setCurrentContext,
+          } as never
+        }
+      >
+        <CreateOrganizationPage
+          isAdditionalOrganization
+          onCreated={onCreated}
+        />
+      </AuthContext.Provider>,
+    );
+    expect(screen.getByLabelText('Organization Name')).toHaveValue('');
+    await user.type(screen.getByLabelText('Organization Name'), 'Northwind');
     await user.type(screen.getByLabelText('Industry'), 'Software');
     await user.selectOptions(screen.getByRole('combobox'), 'agency');
     await user.click(
-      screen.getByRole('button', { name: 'Create organization' }),
+      screen.getByRole('button', { name: 'Create Organization' }),
     );
+    await waitFor(() =>
+      expect(setCurrentContext).toHaveBeenCalledWith(created),
+    );
+    expect(mockNavigate).toHaveBeenCalledWith('/organization');
+    expect(onCreated).toHaveBeenCalledTimes(1);
+    expect(CreateOrganization).toHaveBeenCalledWith(
+      expect.anything(),
+      'Northwind',
+      'agency',
+      'Software',
+      { authorization: 'token-1', 'x-auth-id': 'auth-1' },
+      expect.any(Function),
+    );
+  });
 
+  it('retries membership refresh without creating a duplicate organization', async () => {
+    const user = userEvent.setup({ writeToClipboard: false });
+    const authorize = jest.fn((_success, failure) => failure('offline'));
+    const onCreated = jest.fn();
+    (CreateOrganization as jest.Mock).mockImplementation(
+      (_cfg, _name, _size, _industry, _headers, callback) =>
+        callback(null, {
+          getSuccess: () => true,
+          getData: () => ({ getId: () => 'new-org' }),
+        }),
+    );
+    render(
+      <AuthContext.Provider value={{ authorize }}>
+        <CreateOrganizationPage
+          isAdditionalOrganization
+          onCreated={onCreated}
+        />
+      </AuthContext.Provider>,
+    );
+    await user.type(screen.getByLabelText('Organization Name'), 'Northwind');
+    await user.type(screen.getByLabelText('Industry'), 'Software');
+    await user.selectOptions(screen.getByRole('combobox'), 'agency');
+    await user.click(
+      screen.getByRole('button', { name: 'Create Organization' }),
+    );
     expect(
-      await screen.findByText('An organization with this name exists.'),
+      await screen.findByRole('button', { name: 'Refresh organizations' }),
     ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Refresh organizations' }),
+    );
+    expect(authorize).toHaveBeenCalledTimes(2);
+    expect(CreateOrganization).toHaveBeenCalledTimes(1);
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+  it.each(['unmount', 'credentials'])(
+    'ignores creation after %s and releases its loader',
+    async transition => {
+      const user = userEvent.setup({ writeToClipboard: false });
+      let complete: (failure: unknown, response: unknown) => void = () =>
+        undefined;
+      (CreateOrganization as jest.Mock).mockImplementation(
+        (_cfg, _name, _size, _industry, _headers, callback) => {
+          complete = callback;
+        },
+      );
+      const authorize = jest.fn();
+      const view = renderWithAuth(authorize);
+      await user.type(screen.getByLabelText('Industry'), 'Software');
+      await user.selectOptions(screen.getByRole('combobox'), 'agency');
+      await user.click(
+        screen.getByRole('button', { name: 'Create Organization' }),
+      );
+      expect(CreateOrganization).toHaveBeenCalledTimes(1);
+      if (transition === 'unmount') view.unmount();
+      else {
+        mockCredential = {
+          ...mockCredential,
+          authId: 'other-user',
+          token: 'other-token',
+        };
+        view.rerender(
+          <AuthContext.Provider value={{ authorize } as never}>
+            <CreateOrganizationPage />
+          </AuthContext.Provider>,
+        );
+      }
+      act(() => complete(null, { getSuccess: () => true }));
+      expect(authorize).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(mockHideLoader).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('ignores authorization completion after creation unmounts', async () => {
+    const user = userEvent.setup({ writeToClipboard: false });
+    let finish: () => void = () => undefined;
+    const authorize = jest.fn(success => {
+      finish = success;
+    });
+    (CreateOrganization as jest.Mock).mockImplementation(
+      (_cfg, _name, _size, _industry, _headers, callback) =>
+        callback(null, { getSuccess: () => true }),
+    );
+    const view = renderWithAuth(authorize);
+    await user.type(screen.getByLabelText('Industry'), 'Software');
+    await user.selectOptions(screen.getByRole('combobox'), 'agency');
+    await user.click(
+      screen.getByRole('button', { name: 'Create Organization' }),
+    );
+    expect(authorize).toHaveBeenCalledTimes(1);
+    view.unmount();
+    act(() => finish());
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockHideLoader).toHaveBeenCalledTimes(1);
   });
 });

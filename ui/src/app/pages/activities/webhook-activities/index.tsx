@@ -141,11 +141,6 @@ export function ListingPage() {
       >
         <Helmet title="Request Logs" />
         <PageHeader
-          eyebrow={
-            <Text variant="label-01" className="text-primary">
-              Observability
-            </Text>
-          }
           title="Request Logs"
           description="Monitor HTTP request activity, responses, latency, retries, and failures across your workspace."
           contextualActions={

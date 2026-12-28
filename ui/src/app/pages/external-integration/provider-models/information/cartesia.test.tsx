@@ -33,16 +33,17 @@ jest.mock('@/app/components/layout/page-header', () => ({
   PageHeader: ({
     title,
     description,
-    eyebrow,
     titleStart,
     contextualActions,
+    pageActions,
+    contentClassName,
   }: any) => (
-    <header>
-      {eyebrow}
+    <header className={contentClassName}>
       {titleStart}
       <h1>{title}</h1>
       {contextualActions}
       <p>{description}</p>
+      {pageActions}
     </header>
   ),
 }));
@@ -158,19 +159,19 @@ describe('CartesiaModelInformationPage', () => {
   it('renders provider status and add credential actions', async () => {
     renderPage();
 
-    const providerHeader = screen.getByRole('banner');
+    const providerHeader = screen
+      .getByRole('heading', { level: 1, name: 'Cartesia' })
+      .closest('header')!;
     expect(providerHeader.closest('[data-page-scroll]')).toHaveClass(
-      'overflow-y-auto',
-      'overflow-x-hidden',
+      'overflow-auto',
     );
-    expect(providerHeader).toHaveTextContent('Integrations');
+    expect(providerHeader).toHaveClass('max-w-[1200px]');
+    expect(screen.getByRole('separator')).toBeInTheDocument();
     expect(providerHeader).toHaveTextContent('Cartesia');
-    expect(providerHeader).not.toContainElement(
+    expect(providerHeader).toContainElement(
       screen.getByRole('button', { name: /add new credential/i }),
     );
-    expect(screen.getByTestId('voice-catalog-actions')).toContainElement(
-      screen.getByRole('button', { name: /add new credential/i }),
-    );
+    expect(screen.getByTestId('voice-catalog-actions')).toBeEmptyDOMElement();
     expect(screen.getByTestId('add-icon')).toBeInTheDocument();
     expect(screen.getByTestId('add-icon')).not.toHaveAttribute(
       'data-stroke-width',

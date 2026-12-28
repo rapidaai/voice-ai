@@ -52,9 +52,9 @@ export function ResourceDetailHeader({
     <header
       data-resource-detail-header
       data-testid={testId}
-      className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle bg-shell pl-4"
+      className="flex min-h-12 shrink-0 flex-wrap items-center justify-between border-b border-border-subtle bg-shell pl-4"
     >
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-h-12 min-w-0 max-w-full flex-auto items-center gap-3">
         <Breadcrumb noTrailingSlash>
           <BreadcrumbItem href={collectionHref}>
             {collectionLabel}
@@ -68,7 +68,7 @@ export function ResourceDetailHeader({
       <HeaderGlobalBar
         role="toolbar"
         aria-label={actionsLabel}
-        className="h-full items-center"
+        className="ml-auto h-12! flex-none items-center"
       >
         {secondaryActions}
         {primaryActionRequirements ? (

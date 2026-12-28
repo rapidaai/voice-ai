@@ -92,7 +92,7 @@ export const DocumentSegments: FC<{
                     >
                       {segment.getDocumentId().substring(0, 12)}
                     </span>
-                    <div className="flex">
+                    <div className="app-button-group flex">
                       <EditButton onClick={() => setEditingSegment(segment)} />
                       <DeleteButton
                         onClick={() => setDeletingSegment(segment)}

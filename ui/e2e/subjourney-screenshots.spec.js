@@ -12,6 +12,33 @@ const routeJourney = id => routeJourneys.find(journey => journey.id === id);
 
 const subjourneys = [
   {
+    id: 'organization/activities-audit',
+    journey: routeJourney('organization.all'),
+    async open(page) {
+      await page
+        .getByRole('listitem')
+        .filter({ has: page.getByText('E2E Organization', { exact: true }) })
+        .getByRole('button', { name: 'Actions', exact: true })
+        .click();
+      await page.getByRole('menuitem', { name: 'Activities & Audit' }).click();
+      await expect(
+        page.getByRole('dialog', { name: 'Activities & Audit' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    id: 'organization/create',
+    journey: routeJourney('organization.all'),
+    async open(page) {
+      await page
+        .getByRole('button', { name: 'Create Organization', exact: true })
+        .click();
+      await expect(
+        page.getByRole('dialog', { name: 'Create Organization' }),
+      ).toBeVisible();
+    },
+  },
+  {
     id: 'organization/invite-user',
     journey: routeJourney('organization.users'),
     async open(page) {

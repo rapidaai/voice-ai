@@ -66,7 +66,7 @@ export const SimpleMessagingAction: FC<SimpleMessagingAcitonProps> = ({
         />
 
         {/* Action row — always below textarea, right-aligned */}
-        <div className="flex items-center justify-end px-3 pb-3 pt-1 border-t border-border-subtle ">
+        <div className="app-button-toolbar flex items-center justify-end px-3 pb-3 pt-1 border-t border-border-subtle ">
           {isValid ? (
             <PrimaryButton size="md" type="submit" renderIcon={Send}>
               Send

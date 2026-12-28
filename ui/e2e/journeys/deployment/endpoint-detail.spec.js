@@ -1,4 +1,10 @@
-const { expect, gotoJourney, test } = require('../../fixtures');
+const {
+  checkA11y,
+  expect,
+  gotoJourney,
+  setColorMode,
+  test,
+} = require('../../fixtures');
 const {
   fulfillGrpcWeb,
   protobufBoolean,
@@ -19,6 +25,88 @@ const overviewJourney = routeJourneys.find(
 const settingsJourney = routeJourneys.find(
   journey => journey.id === 'deployment.endpointSettings',
 );
+
+for (const colorMode of ['light', 'dark']) {
+  test(`endpoint captions remain readable in ${colorMode} mode`, async ({
+    page,
+  }, testInfo) => {
+    await setColorMode(page, colorMode);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoJourney(page, overviewJourney);
+      for (const title of ['Requests', 'Reliability', 'Latency', 'Usage']) {
+        const card = page
+          .getByRole('heading', { name: title, exact: true })
+          .locator('..')
+          .locator('..');
+        const caption = card.getByText(
+          title === 'Requests' ? 'Selected date range' : 'Latest 5 requests',
+          { exact: true },
+        );
+        await expect(caption).toBeVisible();
+        const bounds = await caption.evaluate(element => ({
+          available: element.clientHeight,
+          required: element.scrollHeight,
+        }));
+        expect(
+          bounds.available,
+          `${title} caption at ${width}px`,
+        ).toBeGreaterThanOrEqual(bounds.required);
+      }
+      await page.screenshot({
+        path: testInfo.outputPath(
+          `endpoint-captions-${width}-${colorMode}.png`,
+        ),
+      });
+    }
+    await checkA11y(page, overviewJourney);
+  });
+
+  test(`detail headers keep breadcrumbs clear of actions in ${colorMode} mode`, async ({
+    page,
+  }, testInfo) => {
+    await setColorMode(page, colorMode);
+    for (const id of [
+      'deployment.endpointOverview',
+      'deployment.assistantOverview',
+    ]) {
+      const detailJourney = routeJourneys.find(
+        candidate => candidate.id === id,
+      );
+      for (const width of [1440, 768, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await gotoJourney(page, detailJourney);
+        const header = page.locator('[data-resource-detail-header]');
+        const breadcrumb = await header
+          .locator('.cds--breadcrumb')
+          .boundingBox();
+        const actions = await header.getByRole('toolbar').boundingBox();
+        expect(breadcrumb).not.toBeNull();
+        expect(actions).not.toBeNull();
+        expect(
+          breadcrumb.x + breadcrumb.width <= actions.x + 1 ||
+            breadcrumb.y + breadcrumb.height <= actions.y + 1,
+          `${id} breadcrumb overlaps actions at ${width}px`,
+        ).toBe(true);
+        await header.getByRole('link').click({ trial: true });
+        await expect(
+          header.getByRole('button', { name: 'Create new version' }),
+        ).toBeInViewport();
+        const primaryAction = await header
+          .getByRole('button', { name: 'Create new version' })
+          .boundingBox();
+        const headerBounds = await header.boundingBox();
+        expect(primaryAction.height).toBe(48);
+        expect(primaryAction.y + primaryAction.height).toBeLessThanOrEqual(
+          headerBounds.y + headerBounds.height,
+        );
+        await header.screenshot({
+          path: testInfo.outputPath(`${id}-header-${width}-${colorMode}.png`),
+        });
+      }
+    }
+  });
+}
 
 test('endpoint overview summarizes logs and opens the simplified playground', async ({
   page,

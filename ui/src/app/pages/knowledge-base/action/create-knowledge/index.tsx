@@ -246,7 +246,7 @@ export function CreateKnowledgePage() {
                     <div className="flex-1 h-px bg-layer " />
                     {tags.length > 0 && (
                       <span
-                        className={`${typographyClassNames['label-01']} tabular-nums bg-primary/10 text-primary px-2 py-0.5 rounded-full`}
+                        className={`${typographyClassNames['label-01']} tabular-nums bg-primary/10 text-primary px-2 py-0.5 app-radius-full`}
                       >
                         {tags.length}
                       </span>

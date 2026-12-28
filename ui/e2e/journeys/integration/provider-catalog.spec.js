@@ -24,18 +24,18 @@ test('provider page scrolling collapses the descriptive header', async ({
 
   await pageScroll.evaluate(element => element.scrollTo({ top: 240 }));
   const stickyHeader = page.locator('[data-page-header-sticky]');
-  const toolbar = page.locator('.cds--table-toolbar');
   await expect(stickyHeader).toHaveAttribute('data-stuck', 'true');
-  await expect
-    .poll(async () => {
-      const [headerBox, toolbarBox] = await Promise.all([
-        stickyHeader.locator('[data-page-header-sticky-content]').boundingBox(),
-        toolbar.boundingBox(),
-      ]);
-      if (!headerBox || !toolbarBox) return null;
-      return Math.round(toolbarBox.y - (headerBox.y + headerBox.height));
-    })
-    .toBe(0);
+  await expect(
+    stickyHeader.getByRole('button', { name: 'Add new credential' }),
+  ).toBeVisible();
+  const pagination = page.getByRole('navigation', { name: 'Voice Pagination' });
+  const pageBox = await pageScroll.boundingBox();
+  const paginationBox = await pagination.boundingBox();
+  expect(
+    Math.abs(
+      paginationBox.y + paginationBox.height - pageBox.y - pageBox.height,
+    ),
+  ).toBeLessThanOrEqual(1);
 });
 
 test('provider catalog uses the platform table toolbar and pagination', async ({
@@ -63,7 +63,9 @@ test('provider catalog uses the platform table toolbar and pagination', async ({
 
   const toolbar = page.getByRole('group', { name: 'data table toolbar' });
   await expect(
-    toolbar.getByRole('button', { name: 'Add new credential' }),
+    page
+      .locator('[data-page-header]')
+      .getByRole('button', { name: 'Add new credential' }),
   ).toBeVisible();
 
   for (const header of [
@@ -80,15 +82,15 @@ test('provider catalog uses the platform table toolbar and pagination', async ({
   }
 
   const searchContainer = page.locator(
-    '.cds--toolbar-search-container-expandable',
+    '.cds--toolbar-search-container-persistent',
   );
   const search = toolbar.getByRole('searchbox', { name: 'Search voices' });
-  await expect(searchContainer).toHaveClass(/-expandable/);
-  await expect(searchContainer).not.toHaveClass(/-active/);
+  await expect(searchContainer).toHaveClass(/-persistent/);
+  await expect(search).toBeVisible();
   await search.focus();
-  await expect(searchContainer).toHaveClass(/-active/);
+  await expect(search).toBeVisible();
   await search.blur();
-  await expect(searchContainer).not.toHaveClass(/-active/);
+  await expect(search).toBeVisible();
 
   const pageSizeSelect = page.getByLabel('Items per page:');
   await expect(pageSizeSelect).toHaveValue('10');
@@ -119,9 +121,10 @@ test('provider catalog uses the platform table toolbar and pagination', async ({
   await expect(page.locator('audio')).toHaveCount(0);
 });
 
-test('provider catalog keeps every column visible with long voice metadata', async ({
+test('provider catalog keeps horizontal scrolling inside the table', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await gotoJourney(page, azureJourney);
 
   const table = page.getByTestId('voice-catalog-table');
@@ -134,7 +137,7 @@ test('provider catalog keeps every column visible with long voice metadata', asy
   await expect(previewHeader).toBeVisible();
   expect(
     await table.evaluate(
-      element => element.scrollWidth <= element.parentElement.clientWidth,
+      element => element.scrollWidth > element.parentElement.clientWidth,
     ),
   ).toBe(true);
   expect(
@@ -143,4 +146,66 @@ test('provider catalog keeps every column visible with long voice metadata', asy
     ),
   ).toBe(true);
   await expect(tableViewport).toHaveJSProperty('scrollLeft', 0);
+  expect(
+    await page
+      .locator('[data-page-scroll]')
+      .evaluate(element => element.scrollWidth <= element.clientWidth),
+  ).toBe(true);
+  await tableViewport.evaluate(element => {
+    element.scrollLeft = element.scrollWidth;
+  });
+  await expect(previewHeader).toBeInViewport();
 });
+
+for (const journeyId of [
+  'integration.models',
+  'integration.personalCredential',
+]) {
+  test(`${journeyId} uses the dashboard boundary and fits narrow screens`, async ({
+    page,
+  }) => {
+    const journey = routeJourneys.find(item => item.id === journeyId);
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await gotoJourney(page, journey);
+    const main = page.locator('main[data-page-scroll]');
+    const header = main.locator('[data-page-header-content]');
+    expect((await header.boundingBox()).width).toBe(1200);
+    await expect(main.getByRole('separator').first()).toBeVisible();
+    if (journeyId === 'integration.models') {
+      const cards = main.locator('[aria-label="Providers"] > div');
+      const firstCard = await cards.nth(0).boundingBox();
+      const fourthCard = await cards.nth(3).boundingBox();
+      expect(firstCard.width).toBeLessThanOrEqual(280);
+      expect(fourthCard.y).toBe(firstCard.y);
+      const search = main.getByRole('searchbox', { name: 'Search providers' });
+      await search.fill('Cartesia');
+      await expect(main.locator('[aria-label="Providers"] > div')).toHaveCount(
+        1,
+      );
+      await search.fill('');
+    } else {
+      const tokenSection = main.getByRole('region', { name: 'Access Token' });
+      expect((await tokenSection.boundingBox()).width).toBeLessThanOrEqual(960);
+      await expect(
+        tokenSection.getByLabel('Authorization', { exact: true }),
+      ).toHaveAttribute('type', 'password');
+      await expect(
+        main.getByRole('region', { name: 'Request Context' }),
+      ).toBeVisible();
+      await expect(main.getByLabel('User ID', { exact: true })).toHaveAttribute(
+        'readonly',
+        '',
+      );
+      await expect(
+        main.getByLabel('Project ID', { exact: true }),
+      ).toHaveAttribute('readonly', '');
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() =>
+        main.evaluate(element => element.scrollWidth <= element.clientWidth),
+      )
+      .toBe(true);
+    await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+  });
+}

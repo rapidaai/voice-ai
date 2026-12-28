@@ -287,7 +287,7 @@ export function Conversations({ currentAssistant }: ConversationProps) {
                       <TableCell
                         className={`${typographyClassNames['body-01']}`}
                       >
-                        <div className="flex items-center gap-0">
+                        <div className="app-button-group flex items-center gap-0">
                           {row.getTelephonyeventsList().length > 0 && (
                             <IconOnlyButton
                               kind="ghost"

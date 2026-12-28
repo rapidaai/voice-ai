@@ -28,7 +28,7 @@ import (
 type dashboardService struct {
 	logger    commons.Logger
 	analytics workflow_client.ProjectDashboardAnalyticsClient
-	usage     internal_productusage_service.Service
+	usage     internal_service.ProductUsageService
 }
 
 // NewDashboardService constructs the internal project Dashboard service.

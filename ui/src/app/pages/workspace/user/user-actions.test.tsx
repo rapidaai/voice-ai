@@ -1,13 +1,13 @@
+import '@/test-utils/carbon-layout';
 import { render, screen, waitFor } from '@testing-library/react';
+import { FeatureFlags } from '@carbon/react';
+import type { ReactNode } from 'react';
+import { AuthContext } from '@/context/auth-context';
+import { Permission } from '@/access';
 import userEvent from '@testing-library/user-event';
 import toast from 'react-hot-toast/headless';
 
-import {
-  InviteOrganizationUserAction,
-  InviteProjectUserAction,
-  ManageOrganizationUserRolesAction,
-  RemoveOrganizationUserAction,
-} from './user-actions';
+import { InviteOrganizationUserAction, UserRowActions } from './user-actions';
 import { deleteOrganizationUser } from '@/clients';
 
 const mockShowLoader = jest.fn();
@@ -30,19 +30,6 @@ jest.mock('@/stores/app', () => ({
     showLoader: mockShowLoader,
     hideLoader: mockHideLoader,
   }),
-}));
-
-jest.mock('@/app/components/ui/primitives/carbon', () => ({
-  Button: ({ children, onClick }: any) => (
-    <button type="button" onClick={onClick}>
-      {children}
-    </button>
-  ),
-  TableBatchAction: ({ children, onClick }: any) => (
-    <button type="button" onClick={onClick}>
-      {children}
-    </button>
-  ),
 }));
 
 jest.mock('@/app/components/ui/feedback', () => ({
@@ -124,7 +111,38 @@ jest.mock('react-hot-toast/headless', () => ({
 const organizationUser = {
   getId: () => 'member-1',
   getEmail: () => 'member@example.test',
+  getOrganizationrolesList: () => [],
 } as any;
+
+function renderAction(action: ReactNode) {
+  return render(
+    <FeatureFlags
+      enableV12Overflowmenu
+      enableV12Autoalign
+      enableV12DynamicFloatingStyles
+    >
+      <AuthContext.Provider
+        value={
+          {
+            getCurrentOrganization: () => ({
+              rolesList: [
+                {
+                  permissionsList: [
+                    { key: Permission.OrganizationAccessManage },
+                    { key: Permission.OrganizationMembersRemove },
+                  ],
+                },
+              ],
+            }),
+            getCurrentProject: () => ({ rolesList: [] }),
+          } as never
+        }
+      >
+        {action}
+      </AuthContext.Provider>
+    </FeatureFlags>,
+  );
+}
 
 describe('workspace user actions', () => {
   beforeEach(() => {
@@ -136,7 +154,7 @@ describe('workspace user actions', () => {
     async variant => {
       const interaction = userEvent.setup();
       const onCompleted = jest.fn();
-      render(
+      renderAction(
         <InviteOrganizationUserAction
           variant={variant}
           onCompleted={onCompleted}
@@ -154,103 +172,96 @@ describe('workspace user actions', () => {
     },
   );
 
-  it('completes a project invitation and clears the batch action', async () => {
+  it('completes a project invitation and reports completion', async () => {
     const interaction = userEvent.setup();
-    const onActionStart = jest.fn();
     const onCompleted = jest.fn();
-    render(
-      <div data-testid="batch-actions">
-        <InviteProjectUserAction
-          user={organizationUser}
-          onActionStart={onActionStart}
-          onCompleted={onCompleted}
-        />
+    renderAction(
+      <div data-testid="row-actions">
+        <UserRowActions user={organizationUser} onCompleted={onCompleted} />
       </div>,
     );
 
+    await interaction.click(screen.getByRole('button', { name: 'Actions' }));
     await interaction.click(
-      screen.getByRole('button', { name: 'Invite to project' }),
+      screen.getByRole('menuitem', { name: 'Invite to project' }),
     );
     expect(
-      screen.getByRole('dialog').closest('[data-testid="batch-actions"]'),
+      screen.getByRole('dialog').closest('[data-testid="row-actions"]'),
     ).toBeNull();
     await interaction.click(
       screen.getByRole('button', { name: 'Complete project invite' }),
     );
 
-    expect(onActionStart).toHaveBeenCalledTimes(1);
     expect(onCompleted).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('closes a project invitation and clears the batch action', async () => {
+  it('closes a project invitation and restores menu focus', async () => {
     const interaction = userEvent.setup();
-    const onActionStart = jest.fn();
-    render(
-      <InviteProjectUserAction
-        user={organizationUser}
-        onActionStart={onActionStart}
-        onCompleted={jest.fn()}
-      />,
+    renderAction(
+      <UserRowActions user={organizationUser} onCompleted={jest.fn()} />,
     );
 
+    await interaction.click(screen.getByRole('button', { name: 'Actions' }));
     await interaction.click(
-      screen.getByRole('button', { name: 'Invite to project' }),
+      screen.getByRole('menuitem', { name: 'Invite to project' }),
     );
     await interaction.click(
       screen.getByRole('button', { name: 'Close project invite' }),
     );
 
-    expect(onActionStart).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Actions' })).toHaveFocus(),
+    );
+    expect(deleteOrganizationUser).not.toHaveBeenCalled();
   });
 
   it('closes role management without reporting completion', async () => {
     const interaction = userEvent.setup();
-    const onActionStart = jest.fn();
     const onCompleted = jest.fn();
-    render(
-      <div data-testid="batch-actions">
-        <ManageOrganizationUserRolesAction
-          user={organizationUser}
-          onActionStart={onActionStart}
-          onCompleted={onCompleted}
-        />
+    renderAction(
+      <div data-testid="row-actions">
+        <UserRowActions user={organizationUser} onCompleted={onCompleted} />
       </div>,
     );
 
     await interaction.click(
-      screen.getByRole('button', { name: 'Manage roles' }),
+      screen.getByRole('button', {
+        name: 'Edit User',
+      }),
     );
     expect(
-      screen.getByRole('dialog').closest('[data-testid="batch-actions"]'),
+      screen.getByRole('dialog').closest('[data-testid="row-actions"]'),
     ).toBeNull();
     await interaction.click(
       screen.getByRole('button', { name: 'Close roles' }),
     );
 
-    expect(onActionStart).toHaveBeenCalledTimes(1);
     expect(onCompleted).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', {
+          name: 'Edit User',
+        }),
+      ).toHaveFocus(),
+    );
   });
 
   it('saves role management and reports completion', async () => {
     const interaction = userEvent.setup();
-    const onActionStart = jest.fn();
     const onCompleted = jest.fn();
-    render(
-      <ManageOrganizationUserRolesAction
-        user={organizationUser}
-        onActionStart={onActionStart}
-        onCompleted={onCompleted}
-      />,
+    renderAction(
+      <UserRowActions user={organizationUser} onCompleted={onCompleted} />,
     );
 
     await interaction.click(
-      screen.getByRole('button', { name: 'Manage roles' }),
+      screen.getByRole('button', {
+        name: 'Edit User',
+      }),
     );
     await interaction.click(screen.getByRole('button', { name: 'Save roles' }));
 
-    expect(onActionStart).toHaveBeenCalledTimes(1);
     expect(onCompleted).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -261,21 +272,17 @@ describe('workspace user actions', () => {
       getError: () => undefined,
     });
     const interaction = userEvent.setup();
-    const onActionStart = jest.fn();
     const onCompleted = jest.fn();
-    render(
-      <div data-testid="batch-actions">
-        <RemoveOrganizationUserAction
-          user={organizationUser}
-          onActionStart={onActionStart}
-          onCompleted={onCompleted}
-        />
+    renderAction(
+      <div data-testid="row-actions">
+        <UserRowActions user={organizationUser} onCompleted={onCompleted} />
       </div>,
     );
 
-    await interaction.click(screen.getByRole('button', { name: 'Delete' }));
+    await interaction.click(screen.getByRole('button', { name: 'Actions' }));
+    await interaction.click(screen.getByRole('menuitem', { name: 'Remove' }));
     expect(
-      screen.getByRole('dialog').closest('[data-testid="batch-actions"]'),
+      screen.getByRole('dialog').closest('[data-testid="row-actions"]'),
     ).toBeNull();
     await interaction.click(
       screen.getByRole('button', { name: 'Confirm removal' }),
@@ -290,7 +297,6 @@ describe('workspace user actions', () => {
         userId: 'user-1',
       },
     });
-    expect(onActionStart).toHaveBeenCalledTimes(1);
     expect(mockShowLoader).toHaveBeenCalledWith('overlay');
     expect(mockHideLoader).toHaveBeenCalledTimes(1);
     expect(toast.success).toHaveBeenCalledWith(
@@ -305,15 +311,12 @@ describe('workspace user actions', () => {
     });
     const interaction = userEvent.setup();
     const onCompleted = jest.fn();
-    render(
-      <RemoveOrganizationUserAction
-        user={organizationUser}
-        onActionStart={jest.fn()}
-        onCompleted={onCompleted}
-      />,
+    renderAction(
+      <UserRowActions user={organizationUser} onCompleted={onCompleted} />,
     );
 
-    await interaction.click(screen.getByRole('button', { name: 'Delete' }));
+    await interaction.click(screen.getByRole('button', { name: 'Actions' }));
+    await interaction.click(screen.getByRole('menuitem', { name: 'Remove' }));
     await interaction.click(
       screen.getByRole('button', { name: 'Confirm removal' }),
     );
@@ -331,15 +334,12 @@ describe('workspace user actions', () => {
       new Error('Connection lost.'),
     );
     const interaction = userEvent.setup();
-    render(
-      <RemoveOrganizationUserAction
-        user={organizationUser}
-        onActionStart={jest.fn()}
-        onCompleted={jest.fn()}
-      />,
+    renderAction(
+      <UserRowActions user={organizationUser} onCompleted={jest.fn()} />,
     );
 
-    await interaction.click(screen.getByRole('button', { name: 'Delete' }));
+    await interaction.click(screen.getByRole('button', { name: 'Actions' }));
+    await interaction.click(screen.getByRole('menuitem', { name: 'Remove' }));
     await interaction.click(
       screen.getByRole('button', { name: 'Confirm removal' }),
     );
@@ -350,43 +350,37 @@ describe('workspace user actions', () => {
     expect(mockHideLoader).toHaveBeenCalledTimes(1);
   });
 
-  it('cancels a removal and clears the batch action', async () => {
+  it('cancels a removal and restores menu focus', async () => {
     const interaction = userEvent.setup();
-    const onActionStart = jest.fn();
-    render(
-      <RemoveOrganizationUserAction
-        user={organizationUser}
-        onActionStart={onActionStart}
-        onCompleted={jest.fn()}
-      />,
+    renderAction(
+      <UserRowActions user={organizationUser} onCompleted={jest.fn()} />,
     );
 
-    await interaction.click(screen.getByRole('button', { name: 'Delete' }));
+    await interaction.click(screen.getByRole('button', { name: 'Actions' }));
+    await interaction.click(screen.getByRole('menuitem', { name: 'Remove' }));
     await interaction.click(
       screen.getByRole('button', { name: 'Cancel removal' }),
     );
 
-    expect(onActionStart).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Actions' })).toHaveFocus(),
+    );
+    expect(deleteOrganizationUser).not.toHaveBeenCalled();
   });
 
-  it('closes a removal and clears the batch action', async () => {
+  it('closes a removal without submitting it', async () => {
     const interaction = userEvent.setup();
-    const onActionStart = jest.fn();
-    render(
-      <RemoveOrganizationUserAction
-        user={organizationUser}
-        onActionStart={onActionStart}
-        onCompleted={jest.fn()}
-      />,
+    renderAction(
+      <UserRowActions user={organizationUser} onCompleted={jest.fn()} />,
     );
 
-    await interaction.click(screen.getByRole('button', { name: 'Delete' }));
+    await interaction.click(screen.getByRole('button', { name: 'Actions' }));
+    await interaction.click(screen.getByRole('menuitem', { name: 'Remove' }));
     await interaction.click(
       screen.getByRole('button', { name: 'Close removal' }),
     );
 
-    expect(onActionStart).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

@@ -1,183 +1,274 @@
-import { useCallback, useContext, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { CreateOrganizationResponse, ServiceError } from '@rapidaai/react';
-import { SelectItem } from '@/app/components/ui/primitives/carbon';
 import { ArrowRight } from '@carbon/icons-react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { Helmet } from '@/app/components/app-shell/helmet';
-import { Notification } from '@/app/components/ui/feedback';
+import { ErrorMessage } from '@/app/components/ui/feedback';
 import {
   FluidForm,
-  FluidSelect,
-  FluidTextInput,
+  Form,
+  ModalBody,
+  ModalFooter,
   PrimaryButton,
+  SecondaryButton,
   Text,
 } from '@/app/components/ui/primitives';
 import { createWorkspaceOrganization } from '@/clients';
 import { AuthContext } from '@/context/auth-context';
 import { useCurrentCredential } from '@/hooks/use-credential';
 import { useRapidaStore } from '@/stores/app';
-
-type OrganizationFormValues = {
-  organizationName: string;
-  organizationSize: string;
-  organizationIndustry: string;
-};
+import {
+  OrganizationFields,
+  type OrganizationFormValues,
+} from '@/app/components/domain/forms/organization-fields';
 
 const ORGANIZATION_ERROR = "We couldn't create your organization. Try again.";
 
-export function CreateOrganizationPage() {
+export function CreateOrganizationPage({
+  isAdditionalOrganization = false,
+  onCancel,
+  onCreated,
+}: {
+  isAdditionalOrganization?: boolean;
+  onCancel?: () => void;
+  onCreated?: () => void;
+}) {
   const navigate = useNavigate();
   const { loading, showLoader, hideLoader } = useRapidaStore();
-  const { authorize } = useContext(AuthContext);
-  const { user, authId, token } = useCurrentCredential();
+  const { authorize, getOrganizations, setCurrentContext } =
+    useContext(AuthContext);
+  const { user, authId, token, organizationId } = useCurrentCredential();
+  const generation = useRef(0);
+  const pending = useRef(false);
   const profileName = user?.name?.trim();
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm<OrganizationFormValues>({
-    mode: 'onBlur',
-    reValidateMode: 'onChange',
+    mode: 'onSubmit',
+    reValidateMode: 'onSubmit',
     defaultValues: {
-      organizationName: profileName ? `${profileName}'s organization` : '',
+      organizationName:
+        !isAdditionalOrganization && profileName
+          ? `${profileName}'s organization`
+          : '',
       organizationSize: '',
       organizationIndustry: '',
     },
   });
   const [error, setError] = useState('');
+  const [createdOrganizationId, setCreatedOrganizationId] = useState<string>();
+
+  useEffect(() => {
+    generation.current++;
+    setError('');
+    setCreatedOrganizationId(undefined);
+    return () => {
+      generation.current++;
+      if (pending.current) {
+        pending.current = false;
+        hideLoader();
+      }
+    };
+  }, [authId, token, organizationId, hideLoader]);
+
+  const refreshOrganizations = useCallback(
+    (createdId?: string) => {
+      const request = generation.current;
+      if (!authorize) {
+        pending.current = false;
+        hideLoader();
+        setError("We couldn't refresh your workspace. Log in again.");
+        return;
+      }
+      authorize(
+        () => {
+          if (generation.current !== request) return;
+          pending.current = false;
+          hideLoader();
+          if (!isAdditionalOrganization) {
+            navigate('/onboarding/project');
+            return;
+          }
+          const created = getOrganizations?.().find(
+            organization => organization.id === createdId,
+          );
+          if (!created || !setCurrentContext?.(created)) {
+            setError(
+              'Your organization was created, but we could not open it yet. Try refreshing your organizations.',
+            );
+            return;
+          }
+          navigate('/organization');
+          onCreated?.();
+        },
+        () => {
+          if (generation.current !== request) return;
+          pending.current = false;
+          hideLoader();
+          setError(
+            'Your organization was created. Refresh your organizations to continue.',
+          );
+        },
+      );
+    },
+    [
+      authorize,
+      getOrganizations,
+      hideLoader,
+      isAdditionalOrganization,
+      navigate,
+      onCreated,
+      setCurrentContext,
+    ],
+  );
 
   const afterCreateOrganization = useCallback(
     (err: ServiceError | null, org: CreateOrganizationResponse | null) => {
       if (err) {
+        pending.current = false;
         hideLoader();
         setError(ORGANIZATION_ERROR);
         return;
       }
 
       if (!org?.getSuccess()) {
+        pending.current = false;
         hideLoader();
         setError(org?.getError()?.getHumanmessage() || ORGANIZATION_ERROR);
         return;
       }
 
-      if (!authorize) {
-        hideLoader();
-        setError("We couldn't refresh your workspace. Log in again.");
-        return;
-      }
-
-      authorize(
-        () => {
-          hideLoader();
-          navigate('/onboarding/project');
-        },
-        () => {
-          hideLoader();
-          setError("We couldn't refresh your workspace. Log in again.");
-        },
-      );
+      const createdId = isAdditionalOrganization ? org.getData()?.getId() : '';
+      setCreatedOrganizationId(createdId || '');
+      refreshOrganizations(createdId);
     },
-    [authorize, hideLoader, navigate],
+    [hideLoader, isAdditionalOrganization, refreshOrganizations],
   );
 
   const onCreateOrganization = (data: OrganizationFormValues) => {
+    if (pending.current) return;
+    const request = generation.current;
     setError('');
+    pending.current = true;
     showLoader('overlay');
+    if (createdOrganizationId !== undefined) {
+      refreshOrganizations(createdOrganizationId);
+      return;
+    }
     createWorkspaceOrganization({
       name: data.organizationName,
       size: data.organizationSize,
       industry: data.organizationIndustry,
       auth: { token, userId: authId },
-      callback: afterCreateOrganization,
+      callback: (failure, response) => {
+        if (generation.current !== request) return;
+        afterCreateOrganization(failure, response);
+      },
     });
   };
 
+  const fields = (
+    <div
+      onChange={() => {
+        if (error) setError('');
+      }}
+    >
+      <OrganizationFields
+        register={register}
+        errors={errors}
+        fluid={!isAdditionalOrganization}
+        disabled={loading || createdOrganizationId !== undefined}
+      />
+      {error && (
+        <div className="mt-6">
+          <ErrorMessage message={error} />
+        </div>
+      )}
+    </div>
+  );
+  const submitAction = (
+    <PrimaryButton
+      size="lg"
+      renderIcon={isAdditionalOrganization ? undefined : ArrowRight}
+      type={createdOrganizationId === undefined ? 'submit' : 'button'}
+      onClick={
+        createdOrganizationId === undefined
+          ? undefined
+          : () => {
+              if (pending.current) return;
+              setError('');
+              pending.current = true;
+              showLoader('overlay');
+              refreshOrganizations(createdOrganizationId);
+            }
+      }
+      isLoading={loading}
+      className={
+        isAdditionalOrganization
+          ? undefined
+          : '!w-full !max-w-none !justify-between'
+      }
+    >
+      {createdOrganizationId === undefined
+        ? 'Create Organization'
+        : 'Refresh organizations'}
+    </PrimaryButton>
+  );
+
   return (
     <>
-      <Helmet title="Onboarding: Create an organization" />
-      <div className="mb-10">
-        <Text as="h1" variant="heading-05" className="m-0">
-          Create your organization
-        </Text>
-        <Text as="p" variant="body-02" className="mt-2 text-muted">
-          Tell us about your organization to set up your workspace.
-        </Text>
-      </div>
+      <Helmet
+        title={
+          isAdditionalOrganization
+            ? 'Create Organization'
+            : 'Onboarding: Create an organization'
+        }
+      />
+      {!isAdditionalOrganization && (
+        <div className="mb-10">
+          <Text as="h1" variant="heading-05" className="m-0">
+            Create your organization
+          </Text>
+          <Text as="p" variant="body-02" className="mt-2 text-muted">
+            Tell us about your organization to set up your workspace.
+          </Text>
+        </div>
+      )}
 
-      <FluidForm
-        noValidate
-        data-testid="organization-form"
-        onChange={() => {
-          if (error) setError('');
-        }}
-        onSubmit={handleSubmit(onCreateOrganization)}
-      >
-        <div className="flex flex-col" data-testid="organization-fields">
-          <FluidTextInput
-            id="org-name"
-            labelText="Organization name"
-            type="text"
-            required
-            invalid={Boolean(errors.organizationName)}
-            invalidText={errors.organizationName?.message}
-            {...register('organizationName', {
-              required: 'Enter an organization name.',
-              setValueAs: value => value.trim(),
-            })}
-          />
-          <FluidSelect
-            id="org-size"
-            labelText="Organization type"
-            required
-            invalid={Boolean(errors.organizationSize)}
-            invalidText={errors.organizationSize?.message}
-            {...register('organizationSize', {
-              required: 'Select an organization type.',
-            })}
-          >
-            <SelectItem value="" text="Select an organization type" />
-            <SelectItem value="agency" text="Agency or system integrator" />
-            <SelectItem value="in-house" text="In-house product team" />
-            <SelectItem
-              value="enterprise"
-              text="Enterprise with multiple teams"
-            />
-          </FluidSelect>
-          <FluidTextInput
-            id="org-industry"
-            labelText="Industry"
-            type="text"
-            required
-            invalid={Boolean(errors.organizationIndustry)}
-            invalidText={errors.organizationIndustry?.message}
-            {...register('organizationIndustry', {
-              required: 'Enter an industry.',
-              setValueAs: value => value.trim(),
-            })}
-          />
-        </div>
-        {error && (
-          <div className="mt-6">
-            <Notification
-              kind="error"
-              title="Organization not created"
-              subtitle={error}
-            />
+      {isAdditionalOrganization ? (
+        <Form noValidate onSubmit={handleSubmit(onCreateOrganization)}>
+          <ModalBody hasForm hasScrollingContent>
+            {fields}
+          </ModalBody>
+          <ModalFooter>
+            {onCancel && (
+              <SecondaryButton
+                size="lg"
+                type="button"
+                onClick={onCancel}
+                disabled={loading}
+              >
+                Cancel
+              </SecondaryButton>
+            )}
+            {submitAction}
+          </ModalFooter>
+        </Form>
+      ) : (
+        <FluidForm
+          noValidate
+          data-testid="organization-form"
+          onSubmit={handleSubmit(onCreateOrganization)}
+        >
+          {fields}
+          <div className="mt-12" data-testid="organization-actions">
+            {submitAction}
           </div>
-        )}
-        <div className="mt-12" data-testid="organization-actions">
-          <PrimaryButton
-            size="lg"
-            renderIcon={ArrowRight}
-            type="submit"
-            isLoading={loading}
-            className="!w-full !max-w-none !justify-between"
-          >
-            Create organization
-          </PrimaryButton>
-        </div>
-      </FluidForm>
+        </FluidForm>
+      )}
     </>
   );
 }

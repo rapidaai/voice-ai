@@ -445,13 +445,13 @@ const FUNCTION_PARAMETER_TYPE_VALUES = new Set(
 );
 const DEFAULT_AGENT_PROVIDER = 'azure-foundry';
 const NODE_TOOLBAR_CLASS =
-  'absolute z-20 flex h-8 items-center gap-0 rounded-none border border-border-subtle bg-surface p-0 shadow-sm ';
+  'app-button-group absolute z-20 flex h-8 items-center gap-0 border border-border-subtle bg-surface p-0 shadow-sm ';
 const NODE_TOOLBAR_BUTTON_CLASS = `${typographyClassNames['label-01']} !inline-flex !h-7 !min-h-7 !items-center !gap-1.5 !px-2 !text-foreground hover:!bg-layer hover:!text-foreground [&_svg]:!fill-current`;
 const NODE_TOOLBAR_MENU_CLASS =
   '[&_.cds--overflow-menu]:!h-7 [&_.cds--overflow-menu]:!w-7 [&_.cds--overflow-menu]:!text-foreground [&_.cds--overflow-menu:hover]:!bg-layer [&_.cds--overflow-menu_svg]:!fill-current';
 const NODE_TOOLBAR_MENU_ITEM_CLASS = `${typographyClassNames['label-01']} !text-foreground`;
-const INPUT_CONNECTOR_CLASS = 'z-20 h-2.5 w-2.5 rounded-full border-none';
-const OUTPUT_CONNECTOR_CLASS = 'z-20 h-2.5 w-2.5 rounded-full border-none';
+const INPUT_CONNECTOR_CLASS = 'z-20 h-2.5 w-2.5 app-radius-full border-none';
+const OUTPUT_CONNECTOR_CLASS = 'z-20 h-2.5 w-2.5 app-radius-full border-none';
 const INPUT_CONNECTOR_COLORS = ['var(--color-muted)'];
 const OUTPUT_CONNECTOR_COLORS = ['var(--color-data-1)'];
 const EDGE_STYLE = {
@@ -2560,7 +2560,7 @@ const renderValidationPill = (issues: string[]) => {
     <Toggletip align="right">
       <ToggletipButton label="Show validation issues">
         <span
-          className={`${typographyClassNames['label-01']} inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-support-error px-1 text-inverse`}
+          className={`${typographyClassNames['label-01']} inline-flex h-4 min-w-4 shrink-0 items-center justify-center app-radius-full bg-support-error px-1 text-inverse`}
         >
           !
         </span>
@@ -4448,7 +4448,7 @@ export function AgentflowBuilder({
                     >
                       <span>Zoom In</span>
                       <span
-                        className={`${typographyClassNames['label-01']} rounded bg-layer px-2 py-0.5 text-muted`}
+                        className={`${typographyClassNames['label-01']} app-radius-control bg-layer px-2 py-0.5 text-muted`}
                       >
                         Cmd +
                       </span>
@@ -4461,7 +4461,7 @@ export function AgentflowBuilder({
                     >
                       <span>Zoom Out</span>
                       <span
-                        className={`${typographyClassNames['label-01']} rounded bg-layer px-2 py-0.5 text-muted`}
+                        className={`${typographyClassNames['label-01']} app-radius-control bg-layer px-2 py-0.5 text-muted`}
                       >
                         Cmd -
                       </span>
@@ -4475,7 +4475,7 @@ export function AgentflowBuilder({
                     >
                       <span>Zoom To 100%</span>
                       <span
-                        className={`${typographyClassNames['label-01']} rounded bg-layer px-2 py-0.5 text-muted`}
+                        className={`${typographyClassNames['label-01']} app-radius-control bg-layer px-2 py-0.5 text-muted`}
                       >
                         Cmd 0
                       </span>
@@ -4488,7 +4488,7 @@ export function AgentflowBuilder({
                     >
                       <span>Zoom To Fit</span>
                       <span
-                        className={`${typographyClassNames['label-01']} rounded bg-layer px-2 py-0.5 text-muted`}
+                        className={`${typographyClassNames['label-01']} app-radius-control bg-layer px-2 py-0.5 text-muted`}
                       >
                         Cmd 1
                       </span>
@@ -5332,7 +5332,7 @@ export function AgentflowBuilder({
                                   <StructuredListCell
                                     className={`${typographyClassNames['label-01']} !flex !flex-1 items-center gap-2 border-0 px-0 py-2 text-muted`}
                                   >
-                                    <span className="h-2 w-2 rounded-full bg-layer" />
+                                    <span className="h-2 w-2 app-radius-full bg-layer" />
                                     <span className="truncate">
                                       Input: {input}
                                     </span>
@@ -5350,7 +5350,7 @@ export function AgentflowBuilder({
                                   <StructuredListCell
                                     className={`${typographyClassNames['label-01']} !flex !flex-1 items-center gap-2 border-0 px-0 py-2 text-muted`}
                                   >
-                                    <span className="h-2 w-2 rounded-full bg-primary" />
+                                    <span className="h-2 w-2 app-radius-full bg-primary" />
                                     <span className="truncate">
                                       Output: {output}
                                     </span>

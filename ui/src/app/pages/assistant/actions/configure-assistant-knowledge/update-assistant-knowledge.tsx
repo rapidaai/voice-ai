@@ -185,7 +185,7 @@ export const UpdateKnowledge: FC<{ assistantId: string }> = ({
                   onChange={() => setSearchType(RETRIEVE_METHOD.hybrid)}
                 >
                   <Card className="p-3 flex flex-row space-x-3 bg-light-background">
-                    <div className="rounded-[2px] flex items-center justify-center bg-support-info/30 shrink-0 h-10 w-10">
+                    <div className="app-radius-control flex items-center justify-center bg-support-info/30 shrink-0 h-10 w-10">
                       <DataBase className="text-support-info" />
                     </div>
                     <div className="flex flex-col">
@@ -211,7 +211,7 @@ export const UpdateKnowledge: FC<{ assistantId: string }> = ({
                   onChange={() => setSearchType(RETRIEVE_METHOD.semantic)}
                 >
                   <Card className="p-3 flex flex-row space-x-3 bg-light-background">
-                    <div className="rounded-[2px] flex items-center justify-center bg-support-info/30 shrink-0 h-10 w-10">
+                    <div className="app-radius-control flex items-center justify-center bg-support-info/30 shrink-0 h-10 w-10">
                       <ModelAlt className="text-support-info" />
                     </div>
                     <div className="flex flex-col">
@@ -236,7 +236,7 @@ export const UpdateKnowledge: FC<{ assistantId: string }> = ({
                   onChange={() => setSearchType(RETRIEVE_METHOD.fullText)}
                 >
                   <Card className="p-3 flex flex-row space-x-3 bg-light-background">
-                    <div className="rounded-[2px] flex items-center justify-center bg-support-info/30 shrink-0 h-10 w-10">
+                    <div className="app-radius-control flex items-center justify-center bg-support-info/30 shrink-0 h-10 w-10">
                       <Search className="text-support-info" />
                     </div>
                     <div className="flex flex-col">

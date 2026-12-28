@@ -91,7 +91,7 @@ export function ChangePasswordPage() {
         onSubmit={handleSubmit(onCreatePassword)}
       >
         <div
-          className="mx-6 flex flex-col sm:mx-8"
+          className="app-fluid-input-group mx-6 flex flex-col sm:mx-8"
           data-testid="change-password-input-stack"
         >
           <FluidPasswordInput
