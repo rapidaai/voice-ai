@@ -60,6 +60,12 @@ def has_unexplained_n_a(value: str) -> bool:
     return bool(re.fullmatch(r"(?:n/?a|none|not applicable)\s*[:.-]?", value, re.I))
 
 
+def has_valid_review_outcome(status: str, outcome: str) -> bool:
+    if re.fullmatch(r"Approved(?: after .+)?", outcome):
+        return True
+    return status == "Superseded" and outcome == "Superseded before acceptance"
+
+
 def validate_layered_rfc(path: Path, text: str) -> list[str]:
     errors: list[str] = []
 
@@ -109,8 +115,10 @@ def validate_layered_rfc(path: Path, text: str) -> list[str]:
             errors.append(f"{path.name} must name its challenger before acceptance")
 
         outcome = metadata_values(text, "Outcome")
-        if outcome != ["Approved"]:
-            errors.append(f"{path.name} review outcome must be Approved before acceptance")
+        if len(outcome) != 1 or not has_valid_review_outcome(status_values[0], outcome[0]):
+            errors.append(
+                f"{path.name} review outcome must record approval or pre-acceptance supersession"
+            )
 
         resolved_findings = metadata_values(text, "Resolved findings")
         if len(resolved_findings) != 1 or is_placeholder(resolved_findings[0]):
@@ -155,12 +163,22 @@ def main() -> int:
             if f"| {area} |" not in text:
                 errors.append(f"RFC template is missing risk area: {area}")
 
+    rfc_numbers: dict[str, str] = {}
     for rfc_file in sorted(rfc_root.glob("*.md")):
         match = RFC_NAME.fullmatch(rfc_file.name)
         if not match:
             continue
+        rfc_number = match.group(1)
+        if int(rfc_number) >= LAYERED_RFC_START:
+            previous = rfc_numbers.get(rfc_number)
+            if previous is not None:
+                errors.append(
+                    f"duplicate RFC number {rfc_number}: {previous} and {rfc_file.name}"
+                )
+            else:
+                rfc_numbers[rfc_number] = rfc_file.name
         text = rfc_file.read_text(encoding="utf-8")
-        uses_layered_format = int(match.group(1)) >= LAYERED_RFC_START or bool(
+        uses_layered_format = int(rfc_number) >= LAYERED_RFC_START or bool(
             metadata_values(text, "Approved by")
         )
         if uses_layered_format:

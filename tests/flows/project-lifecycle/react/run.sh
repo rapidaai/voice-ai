@@ -87,7 +87,8 @@ seed() {
     -v organization="$flow_organization" \
     -v owner_email="$flow_owner_email" \
     -v member_email="$flow_member_email" \
-    -v token="$FLOW_TOKEN" >/dev/null <<'SQL'
+    -v token="$FLOW_TOKEN" \
+    -v member_token="$FLOW_MEMBER_TOKEN" >/dev/null <<'SQL'
 INSERT INTO organizations (
   id, name, description, size, industry, contact, status, created_actor_type
 ) VALUES (
@@ -101,15 +102,21 @@ INSERT INTO user_auths (
   (:'member_id', 'CI Project Member', :'member_email', 'unused', 'ACTIVE', 'direct', 'unknown');
 INSERT INTO user_auth_tokens (
   id, user_auth_id, token_type, token, expire_at, status, created_actor_type
-) VALUES (
+) VALUES
+(
   :'owner_id', :'owner_id', 'auth-token', :'token', now() + interval '1 hour',
+  'ACTIVE', 'unknown'
+),
+(
+  :'member_id', :'member_id', 'auth-token', :'member_token', now() + interval '1 hour',
   'ACTIVE', 'unknown'
 );
 INSERT INTO user_organization_roles (
-  id, user_auth_id, organization_id, role, status, created_actor_type
+  id, user_auth_id, organization_id, role_definition_id,
+  role_scope_type, role_subject_type, status, created_actor_type
 ) VALUES
-  (:'owner_id', :'owner_id', :'owner_id', 'owner', 'ACTIVE', 'unknown'),
-  (:'member_id', :'member_id', :'owner_id', 'member', 'ACTIVE', 'unknown');
+  (:'owner_id', :'owner_id', :'owner_id', 101, 'ORGANIZATION', 'USER', 'ACTIVE', 'unknown'),
+  (:'member_id', :'member_id', :'owner_id', 108, 'ORGANIZATION', 'USER', 'ACTIVE', 'unknown');
 SQL
 }
 
@@ -123,17 +130,21 @@ SELECT
    WHERE organization_id = :'owner_id'
      AND name = :'project'
      AND description = 'Updated by the CI React project lifecycle flow'
-     AND status = 'ACTIVE'),
+     AND status = 'ARCHIEVE'),
   (SELECT count(*) FROM user_project_roles
    WHERE user_auth_id = :'owner_id'
      AND project_id IN (SELECT id FROM projects WHERE organization_id = :'owner_id')
-     AND role = 'admin'
+     AND role_definition_id = 109
+     AND role_scope_type = 'PROJECT'
+     AND role_subject_type = 'USER'
      AND status = 'ACTIVE'),
   (SELECT count(*) FROM user_project_roles
    WHERE user_auth_id = :'member_id'
      AND project_id IN (SELECT id FROM projects WHERE organization_id = :'owner_id')
-     AND role = 'writer'
-     AND status = 'ACTIVE');
+     AND role_definition_id = 110
+     AND role_scope_type = 'PROJECT'
+     AND role_subject_type = 'USER'
+     AND status = 'ARCHIEVE');
 SQL
 )
   if [ "$counts" != '1|1|1' ]; then
@@ -145,6 +156,7 @@ SQL
 export FLOW_OWNER_ID="$flow_owner_id"
 export FLOW_MEMBER_ID="$flow_member_id"
 export FLOW_TOKEN='ci-flow-project-lifecycle-react-token'
+export FLOW_MEMBER_TOKEN='ci-flow-project-lifecycle-react-member-token'
 export FLOW_PROJECT="$flow_project"
 export FLOW_UPDATED_PROJECT="$flow_updated_project"
 export FLOW_MEMBER_EMAIL="$flow_member_email"

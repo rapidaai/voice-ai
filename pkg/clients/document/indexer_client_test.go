@@ -11,9 +11,10 @@ import (
 	"testing"
 
 	"github.com/rapidaai/config"
+	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/clients"
 	"github.com/rapidaai/pkg/commons"
-	"github.com/rapidaai/pkg/types"
+	pkg_errors "github.com/rapidaai/pkg/errors"
 	"github.com/rapidaai/protos"
 )
 
@@ -37,12 +38,21 @@ func TestIndexerServiceClientDoesNotLogRequestBody(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	projectContext := types.ProjectContext{OrganizationID: 7, ProjectID: 11}
-	auth := &types.Authentication{
-		AuthType:          types.AuthTypeProject,
-		ActorValue:        &types.ActorIdentity{Type: types.ActorTypeProject, ID: 11},
-		OrganizationValue: &types.OrganizationContext{OrganizationID: 7},
-		ProjectValue:      &projectContext,
+	auth, err := authentication.NewDirectPrincipal(
+		authentication.Identity{Type: authentication.IdentityProjectCredential, ID: 11},
+		authentication.Tenant{OrganizationID: 7, ProjectID: 11},
+		authentication.Proof{
+			Method:   authentication.AuthenticationProjectCredential,
+			Audience: authentication.AudienceManagement,
+			Reference: authentication.ProofReference{
+				Type:  authentication.ProofReferenceCredential,
+				Value: "11",
+			},
+		},
+		nil,
+	)
+	if err != nil {
+		t.Fatal(err)
 	}
 	cfg := &config.AppConfig{
 		Name:      "web-api",
@@ -51,7 +61,7 @@ func TestIndexerServiceClientDoesNotLogRequestBody(t *testing.T) {
 		Document:  config.ServiceHostConfig{Host: server.URL},
 	}
 	client := &indexerServiceClient{
-		InternalClient: clients.NewInternalClient(cfg, logger, nil),
+		InternalClient: clients.NewInternalClient(cfg, "document-api", logger, nil),
 		cfg:            cfg,
 		logger:         logger,
 		client:         server.Client(),
@@ -86,12 +96,12 @@ func TestIndexerServiceClientStopsBeforeHTTPOnAuthError(t *testing.T) {
 		t.Fatal(err)
 	}
 	client := &indexerServiceClient{
-		InternalClient: clients.NewInternalClient(&config.AppConfig{Secret: "secret"}, logger, nil),
+		InternalClient: clients.NewInternalClient(&config.AppConfig{Secret: "secret"}, "test-api", logger, nil),
 		cfg:            &config.AppConfig{},
 		logger:         logger,
 	}
-	_, err = client.IndexKnowledgeDocument(context.Background(), &types.Authentication{}, &protos.IndexKnowledgeDocumentRequest{})
-	if !errors.Is(err, types.ErrUnauthenticated) {
+	_, err = client.IndexKnowledgeDocument(context.Background(), authentication.Principal{}, &protos.IndexKnowledgeDocumentRequest{})
+	if _, ok := err.(pkg_errors.AuthenticationPrincipalInvalidError); !ok {
 		t.Fatalf("IndexKnowledgeDocument() error = %v", err)
 	}
 }

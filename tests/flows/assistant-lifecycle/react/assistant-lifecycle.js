@@ -1,4 +1,5 @@
 require("../../react-environment");
+const { projectCredentialAuth } = require("../../project-credential-auth");
 
 const {
   AssistantDefinition,
@@ -64,6 +65,25 @@ function call(invoke) {
   });
 }
 
+async function expectAccessDenied(action, invoke) {
+  let observedError;
+  try {
+    await invoke();
+  } catch (error) {
+    observedError = error;
+  }
+  if (!observedError) throw new Error(`${action} unexpectedly succeeded`);
+  if (
+    observedError.code !== 7 ||
+    !observedError.message.includes("Access denied")
+  ) {
+    throw new Error(
+      `${action} returned ${observedError.code}: ${observedError.message}`,
+      { cause: observedError },
+    );
+  }
+}
+
 function getRequest(assistantID) {
   const definition = new AssistantDefinition();
   definition.setAssistantid(assistantID);
@@ -117,6 +137,10 @@ async function runFlow(mode) {
     { web: webEndpoint },
     process.env.FLOW_SDK_DEBUG === "true",
   );
+  const observerAuth = projectCredentialAuth(
+    ConnectionConfig,
+    requireValue("FLOW_OBSERVER_API_KEY"),
+  );
   const initialName = `${requireValue("FLOW_ASSISTANT")} ${mode.name}`;
   const initialDescription = "Created by the CI assistant lifecycle flow";
   const updatedName = `${initialName} Updated`;
@@ -135,6 +159,9 @@ async function runFlow(mode) {
   createRequest.setLanguage("english");
   createRequest.setAssistantprovider(initialProvider);
 
+  await expectAccessDenied("observer assistant creation", () =>
+    CreateAssistant(connection, createRequest, observerAuth),
+  );
   const createResponse = await CreateAssistant(connection, createRequest, auth);
   requireSuccess(createResponse, "assistant creation");
   const created = createResponse.getData();
@@ -173,6 +200,15 @@ async function runFlow(mode) {
   detailRequest.setAssistantid(assistantID);
   detailRequest.setName(updatedName);
   detailRequest.setDescription(updatedDescription);
+  await expectAccessDenied("observer assistant detail update", () =>
+    call((callback) =>
+      connection.assistantClient.updateAssistantDetail(
+        detailRequest,
+        WithAuthContext(observerAuth),
+        callback,
+      ),
+    ),
+  );
   const detailResponse = await call((callback) =>
     connection.assistantClient.updateAssistantDetail(
       detailRequest,
@@ -195,6 +231,9 @@ async function runFlow(mode) {
   providerRequest.setAssistantid(assistantID);
   providerRequest.setDescription("CI secondary model provider");
   providerRequest.setModel(secondaryModel);
+  await expectAccessDenied("observer assistant provider creation", () =>
+    CreateAssistantProvider(connection, providerRequest, observerAuth),
+  );
   const providerResponse = await CreateAssistantProvider(
     connection,
     providerRequest,
@@ -226,6 +265,9 @@ async function runFlow(mode) {
   versionRequest.setAssistantid(assistantID);
   versionRequest.setAssistantprovider("MODEL");
   versionRequest.setAssistantproviderid(secondaryProviderID);
+  await expectAccessDenied("observer assistant version update", () =>
+    UpdateAssistantVersion(connection, versionRequest, observerAuth),
+  );
   const versionResponse = await UpdateAssistantVersion(
     connection,
     versionRequest,
@@ -249,6 +291,15 @@ async function runFlow(mode) {
 
   const deleteRequest = new DeleteAssistantRequest();
   deleteRequest.setId(assistantID);
+  await expectAccessDenied("observer assistant deletion", () =>
+    call((callback) =>
+      connection.assistantClient.deleteAssistant(
+        deleteRequest,
+        WithAuthContext(observerAuth),
+        callback,
+      ),
+    ),
+  );
   const deleteResponse = await call((callback) =>
     connection.assistantClient.deleteAssistant(
       deleteRequest,

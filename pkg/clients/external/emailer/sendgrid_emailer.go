@@ -17,6 +17,7 @@ import (
 	external_emailer_template "github.com/rapidaai/pkg/clients/external/emailer/template"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/pkg/configs"
+	"github.com/rapidaai/pkg/utils"
 )
 
 type sendgridEmailer struct {
@@ -38,8 +39,8 @@ func (sg *sendgridEmailer) From() *mail.Email {
 }
 
 func (sg *sendgridEmailer) EmailText(ctx context.Context, to external_clients.Contact, subject string, content string) error {
-	sg.logger.Infof("sending email text to user %s with subject %s", to.Email, subject)
-	message := mail.NewSingleEmailPlainText(sg.From(), subject, mail.NewEmail(to.Name, to.Email), content)
+	sg.logger.Infof("sending plain-text email")
+	message := mail.NewSingleEmailPlainText(sg.From(), utils.SingleLine(subject), mail.NewEmail(to.Name, to.Email), content)
 	response, err := sg.client.Send(message)
 	if err != nil {
 		sg.logger.Errorf("got an error while sending email %v", err)
@@ -51,13 +52,20 @@ func (sg *sendgridEmailer) EmailText(ctx context.Context, to external_clients.Co
 }
 
 func (sg *sendgridEmailer) EmailRichText(ctx context.Context, to external_clients.Contact, subject string, template external_emailer_template.TemplateName, args map[string]string) error {
-	sg.logger.Infof("sending email rich text to user %s with subject %s", to.Email, subject)
+	sg.logger.Infof("sending %s email", template)
+	// Subjects and values carry names chosen by other users, such as an inviter or
+	// organization name. Keep each on one visible line so it cannot forge extra
+	// lines in the plain-text body; html/template also escapes the HTML body.
+	values := make(map[string]string, len(args))
+	for key, value := range args {
+		values[key] = utils.SingleLine(value)
+	}
 	tmpl, err := external_emailer_template.GetHTMLTemplate(template)
 	if err != nil {
 		return fmt.Errorf("error parsing email template: %w", err)
 	}
 	var bodyBuffer bytes.Buffer
-	if err := tmpl.Execute(&bodyBuffer, args); err != nil {
+	if err = tmpl.Execute(&bodyBuffer, values); err != nil {
 		return fmt.Errorf("error executing email template: %w", err)
 	}
 
@@ -67,11 +75,11 @@ func (sg *sendgridEmailer) EmailRichText(ctx context.Context, to external_client
 	}
 
 	var txtBuffer bytes.Buffer
-	if err := tmpl2.Execute(&txtBuffer, args); err != nil {
+	if err = tmpl2.Execute(&txtBuffer, values); err != nil {
 		return fmt.Errorf("error executing email template: %w", err)
 	}
 
-	message := mail.NewSingleEmail(sg.From(), subject, mail.NewEmail(to.Name, to.Email), txtBuffer.String(), bodyBuffer.String())
+	message := mail.NewSingleEmail(sg.From(), utils.SingleLine(subject), mail.NewEmail(to.Name, to.Email), txtBuffer.String(), bodyBuffer.String())
 	response, err := sg.client.Send(message)
 	if err != nil {
 		sg.logger.Errorf("got an error while sending email %v", err)
@@ -83,7 +91,7 @@ func (sg *sendgridEmailer) EmailRichText(ctx context.Context, to external_client
 }
 
 func (sg *sendgridEmailer) EmailTemplate(ctx context.Context, to external_clients.Contact, subject string, templateId string, args map[string]string) error {
-	sg.logger.Infof("sending email template to user %s with subject %s and template %s", to.Email, subject, templateId)
+	sg.logger.Infof("sending SendGrid dynamic-template email")
 	personalization := mail.NewPersonalization()
 	personalization.AddTos(mail.NewEmail(to.Name, to.Email))
 	for k, v := range args {

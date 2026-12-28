@@ -96,7 +96,12 @@ describe('ConversationMessages', () => {
       </ThemeProvider>,
     );
 
-    expect(screen.getByText('Tenant Voice')).toBeInTheDocument();
+    const assistantIdentity = screen.getByText('Tenant Voice');
+    expect(assistantIdentity).toBeInTheDocument();
+    expect(assistantIdentity).not.toHaveClass('text-md');
+    expect(
+      screen.getByText('Hello from the assistant').closest('.space-y-2'),
+    ).not.toHaveClass('text-md');
     expect(screen.getByAltText('Tenant Voice')).toHaveAttribute(
       'src',
       '/tenant/compact-light.svg',
@@ -114,11 +119,13 @@ describe('ConversationMessages', () => {
     expect(
       screen.getByRole('button', { name: 'Copy message' }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Helpful' }),
-    ).toHaveAttribute('aria-pressed', 'false');
-    expect(
-      screen.getByRole('button', { name: 'Not helpful' }),
-    ).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Helpful' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(screen.getByRole('button', { name: 'Not helpful' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 });

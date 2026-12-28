@@ -1,4 +1,4 @@
-import { Card } from '@/app/components/ui/primitives';
+import { Card, typographyClassNames } from '@/app/components/ui/primitives';
 import { PageActionButtonBlock } from '@/app/components/layout/blocks/page-action-button-block';
 import { KnowledgeDropdown } from '@/app/components/domain/dropdowns/knowledge-dropdown';
 import { FormLabel } from '@/app/components/ui/primitives';
@@ -189,10 +189,12 @@ export const UpdateKnowledge: FC<{ assistantId: string }> = ({
                       <DataBase className="text-support-info" />
                     </div>
                     <div className="flex flex-col">
-                      <span className="font-medium text-[14px]">
+                      <span className={`${typographyClassNames['heading-01']}`}>
                         Hybrid Search
                       </span>
-                      <span className="text-sm opacity-80">
+                      <span
+                        className={`${typographyClassNames['body-01']} opacity-80`}
+                      >
                         Execute full-text search and vector searches
                         simultaneously, re-rank to select the best match for the
                         user's query.
@@ -213,10 +215,12 @@ export const UpdateKnowledge: FC<{ assistantId: string }> = ({
                       <ModelAlt className="text-support-info" />
                     </div>
                     <div className="flex flex-col">
-                      <span className="font-medium text-[14px]">
+                      <span className={`${typographyClassNames['heading-01']}`}>
                         Semantic Search
                       </span>
-                      <span className="text-sm opacity-80">
+                      <span
+                        className={`${typographyClassNames['body-01']} opacity-80`}
+                      >
                         Generate query embeddings and search for the text chunk
                         most similar to its vector representation.
                       </span>
@@ -236,10 +240,12 @@ export const UpdateKnowledge: FC<{ assistantId: string }> = ({
                       <Search className="text-support-info" />
                     </div>
                     <div className="flex flex-col">
-                      <span className="font-medium text-[14px]">
+                      <span className={`${typographyClassNames['heading-01']}`}>
                         Full Text Search
                       </span>
-                      <span className="text-sm opacity-80">
+                      <span
+                        className={`${typographyClassNames['body-01']} opacity-80`}
+                      >
                         Index all terms in the document, allowing users to
                         search any term and retrieve relevant text chunk
                         containing those terms.
@@ -254,7 +260,11 @@ export const UpdateKnowledge: FC<{ assistantId: string }> = ({
                 <FormLabel htmlFor="top_k">
                   Top K
                   <Tooltip icon={<Information className="w-4 h-4 ml-1" />}>
-                    <p className={cn('font-normal text-sm p-1 w-64')}>
+                    <p
+                      className={cn(
+                        `${typographyClassNames['body-01']} p-1 w-64`,
+                      )}
+                    >
                       Used to filter chunks that are most similar to user
                       questions. The system will also dynamically adjust the
                       value of Top K, according to max_tokens of the selected
@@ -273,7 +283,7 @@ export const UpdateKnowledge: FC<{ assistantId: string }> = ({
                   <Input
                     id="top_k"
                     className={cn(
-                      'py-0 px-1 tabular-nums border w-10 h-6 text-xs',
+                      `${typographyClassNames['label-01']} py-0 px-1 tabular-nums border w-10 h-6`,
                     )}
                     min={0}
                     max={10}
@@ -287,7 +297,11 @@ export const UpdateKnowledge: FC<{ assistantId: string }> = ({
                 <FormLabel htmlFor="score_threshold">
                   Score Threshold
                   <Tooltip icon={<Information className="w-4 h-4 ml-1" />}>
-                    <p className={cn('font-normal text-sm p-1 w-64')}>
+                    <p
+                      className={cn(
+                        `${typographyClassNames['body-01']} p-1 w-64`,
+                      )}
+                    >
                       Used to filter chunks that are most similar to user
                       questions. The system will also dynamically adjust the
                       value of Top K, according to max_tokens of the selected
@@ -306,7 +320,7 @@ export const UpdateKnowledge: FC<{ assistantId: string }> = ({
                   <Input
                     id="score_threshold"
                     className={cn(
-                      'py-0 px-1 tabular-nums border w-10 h-6 text-xs',
+                      `${typographyClassNames['label-01']} py-0 px-1 tabular-nums border w-10 h-6`,
                     )}
                     min={0}
                     max={1}

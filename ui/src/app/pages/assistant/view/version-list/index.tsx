@@ -5,7 +5,10 @@ import toast from 'react-hot-toast/headless';
 import { Assistant, GetAllAssistantProviderResponse } from '@rapidaai/react';
 import { TableSection } from '@/app/components/layout/sections/table-section';
 import { ConfirmDialog } from '@/app/components/dialogs/shared';
-import { Pagination } from '@/app/components/ui/primitives';
+import {
+  Pagination,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { toHumanReadableDateTime } from '@/utils/date';
 import { useGlobalNavigation } from '@/hooks/use-global-navigator';
 import { auditActorLabel, createdAuditActor } from '@/utils/audit-actor';
@@ -26,9 +29,10 @@ import {
   TableBatchActions,
   TableBatchAction,
   TableSelectRow,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Add, Copy, Checkmark, Rocket, Renew } from '@carbon/icons-react';
-import IconIndicator from '@carbon/react/es/components/IconIndicator';
+import { IconIndicator } from '@/app/components/ui/primitives/carbon';
+import { Access, ConsoleAccess } from '@/access';
 
 interface VersionProps {
   assistant: Assistant;
@@ -55,7 +59,9 @@ function VersionId({ id }: { id: string }) {
     setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <span className="inline-flex items-center gap-1 font-mono text-[13px] text-muted ">
+    <span
+      className={`${typographyClassNames['code-02']} inline-flex items-center gap-1 text-muted`}
+    >
       {version}
       <Button
         hasIconOnly
@@ -303,18 +309,22 @@ export function Version(props: VersionProps) {
                     {...batchActionProps}
                     shouldShowBatchActions
                   >
-                    <TableBatchAction
-                      renderIcon={Rocket}
-                      iconDescription="Deploy Version"
-                      onClick={() => {
-                        setPendingDeployment({
-                          assistantProvider: selectedVersion.data.deployType,
-                          assistantProviderId: selectedVersion.data.id,
-                        });
-                      }}
+                    <Access
+                      requirements={[ConsoleAccess.project.resources.update]}
                     >
-                      Deploy Version
-                    </TableBatchAction>
+                      <TableBatchAction
+                        renderIcon={Rocket}
+                        iconDescription="Deploy Version"
+                        onClick={() => {
+                          setPendingDeployment({
+                            assistantProvider: selectedVersion.data.deployType,
+                            assistantProviderId: selectedVersion.data.id,
+                          });
+                        }}
+                      >
+                        Deploy Version
+                      </TableBatchAction>
+                    </Access>
                   </TableBatchActions>
                 )}
                 <TableToolbarContent>
@@ -330,9 +340,13 @@ export function Version(props: VersionProps) {
                     onClick={refresh}
                     tooltipPosition="bottom"
                   />
-                  <Button renderIcon={Add} onClick={goToCreateVersion}>
-                    Add new version
-                  </Button>
+                  <Access
+                    requirements={[ConsoleAccess.project.resources.create]}
+                  >
+                    <Button renderIcon={Add} onClick={goToCreateVersion}>
+                      Add new version
+                    </Button>
+                  </Access>
                 </TableToolbarContent>
               </TableToolbar>
 
@@ -370,18 +384,26 @@ export function Version(props: VersionProps) {
                           <TableSelectRow
                             {...getSelectionProps({ row: tableRow })}
                           />
-                          <TableCell className="text-sm">
+                          <TableCell
+                            className={`${typographyClassNames['body-01']}`}
+                          >
                             <VersionId id={data.id} />
                           </TableCell>
-                          <TableCell className="text-sm">
+                          <TableCell
+                            className={`${typographyClassNames['body-01']}`}
+                          >
                             <Tag type={data.typeColor} size="sm">
                               {data.type}
                             </Tag>
                           </TableCell>
-                          <TableCell className="text-sm">
+                          <TableCell
+                            className={`${typographyClassNames['body-01']}`}
+                          >
                             {data.description}
                           </TableCell>
-                          <TableCell className="text-sm">
+                          <TableCell
+                            className={`${typographyClassNames['body-01']}`}
+                          >
                             {isCurrent ? (
                               <IconIndicator
                                 kind="succeeded"
@@ -402,10 +424,14 @@ export function Version(props: VersionProps) {
                               />
                             )}
                           </TableCell>
-                          <TableCell className="text-sm">
+                          <TableCell
+                            className={`${typographyClassNames['body-01']}`}
+                          >
                             {data.createdBy}
                           </TableCell>
-                          <TableCell className="text-[13px] whitespace-nowrap">
+                          <TableCell
+                            className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+                          >
                             {data.createdDate
                               ? toHumanReadableDateTime(data.createdDate)
                               : '—'}
@@ -430,28 +456,30 @@ export function Version(props: VersionProps) {
                 }}
               />
 
-              <ConfirmDialog
-                showing={pendingDeployment !== null}
-                type="info"
-                title="Deploy version?"
-                content={
-                  pendingDeployment
-                    ? `Deploying vrsn_${pendingDeployment.assistantProviderId} will replace the version currently in use.`
-                    : ''
-                }
-                confirmText="Deploy"
-                cancelText="Cancel"
-                onConfirm={() => {
-                  if (!pendingDeployment) return;
-                  const { assistantProvider, assistantProviderId } =
-                    pendingDeployment;
-                  setPendingDeployment(null);
-                  batchActionProps.onCancel();
-                  deployRevision(assistantProvider, assistantProviderId);
-                }}
-                onCancel={() => setPendingDeployment(null)}
-                onClose={() => setPendingDeployment(null)}
-              />
+              <Access requirements={[ConsoleAccess.project.resources.update]}>
+                <ConfirmDialog
+                  showing={pendingDeployment !== null}
+                  type="info"
+                  title="Deploy version?"
+                  content={
+                    pendingDeployment
+                      ? `Deploying vrsn_${pendingDeployment.assistantProviderId} will replace the version currently in use.`
+                      : ''
+                  }
+                  confirmText="Deploy"
+                  cancelText="Cancel"
+                  onConfirm={() => {
+                    if (!pendingDeployment) return;
+                    const { assistantProvider, assistantProviderId } =
+                      pendingDeployment;
+                    setPendingDeployment(null);
+                    batchActionProps.onCancel();
+                    deployRevision(assistantProvider, assistantProviderId);
+                  }}
+                  onCancel={() => setPendingDeployment(null)}
+                  onClose={() => setPendingDeployment(null)}
+                />
+              </Access>
             </>
           );
         }}

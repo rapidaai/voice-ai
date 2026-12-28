@@ -16,7 +16,7 @@ import {
 } from '@/app/components/ui/primitives';
 import { Notification } from '@/app/components/ui/feedback';
 import { ArrowRight } from '@carbon/icons-react';
-import { Link } from '@carbon/react';
+import { Link } from '@/app/components/ui/primitives/carbon';
 import { useTheme } from '@/theme/theme-provider';
 import { registerUser } from '@/clients';
 
@@ -63,7 +63,7 @@ export function SignUpPage() {
     (err: ServiceError | null, auth: AuthenticateResponse | null) => {
       hideLoader();
       if (auth?.getSuccess()) {
-        setAuthentication?.(auth.getData(), () => {
+        setAuthentication?.(auth.getAuthentication(), auth.getToken(), () => {
           navigate(next || '/dashboard');
         });
         return;

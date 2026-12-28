@@ -1,4 +1,5 @@
 import { SkeletonText } from '@carbon/react';
+import type { ReactNode } from 'react';
 import { Navigate, type RouteObject } from 'react-router-dom';
 import {
   DeploymentEndpointPage,
@@ -50,7 +51,6 @@ import {
 } from '@/app/pages/assistant';
 import { AssistantViewLayout } from '@/app/pages/assistant/view/assistant-view.layout';
 import { EndpointViewLayout } from '@/app/pages/endpoint/view/endpoint-view.layout';
-import { StaticPageNotFoundPage } from '@/app/pages/static-pages';
 import {
   PreviewPhoneAgentPage,
   PreviewVoiceAgentV2Page,
@@ -59,6 +59,17 @@ import { useAssistantPageStore } from '@/stores/assistant/assistant.store';
 import { useEndpointPageStore } from '@/stores/endpoint';
 import { breadcrumb, type BreadcrumbLabelProps } from './breadcrumb-handle';
 import { WorkspaceRouteLayout } from './workspace-route-layout';
+import { ConsoleAccess, type AccessRequirements } from '@/access';
+import { WorkspaceAccessBoundary } from '@/app/components/access';
+
+const requireWorkspaceAccess = (
+  element: ReactNode,
+  requirements: AccessRequirements,
+) => (
+  <WorkspaceAccessBoundary requirements={requirements}>
+    {element}
+  </WorkspaceAccessBoundary>
+);
 
 function AssistantBreadcrumbLabel({ params }: BreadcrumbLabelProps) {
   const assistant = useAssistantPageStore(state => state.currentAssistant);
@@ -90,28 +101,51 @@ export const deploymentRoute: RouteObject = {
       path: 'endpoint',
       handle: breadcrumb('Endpoints'),
       children: [
-        { index: true, element: <DeploymentEndpointPage /> },
+        {
+          index: true,
+          element: requireWorkspaceAccess(<DeploymentEndpointPage />, [
+            ConsoleAccess.project.resources.read,
+          ]),
+        },
         {
           path: 'create-endpoint',
-          element: <DeploymentCreateEndpointPage />,
+          element: requireWorkspaceAccess(<DeploymentCreateEndpointPage />, [
+            ConsoleAccess.project.resources.create,
+          ]),
           handle: breadcrumb('Create endpoint'),
         },
         {
           path: 'configure-endpoint',
           handle: breadcrumb('Configure endpoint'),
           children: [
-            { index: true, element: <DeploymentCreateEndpointPage /> },
+            {
+              index: true,
+              element: requireWorkspaceAccess(
+                <DeploymentCreateEndpointPage />,
+                [ConsoleAccess.project.resources.create],
+              ),
+            },
             {
               path: ':endpointId',
-              element: <DeploymentConfigureEndpointPage />,
+              element: requireWorkspaceAccess(
+                <DeploymentConfigureEndpointPage />,
+                [ConsoleAccess.project.resources.update],
+              ),
               handle: breadcrumb('Edit endpoint'),
             },
           ],
         },
         {
           path: ':endpointId',
-          element: <EndpointViewLayout />,
-          handle: { breadcrumb: { render: EndpointBreadcrumbLabel } },
+          element: requireWorkspaceAccess(<EndpointViewLayout />, [
+            ConsoleAccess.project.resources.read,
+          ]),
+          handle: {
+            breadcrumb: {
+              render: EndpointBreadcrumbLabel,
+              overflowLabel: 'Endpoint',
+            },
+          },
           children: [
             { index: true, element: <Navigate to="overview" replace /> },
             {
@@ -121,7 +155,10 @@ export const deploymentRoute: RouteObject = {
             },
             {
               path: 'logs',
-              element: <DeploymentViewEndpointPage tab="logs" />,
+              element: requireWorkspaceAccess(
+                <DeploymentViewEndpointPage tab="logs" />,
+                [ConsoleAccess.project.observability.read],
+              ),
               handle: breadcrumb('Logs'),
             },
             {
@@ -136,12 +173,18 @@ export const deploymentRoute: RouteObject = {
             },
             {
               path: 'playground',
-              element: <DeploymentViewEndpointPage tab="playground" />,
+              element: requireWorkspaceAccess(
+                <DeploymentViewEndpointPage tab="playground" />,
+                [ConsoleAccess.project.runtime.invoke],
+              ),
               handle: breadcrumb('Playground'),
             },
             {
               path: 'create-endpoint-version',
-              element: <DeploymentCreateVersionEndpointPage />,
+              element: requireWorkspaceAccess(
+                <DeploymentCreateVersionEndpointPage />,
+                [ConsoleAccess.project.resources.update],
+              ),
               handle: breadcrumb('Create version'),
             },
           ],
@@ -152,31 +195,51 @@ export const deploymentRoute: RouteObject = {
       path: 'assistant',
       handle: breadcrumb('Assistants'),
       children: [
-        { index: true, element: <DeploymentAssistantPage /> },
+        {
+          index: true,
+          element: requireWorkspaceAccess(<DeploymentAssistantPage />, [
+            ConsoleAccess.project.resources.read,
+          ]),
+        },
         {
           path: 'create-assistant',
-          element: <DeploymentCreateAssistantPage />,
-          handle: breadcrumb('Create assistant'),
+          element: requireWorkspaceAccess(<DeploymentCreateAssistantPage />, [
+            ConsoleAccess.project.resources.create,
+          ]),
+          handle: breadcrumb('Create Assistant'),
         },
         {
           path: 'connect-websocket',
-          element: <DeploymentCreateWebsocketPage />,
+          element: requireWorkspaceAccess(<DeploymentCreateWebsocketPage />, [
+            ConsoleAccess.project.resources.create,
+          ]),
           handle: breadcrumb('Connect WebSocket'),
         },
         {
           path: 'connect-agentkit',
-          element: <DeploymentCreateAgentKitPage />,
+          element: requireWorkspaceAccess(<DeploymentCreateAgentKitPage />, [
+            ConsoleAccess.project.resources.create,
+          ]),
           handle: breadcrumb('Connect AgentKit'),
         },
         {
           path: 'create-agentflow',
-          element: <DeploymentCreateAgentflowPage />,
+          element: requireWorkspaceAccess(<DeploymentCreateAgentflowPage />, [
+            ConsoleAccess.project.resources.create,
+          ]),
           handle: breadcrumb('Create agentflow'),
         },
         {
           path: ':assistantId',
-          element: <AssistantViewLayout />,
-          handle: { breadcrumb: { render: AssistantBreadcrumbLabel } },
+          element: requireWorkspaceAccess(<AssistantViewLayout />, [
+            ConsoleAccess.project.resources.read,
+          ]),
+          handle: {
+            breadcrumb: {
+              render: AssistantBreadcrumbLabel,
+              overflowLabel: 'Assistant',
+            },
+          },
           children: [
             { index: true, element: <Navigate to="overview" replace /> },
             {
@@ -195,11 +258,17 @@ export const deploymentRoute: RouteObject = {
               children: [
                 {
                   index: true,
-                  element: <DeploymentViewAssistantPage tab="sessions" />,
+                  element: requireWorkspaceAccess(
+                    <DeploymentViewAssistantPage tab="sessions" />,
+                    [ConsoleAccess.project.conversations.read],
+                  ),
                 },
                 {
                   path: ':sessionId',
-                  element: <DeploymentConversationDetailPage />,
+                  element: requireWorkspaceAccess(
+                    <DeploymentConversationDetailPage />,
+                    [ConsoleAccess.project.conversations.read],
+                  ),
                   handle: breadcrumb('Session details'),
                 },
               ],
@@ -211,34 +280,52 @@ export const deploymentRoute: RouteObject = {
                 { index: true, element: <Navigate to="chat" replace /> },
                 {
                   path: 'chat',
-                  element: <PreviewVoiceAgentV2Page embedded />,
+                  element: requireWorkspaceAccess(
+                    <PreviewVoiceAgentV2Page embedded />,
+                    [ConsoleAccess.project.runtime.invoke],
+                  ),
                   handle: breadcrumb('Chat'),
                 },
                 {
                   path: 'phone',
-                  element: <PreviewPhoneAgentPage embedded />,
+                  element: requireWorkspaceAccess(
+                    <PreviewPhoneAgentPage embedded />,
+                    [ConsoleAccess.project.runtime.invoke],
+                  ),
                   handle: breadcrumb('Phone'),
                 },
               ],
             },
             {
               path: 'create-new-version',
-              element: <DeploymentCreateVersionAssistantPage />,
+              element: requireWorkspaceAccess(
+                <DeploymentCreateVersionAssistantPage />,
+                [ConsoleAccess.project.resources.create],
+              ),
               handle: breadcrumb('Create version'),
             },
             {
               path: 'create-websocket-version',
-              element: <DeploymentCreateWebsocketVersionAssistantPage />,
+              element: requireWorkspaceAccess(
+                <DeploymentCreateWebsocketVersionAssistantPage />,
+                [ConsoleAccess.project.resources.create],
+              ),
               handle: breadcrumb('Create WebSocket version'),
             },
             {
               path: 'create-agentkit-version',
-              element: <DeploymentCreateAgentKitVersionAssistantPage />,
-              handle: breadcrumb('Create AgentKit version'),
+              element: requireWorkspaceAccess(
+                <DeploymentCreateAgentKitVersionAssistantPage />,
+                [ConsoleAccess.project.resources.create],
+              ),
+              handle: breadcrumb('Create AgentKit Version'),
             },
             {
               path: 'create-agentflow-version',
-              element: <DeploymentCreateAgentflowVersionAssistantPage />,
+              element: requireWorkspaceAccess(
+                <DeploymentCreateAgentflowVersionAssistantPage />,
+                [ConsoleAccess.project.resources.create],
+              ),
               handle: breadcrumb('Create agentflow version'),
             },
             {
@@ -248,7 +335,10 @@ export const deploymentRoute: RouteObject = {
             },
             {
               path: 'edit-agentflow',
-              element: <DeploymentCreateAgentflowVersionAssistantPage />,
+              element: requireWorkspaceAccess(
+                <DeploymentCreateAgentflowVersionAssistantPage />,
+                [ConsoleAccess.project.resources.create],
+              ),
               handle: breadcrumb('Edit agentflow'),
             },
             {
@@ -261,12 +351,18 @@ export const deploymentRoute: RouteObject = {
                 },
                 {
                   path: 'create',
-                  element: <DeploymentCreateAssistantAnalysisPage />,
+                  element: requireWorkspaceAccess(
+                    <DeploymentCreateAssistantAnalysisPage />,
+                    [ConsoleAccess.project.resources.create],
+                  ),
                   handle: breadcrumb('Create'),
                 },
                 {
                   path: ':analysisId',
-                  element: <DeploymentUpdateAssistantAnalysisPage />,
+                  element: requireWorkspaceAccess(
+                    <DeploymentUpdateAssistantAnalysisPage />,
+                    [ConsoleAccess.project.resources.update],
+                  ),
                   handle: breadcrumb('Edit'),
                 },
               ],
@@ -281,12 +377,18 @@ export const deploymentRoute: RouteObject = {
                 },
                 {
                   path: 'create',
-                  element: <DeploymentCreateAssistantToolPage />,
+                  element: requireWorkspaceAccess(
+                    <DeploymentCreateAssistantToolPage />,
+                    [ConsoleAccess.project.resources.create],
+                  ),
                   handle: breadcrumb('Create'),
                 },
                 {
                   path: ':assistantToolId',
-                  element: <DeploymentUpdateAssistantToolPage />,
+                  element: requireWorkspaceAccess(
+                    <DeploymentUpdateAssistantToolPage />,
+                    [ConsoleAccess.project.resources.update],
+                  ),
                   handle: breadcrumb('Edit'),
                 },
               ],
@@ -301,12 +403,18 @@ export const deploymentRoute: RouteObject = {
                 },
                 {
                   path: 'create',
-                  element: <DeploymentCreateAssistantWebhookPage />,
+                  element: requireWorkspaceAccess(
+                    <DeploymentCreateAssistantWebhookPage />,
+                    [ConsoleAccess.project.resources.create],
+                  ),
                   handle: breadcrumb('Create'),
                 },
                 {
                   path: ':webhookId',
-                  element: <DeploymentUpdateAssistantWebhookPage />,
+                  element: requireWorkspaceAccess(
+                    <DeploymentUpdateAssistantWebhookPage />,
+                    [ConsoleAccess.project.resources.update],
+                  ),
                   handle: breadcrumb('Edit'),
                 },
               ],
@@ -321,12 +429,18 @@ export const deploymentRoute: RouteObject = {
                 },
                 {
                   path: 'create',
-                  element: <DeploymentCreateAssistantAuthenticationPage />,
+                  element: requireWorkspaceAccess(
+                    <DeploymentCreateAssistantAuthenticationPage />,
+                    [ConsoleAccess.project.resources.create],
+                  ),
                   handle: breadcrumb('Create'),
                 },
                 {
                   path: 'edit',
-                  element: <DeploymentUpdateAssistantAuthenticationPage />,
+                  element: requireWorkspaceAccess(
+                    <DeploymentUpdateAssistantAuthenticationPage />,
+                    [ConsoleAccess.project.resources.update],
+                  ),
                   handle: breadcrumb('Edit'),
                 },
               ],
@@ -341,12 +455,18 @@ export const deploymentRoute: RouteObject = {
                 },
                 {
                   path: 'create',
-                  element: <DeploymentCreateAssistantTelemetryPage />,
+                  element: requireWorkspaceAccess(
+                    <DeploymentCreateAssistantTelemetryPage />,
+                    [ConsoleAccess.project.resources.create],
+                  ),
                   handle: breadcrumb('Create'),
                 },
                 {
                   path: ':telemetryId',
-                  element: <DeploymentUpdateAssistantTelemetryPage />,
+                  element: requireWorkspaceAccess(
+                    <DeploymentUpdateAssistantTelemetryPage />,
+                    [ConsoleAccess.project.resources.update],
+                  ),
                   handle: breadcrumb('Edit'),
                 },
               ],
@@ -361,12 +481,18 @@ export const deploymentRoute: RouteObject = {
                 },
                 {
                   path: 'create',
-                  element: <DeploymentCreateAssistantStoragePage />,
+                  element: requireWorkspaceAccess(
+                    <DeploymentCreateAssistantStoragePage />,
+                    [ConsoleAccess.project.resources.create],
+                  ),
                   handle: breadcrumb('Create'),
                 },
                 {
                   path: ':storageId',
-                  element: <DeploymentUpdateAssistantStoragePage />,
+                  element: requireWorkspaceAccess(
+                    <DeploymentUpdateAssistantStoragePage />,
+                    [ConsoleAccess.project.resources.update],
+                  ),
                   handle: breadcrumb('Edit'),
                 },
               ],
@@ -377,7 +503,10 @@ export const deploymentRoute: RouteObject = {
               children: [
                 {
                   index: true,
-                  element: <DeploymentConfigureAssistantDeploymentPage />,
+                  element: requireWorkspaceAccess(
+                    <DeploymentConfigureAssistantDeploymentPage />,
+                    [ConsoleAccess.project.deployments.read],
+                  ),
                 },
                 {
                   path: 'web',
@@ -385,13 +514,23 @@ export const deploymentRoute: RouteObject = {
                   children: [
                     {
                       index: true,
-                      element: (
-                        <DeploymentConfigureAssistantWebDeploymentPage />
+                      element: requireWorkspaceAccess(
+                        <DeploymentConfigureAssistantWebDeploymentPage />,
+                        [
+                          ConsoleAccess.project.deployments.read,
+                          ConsoleAccess.project.deployments.manage,
+                        ],
                       ),
                     },
                     {
                       path: ':deploymentId',
-                      element: <DeploymentEditAssistantWebDeploymentPage />,
+                      element: requireWorkspaceAccess(
+                        <DeploymentEditAssistantWebDeploymentPage />,
+                        [
+                          ConsoleAccess.project.deployments.read,
+                          ConsoleAccess.project.deployments.manage,
+                        ],
+                      ),
                       handle: breadcrumb('Edit'),
                     },
                   ],
@@ -402,13 +541,23 @@ export const deploymentRoute: RouteObject = {
                   children: [
                     {
                       index: true,
-                      element: (
-                        <DeploymentConfigureAssistantCallDeploymentPage />
+                      element: requireWorkspaceAccess(
+                        <DeploymentConfigureAssistantCallDeploymentPage />,
+                        [
+                          ConsoleAccess.project.deployments.read,
+                          ConsoleAccess.project.deployments.manage,
+                        ],
                       ),
                     },
                     {
                       path: ':deploymentId',
-                      element: <DeploymentEditAssistantCallDeploymentPage />,
+                      element: requireWorkspaceAccess(
+                        <DeploymentEditAssistantCallDeploymentPage />,
+                        [
+                          ConsoleAccess.project.deployments.read,
+                          ConsoleAccess.project.deployments.manage,
+                        ],
+                      ),
                       handle: breadcrumb('Edit'),
                     },
                   ],
@@ -419,13 +568,23 @@ export const deploymentRoute: RouteObject = {
                   children: [
                     {
                       index: true,
-                      element: (
-                        <DeploymentConfigureAssistantApiDeploymentPage />
+                      element: requireWorkspaceAccess(
+                        <DeploymentConfigureAssistantApiDeploymentPage />,
+                        [
+                          ConsoleAccess.project.deployments.read,
+                          ConsoleAccess.project.deployments.manage,
+                        ],
                       ),
                     },
                     {
                       path: ':deploymentId',
-                      element: <DeploymentEditAssistantApiDeploymentPage />,
+                      element: requireWorkspaceAccess(
+                        <DeploymentEditAssistantApiDeploymentPage />,
+                        [
+                          ConsoleAccess.project.deployments.read,
+                          ConsoleAccess.project.deployments.manage,
+                        ],
+                      ),
                       handle: breadcrumb('Edit'),
                     },
                   ],
@@ -436,14 +595,22 @@ export const deploymentRoute: RouteObject = {
                   children: [
                     {
                       index: true,
-                      element: (
-                        <DeploymentConfigureAssistantDebuggerDeploymentPage />
+                      element: requireWorkspaceAccess(
+                        <DeploymentConfigureAssistantDebuggerDeploymentPage />,
+                        [
+                          ConsoleAccess.project.deployments.read,
+                          ConsoleAccess.project.deployments.manage,
+                        ],
                       ),
                     },
                     {
                       path: ':deploymentId',
-                      element: (
-                        <DeploymentEditAssistantDebuggerDeploymentPage />
+                      element: requireWorkspaceAccess(
+                        <DeploymentEditAssistantDebuggerDeploymentPage />,
+                        [
+                          ConsoleAccess.project.deployments.read,
+                          ConsoleAccess.project.deployments.manage,
+                        ],
                       ),
                       handle: breadcrumb('Edit'),
                     },
@@ -454,11 +621,6 @@ export const deploymentRoute: RouteObject = {
           ],
         },
       ],
-    },
-    {
-      path: '*',
-      element: <StaticPageNotFoundPage />,
-      handle: breadcrumb('Not found'),
     },
   ],
 };

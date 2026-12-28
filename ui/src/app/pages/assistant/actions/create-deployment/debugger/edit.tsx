@@ -34,7 +34,10 @@ import {
 } from '@/app/components/domain/providers/text-to-speech/provider';
 import { useConfirmDialog } from '@/app/pages/assistant/actions/hooks/use-confirmation';
 import { PrimaryButton, SecondaryButton } from '@/app/components/ui/primitives';
-import { ButtonSet, CheckboxGroup } from '@carbon/react';
+import {
+  ButtonSet,
+  CheckboxGroup,
+} from '@/app/components/ui/primitives/carbon';
 import { InputCheckbox } from '@/app/components/ui/primitives';
 import { Notification } from '@/app/components/ui/feedback';
 import {
@@ -68,7 +71,7 @@ export function EditAssistantDebuggerDeploymentPage() {
   void deploymentId;
   return (
     <>
-      <Helmet title="Edit debugger deployment" />
+      <Helmet title="Edit Debugger Deployment" />
       {assistantId && (
         <EditAssistantDebuggerDeployment assistantId={assistantId} />
       )}
@@ -326,8 +329,8 @@ const EditAssistantDebuggerDeployment: FC<{ assistantId: string }> = ({
       <ConfirmDialogComponent />
       <div className="flex flex-col flex-1 min-h-0 bg-surface ">
         <DeploymentEditHeader
-          eyebrow="Debugger deployment"
-          title="Edit debugger deployment"
+          eyebrow="Debugger Deployment"
+          title="Edit Debugger Deployment"
           description="Update general experience, voice input, and voice output."
         />
 

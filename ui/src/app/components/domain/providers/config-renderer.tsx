@@ -57,16 +57,24 @@ interface FieldLabelRowProps {
   param: ParameterConfig;
   htmlFor?: string;
   className?: string;
+  isDuplicateLabel?: boolean;
 }
 
 function FieldHelp({ param }: Pick<FieldLabelRowProps, 'param'>) {
   return <HelpToggletip label={param.label} helpText={param.helpText} />;
 }
 
-function FieldLabelRow({ param, htmlFor, className }: FieldLabelRowProps) {
+function FieldLabelRow({
+  param,
+  htmlFor,
+  className,
+  isDuplicateLabel,
+}: FieldLabelRowProps) {
   return (
     <span className={cn('inline-flex items-center gap-1', className)}>
-      <FormLabel htmlFor={htmlFor}>{param.label}</FormLabel>
+      <FormLabel htmlFor={htmlFor} aria-hidden={isDuplicateLabel || undefined}>
+        {param.label}
+      </FormLabel>
       <HelpToggletip label={param.label} helpText={param.helpText} />
     </span>
   );
@@ -258,6 +266,7 @@ export function ConfigRenderer({
         );
 
       case 'slider':
+        const sliderId = `slider-${param.key}`;
         const sliderRawValue = getParamValue(param.key);
         const sliderSourceValue =
           sliderRawValue !== ''
@@ -270,17 +279,17 @@ export function ConfigRenderer({
           ? param.min ?? 0
           : sliderParsedValue;
         return (
-          <div
-            className={cn(
-              colSpanClass,
-              'relative',
-              param.helpText && '[&_.cds--label]:pe-8',
-            )}
-            key={param.key}
-          >
+          <div className={cn(colSpanClass)} key={param.key}>
+            <FieldLabelRow
+              param={param}
+              htmlFor={sliderId}
+              className="mb-2 w-fit"
+              isDuplicateLabel
+            />
             <Slider
-              id={`slider-${param.key}`}
+              id={sliderId}
               labelText={param.label}
+              hideLabel
               ariaLabelInput={param.label}
               min={param.min ?? 0}
               max={param.max ?? 1}
@@ -290,11 +299,6 @@ export function ConfigRenderer({
                 updateParameter(param.key, v.toString())
               }
             />
-            {param.helpText && (
-              <span className="absolute end-0 top-0">
-                <FieldHelp param={param} />
-              </span>
-            )}
           </div>
         );
 

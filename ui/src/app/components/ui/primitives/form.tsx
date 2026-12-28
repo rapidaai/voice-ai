@@ -217,14 +217,22 @@ export const FluidSelect = forwardRef<
 export type CarbonFluidTextAreaProps = ComponentPropsWithoutRef<
   typeof CarbonFluidTextArea
 > &
-  Pick<ComponentPropsWithoutRef<'textarea'>, 'name' | 'onBlur' | 'required'>;
+  Pick<ComponentPropsWithoutRef<'textarea'>, 'name' | 'onBlur' | 'required'> & {
+    isCode?: boolean;
+  };
 
 /** Carbon FluidTextArea: full-width multiline row for fluid forms and panels. */
 export function FluidTextArea({
   className,
+  isCode = false,
   ...rest
 }: CarbonFluidTextAreaProps) {
-  return <CarbonFluidTextArea className={cn(className)} {...rest} />;
+  return (
+    <CarbonFluidTextArea
+      className={cn(isCode && '[&_textarea]:font-mono', className)}
+      {...rest}
+    />
+  );
 }
 
 /** Carbon TextInputSkeleton: loading placeholder for TextInput. */
@@ -253,6 +261,8 @@ export interface CarbonTextAreaProps {
   invalid?: boolean;
   invalidText?: ReactNode;
   name?: string;
+  isCode?: boolean;
+  onBlur?: (e: ChangeEvent<HTMLTextAreaElement>) => void;
   onChange?: (e: ChangeEvent<HTMLTextAreaElement>) => void;
   placeholder?: string;
   readOnly?: boolean;
@@ -266,21 +276,17 @@ export interface CarbonTextAreaProps {
 }
 
 /** Carbon TextArea: multi-line text field with label, helper, and validation. */
-export function TextArea({
-  labelText,
-  className,
-  rows = 4,
-  ...rest
-}: CarbonTextAreaProps) {
-  return (
+export const TextArea = forwardRef<HTMLTextAreaElement, CarbonTextAreaProps>(
+  ({ labelText, className, isCode = false, rows = 4, ...rest }, ref) => (
     <CarbonTextArea
+      ref={ref}
       labelText={labelText}
-      className={cn(className)}
+      className={cn(isCode && '[&_textarea]:font-mono', className)}
       rows={rows}
       {...rest}
     />
-  );
-}
+  ),
+);
 
 /** Carbon TextAreaSkeleton: loading placeholder for TextArea. */
 export function TextAreaSkeleton({

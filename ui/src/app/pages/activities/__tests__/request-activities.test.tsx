@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { ListingPage } from '@/app/pages/activities/webhook-activities';
 import { RetryHTTPLog } from '@rapidaai/react';
+import { Permission, type PermissionKey } from '@/access';
+import { AuthContext } from '@/context/auth-context';
 
 const mockGetActivities = jest.fn();
 const mockAddCriterias = jest.fn();
@@ -109,7 +111,7 @@ jest.mock('@/stores/activity/webhook-log.store', () => ({
 }));
 
 jest.mock('@/app/pages/assistant/actions/hooks/use-confirmation', () => {
-  const React = require('react');
+  const React = require('react') as typeof import('react');
   return {
     useConfirmDialog: ({ title = 'Confirm' }: { title?: string } = {}) => {
       const [isOpen, setIsOpen] = React.useState(false);
@@ -200,7 +202,7 @@ jest.mock('@/app/components/domain/indicators/http-status', () => ({
 }));
 
 jest.mock('@carbon/react', () => {
-  const React = require('react');
+  const React = require('react') as typeof import('react');
   const Div = ({ children, ...props }: any) =>
     React.createElement('div', props, children);
   return {
@@ -226,6 +228,29 @@ jest.mock('react-hot-toast/headless', () => ({
   error: jest.fn(),
 }));
 
+const renderListing = (
+  permissions: PermissionKey[] = [
+    Permission.ProjectObservabilityRead,
+    Permission.ProjectResourcesUpdate,
+    Permission.ProjectResourcesRead,
+    Permission.ProjectConversationsRead,
+  ],
+) =>
+  render(
+    <AuthContext.Provider
+      value={
+        {
+          getCurrentOrganization: () => ({ rolesList: [] }),
+          getCurrentProject: () => ({
+            rolesList: [{ permissionsList: permissions.map(key => ({ key })) }],
+          }),
+        } as never
+      }
+    >
+      <ListingPage />
+    </AuthContext.Provider>,
+  );
+
 describe('Request logs listing', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -240,7 +265,7 @@ describe('Request logs listing', () => {
   });
 
   it('renders request log data using HTTP log fields', async () => {
-    const { container } = render(<ListingPage />);
+    const { container } = renderListing();
 
     await waitFor(() => expect(mockGetActivities).toHaveBeenCalledTimes(1));
     expect(screen.getByText('Request Logs')).toBeInTheDocument();
@@ -251,6 +276,9 @@ describe('Request logs listing', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('req-123')).toBeInTheDocument();
     expect(screen.getByText('conversation.begin')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /session-1/i }),
+    ).toBeInTheDocument();
     expect(container.querySelector('[data-page-scroll]')).toHaveClass(
       'overflow-y-auto',
       'overflow-x-hidden',
@@ -266,7 +294,7 @@ describe('Request logs listing', () => {
 
   it('retries request only after confirm dialog acceptance', async () => {
     const user = userEvent.setup({ writeToClipboard: false });
-    render(<ListingPage />);
+    renderListing();
 
     await waitFor(() => expect(mockGetActivities).toHaveBeenCalledTimes(1));
     await user.click(screen.getByRole('button', { name: 'Retry request' }));
@@ -276,5 +304,19 @@ describe('Request logs listing', () => {
 
     await waitFor(() => expect(RetryHTTPLog).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(mockGetActivities).toHaveBeenCalledTimes(2));
+  });
+
+  it('hides retry when the user can read logs but cannot update resources', async () => {
+    renderListing([Permission.ProjectObservabilityRead]);
+
+    await waitFor(() => expect(mockGetActivities).toHaveBeenCalledTimes(1));
+    expect(screen.getByText('req-123')).toBeInTheDocument();
+    expect(screen.getByText('session-1')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /session-1/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Retry request' }),
+    ).not.toBeInTheDocument();
   });
 });

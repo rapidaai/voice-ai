@@ -107,6 +107,8 @@ export NODE_PATH="$dependency_directory/node_modules"
 export FLOW_POSTGRES_HOST=${FLOW_POSTGRES_HOST:-localhost}
 export PGPASSWORD=${PGPASSWORD:-rapida_db_password}
 export FLOW_ARI_HOST=${FLOW_ARI_HOST:-localhost}
+export FLOW_MOCK_HOST=${FLOW_MOCK_HOST:-localhost}
+export FLOW_REDIS_HOST=${FLOW_REDIS_HOST:-localhost}
 
 if [[ "$flow_client" == nodejs ]]; then
   export WEB_API_ENDPOINT=${WEB_API_ENDPOINT:-localhost:9001}

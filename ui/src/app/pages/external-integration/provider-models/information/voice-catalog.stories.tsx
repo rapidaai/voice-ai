@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Add } from '@carbon/icons-react';
-import { Button } from '@carbon/react';
+import { Button } from '@/app/components/ui/primitives/carbon';
 import { MemoryRouter } from 'react-router-dom';
 import { VoiceCatalog } from './voice-catalog';
 

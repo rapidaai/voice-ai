@@ -15,11 +15,18 @@ files=(
   just/ci-github-actions.sh
   just/ci.just
   just/ci-stack.sh
+  tests/runner
   tests/flows
+  tests/integration
   tests/smoke
 )
 
-if grep -R -n -F -- 'document-api' "${files[@]}"; then
+boundary_matches=$(grep -R -n -F --exclude='README.md' -- 'document-api' "${files[@]}" || true)
+runtime_matches=$(printf '%s\n' "$boundary_matches" \
+  | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*(//|#)' || true)
+
+if [[ -n "$runtime_matches" ]]; then
+  printf '%s\n' "$runtime_matches"
   echo 'document-api must remain outside CI, packaging, and release flows.' >&2
   exit 1
 fi

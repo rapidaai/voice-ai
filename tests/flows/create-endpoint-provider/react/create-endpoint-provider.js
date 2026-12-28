@@ -1,13 +1,20 @@
 require("../../react-environment");
+const { projectCredentialAuth } = require("../../project-credential-auth");
 
 const {
   ConnectionConfig,
   CreateEndpoint,
+  CreateEndpointCacheConfiguration,
   CreateEndpointProviderModel,
+  CreateEndpointRetryConfiguration,
+  CreateEndpointTag,
   EndpointAttribute,
   EndpointProviderModelAttribute,
+  GetAllEndpoint,
+  GetAllEndpointProviderModel,
   GetEndpoint,
   Metadata,
+  UpdateEndpointDetail,
   UpdateEndpointVersion,
 } = require("@rapidaai/react");
 
@@ -28,6 +35,39 @@ function requireSuccess(response, action) {
       `${action} failed with code ${response?.getCode()}: ${message}`,
     );
   }
+}
+
+async function expectTransportError(action, wantedCode, wantedMessage, invoke) {
+  let observedError;
+  try {
+    await invoke();
+  } catch (error) {
+    observedError = error;
+  }
+  if (!observedError) {
+    throw new Error(`${action} unexpectedly succeeded`);
+  }
+  if (
+    observedError.code !== wantedCode ||
+    !observedError.message.includes(wantedMessage)
+  ) {
+    throw new Error(
+      `${action} returned ${observedError.code}: ${observedError.message}`,
+      { cause: observedError },
+    );
+  }
+}
+
+function callbackResult(invoke) {
+  return new Promise((resolve, reject) => {
+    invoke((error, response) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve(response);
+    });
+  });
 }
 
 function createModelAttribute(provider, model, description) {
@@ -106,6 +146,81 @@ function deployEndpointVersion(connection, endpointID, modelID, auth) {
       },
     );
   });
+}
+
+function getAllEndpoints(connection, auth) {
+  return callbackResult((callback) =>
+    GetAllEndpoint(connection, 1, 100, [], callback, auth),
+  );
+}
+
+function getAllEndpointProviderModels(connection, endpointID, auth) {
+  return callbackResult((callback) =>
+    GetAllEndpointProviderModel(
+      connection,
+      endpointID,
+      1,
+      100,
+      [],
+      callback,
+      auth,
+    ),
+  );
+}
+
+function updateEndpointDetail(
+  connection,
+  endpointID,
+  name,
+  description,
+  auth,
+) {
+  return callbackResult((callback) =>
+    UpdateEndpointDetail(
+      connection,
+      endpointID,
+      name,
+      description,
+      auth,
+      callback,
+    ),
+  );
+}
+
+function createEndpointTag(connection, endpointID, tags, auth) {
+  return callbackResult((callback) =>
+    CreateEndpointTag(connection, endpointID, tags, auth, callback),
+  );
+}
+
+function createEndpointRetryConfiguration(connection, endpointID, auth) {
+  return callbackResult((callback) =>
+    CreateEndpointRetryConfiguration(
+      connection,
+      endpointID,
+      "retry-on-status",
+      "3",
+      "1",
+      true,
+      ["5XX"],
+      auth,
+      callback,
+    ),
+  );
+}
+
+function createEndpointCacheConfiguration(connection, endpointID, auth) {
+  return callbackResult((callback) =>
+    CreateEndpointCacheConfiguration(
+      connection,
+      endpointID,
+      "standard",
+      "60",
+      0.9,
+      auth,
+      callback,
+    ),
+  );
 }
 
 function assertModel(model, endpointID, modelID, provider, optionValue) {
@@ -198,6 +313,23 @@ async function runFlow(mode, endpointNumber) {
     "openai",
   );
 
+  const observerAuth = projectCredentialAuth(
+    ConnectionConfig,
+    requireValue("FLOW_OBSERVER_API_KEY"),
+  );
+
+  if (endpointNumber === 1) {
+    const listResponse = await getAllEndpoints(connection, observerAuth);
+    requireSuccess(listResponse, "observer endpoint listing");
+    if (
+      !listResponse
+        .getDataList()
+        .some((listedEndpoint) => listedEndpoint.getId() === endpoint.getId())
+    ) {
+      throw new Error("observer endpoint listing omitted the created endpoint");
+    }
+  }
+
   const initialGetResponse = await getEndpoint(
     connection,
     endpoint.getId(),
@@ -234,6 +366,93 @@ async function runFlow(mode, endpointNumber) {
     "anthropic",
   );
 
+  let expectedEndpointName = endpointName;
+  if (endpointNumber === 1) {
+    const providerListResponse = await getAllEndpointProviderModels(
+      connection,
+      endpoint.getId(),
+      observerAuth,
+    );
+    requireSuccess(providerListResponse, "observer endpoint model listing");
+    const modelIDs = new Set(
+      providerListResponse.getDataList().map((listedModel) => listedModel.getId()),
+    );
+    if (!modelIDs.has(initialModelID) || !modelIDs.has(secondaryModelID)) {
+      throw new Error("endpoint model listing omitted a created provider model");
+    }
+
+    const updatedName = `${endpointName} updated`;
+    await expectTransportError(
+      "observer endpoint detail update",
+      7,
+      "Access denied",
+      () =>
+        updateEndpointDetail(
+          connection,
+          endpoint.getId(),
+          updatedName,
+          "CI observer update must fail",
+          observerAuth,
+        ),
+    );
+    const updateResponse = await updateEndpointDetail(
+      connection,
+      endpoint.getId(),
+      updatedName,
+      "CI updated React SDK endpoint",
+      mode.auth,
+    );
+    requireSuccess(updateResponse, "endpoint detail update");
+    if (
+      updateResponse.getData()?.getName() !== updatedName ||
+      updateResponse.getData()?.getDescription() !==
+        "CI updated React SDK endpoint"
+    ) {
+      throw new Error("endpoint detail update returned unexpected data");
+    }
+    expectedEndpointName = updatedName;
+
+    const tagResponse = await createEndpointTag(
+      connection,
+      endpoint.getId(),
+      ["ci", "flow"],
+      mode.auth,
+    );
+    requireSuccess(tagResponse, "endpoint tag creation");
+
+    const retryResponse = await createEndpointRetryConfiguration(
+      connection,
+      endpoint.getId(),
+      mode.auth,
+    );
+    requireSuccess(retryResponse, "endpoint retry configuration creation");
+    const retry = retryResponse.getData();
+    if (
+      retry?.getRetrytype() !== "retry-on-status" ||
+      retry.getMaxattempts() !== "3" ||
+      retry.getDelayseconds() !== "1" ||
+      !retry.getExponentialbackoff() ||
+      retry.getRetryablesList()[0] !== "5XX"
+    ) {
+      throw new Error("endpoint retry configuration returned unexpected data");
+    }
+
+    const cacheResponse = await createEndpointCacheConfiguration(
+      connection,
+      endpoint.getId(),
+      mode.auth,
+    );
+    requireSuccess(cacheResponse, "endpoint cache configuration creation");
+    const cache = cacheResponse.getData();
+    if (
+      cache?.getCachetype() !== "standard" ||
+      cache.getExpiryinterval() !== "60" ||
+      Math.abs(cache.getMatchthreshold() - 0.9) > 0.0001
+    ) {
+      throw new Error("endpoint cache configuration returned unexpected data");
+    }
+  }
+
   const deployResponse = await deployEndpointVersion(
     connection,
     endpoint.getId(),
@@ -252,7 +471,7 @@ async function runFlow(mode, endpointNumber) {
   assertEndpoint(
     deployedEndpoint,
     endpoint.getId(),
-    endpointName,
+    expectedEndpointName,
     secondaryModelID,
   );
   assertModel(

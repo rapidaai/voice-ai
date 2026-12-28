@@ -16,6 +16,7 @@ import (
 	"github.com/rapidaai/api/assistant-api/config"
 	internal_vobiz "github.com/rapidaai/api/assistant-api/internal/channel/telephony/internal/vobiz/internal"
 	configs "github.com/rapidaai/config"
+	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -25,7 +26,7 @@ func TestReceiveCall_OutboundAnswerRequestReturnsXMLAndSkipsInboundSetup(t *test
 	gin.SetMode(gin.TestMode)
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
-	req := httptest.NewRequest(http.MethodPost, "/v1/talk/vobiz/call/42?CustomField=v1%2Ftalk%2Fvobiz%2Fctx%2Fctx-1&StatusCallback=v1%2Ftalk%2Fvobiz%2Fctx%2Fctx-1%2Fevent", nil)
+	req := httptest.NewRequest(http.MethodPost, "/v1/talk/vobiz/call/42?CustomField=v1%2Ftalk%2Fcalls%2Fctx-1%2Fmedia&StatusCallback=v1%2Ftalk%2Fcalls%2Fctx-1%2Fevents", nil)
 	c.Request = req
 
 	tel := &vobizTelephony{appCfg: &config.AssistantConfig{AppConfig: configs.AppConfig{Assistant: configs.ServiceHostConfig{Public: "app.rapida.ai"}}}}
@@ -35,8 +36,8 @@ func TestReceiveCall_OutboundAnswerRequestReturnsXMLAndSkipsInboundSetup(t *test
 	assert.Nil(t, callInfo)
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), `<Response><Stream`)
-	assert.Contains(t, w.Body.String(), `statusCallbackUrl="https://app.rapida.ai/v1/talk/vobiz/ctx/ctx-1/event"`)
-	assert.Contains(t, w.Body.String(), `wss://app.rapida.ai/v1/talk/vobiz/ctx/ctx-1`)
+	assert.Contains(t, w.Body.String(), `statusCallbackUrl="https://app.rapida.ai/v1/talk/calls/ctx-1/events"`)
+	assert.Contains(t, w.Body.String(), `wss://app.rapida.ai/v1/talk/calls/ctx-1/media`)
 }
 
 func TestReceiveCall_ParsesFormBodyPayload(t *testing.T) {
@@ -68,7 +69,7 @@ func TestStatusCallback_ParsesFormBody(t *testing.T) {
 	require.NoError(t, err)
 
 	tel := &vobizTelephony{logger: logger}
-	statusInfo, err := tel.StatusCallback(c, nil, 0, 0)
+	statusInfo, err := tel.StatusCallback(c, authentication.Principal{}, 0, 0)
 
 	require.NoError(t, err)
 	require.NotNil(t, statusInfo)

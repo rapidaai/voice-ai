@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -29,17 +30,20 @@ import (
 	assistant_sip "github.com/rapidaai/api/assistant-api/sip"
 	sip_runtime "github.com/rapidaai/api/assistant-api/sip/runtime"
 	assistant_socket "github.com/rapidaai/api/assistant-api/socket"
-	"github.com/rapidaai/pkg/authenticators"
+	"github.com/rapidaai/pkg/authentication/policy"
+	authentication_resolver "github.com/rapidaai/pkg/authentication/resolver"
 	rapida_client "github.com/rapidaai/pkg/clients/rapida"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/pkg/connectors"
 	"github.com/rapidaai/pkg/middlewares"
+	middleware_authentication "github.com/rapidaai/pkg/middlewares/authentication"
+	"github.com/rapidaai/pkg/utils"
 	"github.com/soheilhy/cmux"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc"
 )
 
-// wrapper for gin engine
+// AppRunner owns the Assistant service configuration, transports, dependencies, and cleanup callbacks.
 type AppRunner struct {
 	E          *gin.Engine
 	S          *grpc.Server
@@ -54,149 +58,201 @@ type AppRunner struct {
 }
 
 func main() {
-
-	// creating a common context
 	ctx := context.Background()
 
 	appRunner := AppRunner{E: gin.New()}
-	// resolving configuration
 	if err := appRunner.ResolveConfig(); err != nil {
+		log.Printf("assistant configuration failed: %v", err)
 		panic(err)
 	}
-	// logging
 	if err := appRunner.Logging(); err != nil {
+		log.Printf("assistant logger initialization failed: %v", err)
 		panic(err)
 	}
-	// adding all connectors
+	// Initialization can register cleanup before returning an error, so arm cleanup first.
+	defer appRunner.Close(ctx)
+
 	appRunner.AllConnectors()
 
-	// Migration if needed to run
 	if err := appRunner.Migrate(); err != nil {
-		appRunner.Logger.Errorf("Warning: Migration failed: %v", err)
+		appRunner.Logger.Errorf("assistant migration failed: %v", err)
 		panic(err)
 	}
 	if err := appRunner.Init(ctx); err != nil {
-		appRunner.Close(ctx)
+		appRunner.Logger.Errorf("assistant initialization failed: %v", err)
 		panic(err)
 	}
-	defer appRunner.Close(ctx)
 
-	// init
-	userAuthenticator := authenticators.NewUserAuthenticator(&appRunner.Cfg.AppConfig, appRunner.Logger, appRunner.Clients.Authentication)
-	projectAuthenticator := authenticators.NewProjectAuthenticator(&appRunner.Cfg.AppConfig, appRunner.Logger, appRunner.Clients.Authentication)
-	organizationAuthenticator := authenticators.NewOrganizationAuthenticator(&appRunner.Cfg.AppConfig, appRunner.Logger, appRunner.Clients.Authentication)
-	serviceAuthenticator := authenticators.NewServiceAuthenticator(&appRunner.Cfg.AppConfig, appRunner.Logger)
+	assistantPolicy, err := policy.NewAssistantAuthorizationPolicy()
+	if err != nil {
+		appRunner.Logger.Errorf("assistant authorization policy initialization failed: %v", err)
+		panic(err)
+	}
 	appRunner.S = grpc.NewServer(
 		grpc.ChainStreamInterceptor(
 			middlewares.NewRequestLoggerStreamServerMiddleware(appRunner.Cfg.Name, appRunner.Logger),
 			middlewares.NewRecoveryStreamServerMiddleware(appRunner.Logger),
-
-			middlewares.NewProjectAuthenticatorStreamServerMiddleware(projectAuthenticator, appRunner.Logger),
-			middlewares.NewOrganizationAuthenticatorStreamServerMiddleware(organizationAuthenticator, appRunner.Logger),
-			middlewares.NewServiceAuthenticatorStreamServerMiddleware(serviceAuthenticator, appRunner.Logger),
-			middlewares.NewAuthenticationStreamServerMiddleware(userAuthenticator, appRunner.Logger),
-
-			middlewares.NewClientInformationStreamServerMiddleware(
-				appRunner.Logger,
-			),
+			middleware_authentication.NewProjectStreamMiddleware(authentication_resolver.NewProjectPrincipalResolver(appRunner.Clients.Authentication), appRunner.Logger),
+			middleware_authentication.NewOrganizationStreamMiddleware(authentication_resolver.NewOrganizationPrincipalResolver(appRunner.Clients.Authentication), appRunner.Logger),
+			middleware_authentication.NewServiceStreamMiddleware(authentication_resolver.NewServicePrincipalResolver(appRunner.Cfg.Name, appRunner.Cfg.ServiceAuthenticationKey()), appRunner.Logger),
+			middleware_authentication.NewUserStreamMiddleware(authentication_resolver.NewUserPrincipalResolver(appRunner.Clients.Authentication), appRunner.Logger),
+			middleware_authentication.NewPolicyStreamMiddleware(assistantPolicy, appRunner.Logger),
+			middlewares.NewClientInformationStreamServerMiddleware(appRunner.Logger),
 		),
 		grpc.ChainUnaryInterceptor(
-			middlewares.NewRequestLoggerUnaryServerMiddleware(appRunner.Cfg.AppConfig.Name, appRunner.Logger),
+			middlewares.NewRequestLoggerUnaryServerMiddleware(appRunner.Cfg.Name, appRunner.Logger),
 			middlewares.NewRecoveryUnaryServerMiddleware(appRunner.Logger),
-
-			middlewares.NewProjectAuthenticatorUnaryServerMiddleware(projectAuthenticator, appRunner.Logger),
-			middlewares.NewOrganizationAuthenticatorUnaryServerMiddleware(organizationAuthenticator, appRunner.Logger),
-			middlewares.NewServiceAuthenticatorUnaryServerMiddleware(serviceAuthenticator, appRunner.Logger),
-			middlewares.NewAuthenticationUnaryServerMiddleware(userAuthenticator, appRunner.Logger),
-
-			middlewares.NewClientInformationUnaryServerMiddleware(
-				appRunner.Logger,
-			),
+			middleware_authentication.NewProjectUnaryMiddleware(authentication_resolver.NewProjectPrincipalResolver(appRunner.Clients.Authentication), appRunner.Logger),
+			middleware_authentication.NewOrganizationUnaryMiddleware(authentication_resolver.NewOrganizationPrincipalResolver(appRunner.Clients.Authentication), appRunner.Logger),
+			middleware_authentication.NewServiceUnaryMiddleware(authentication_resolver.NewServicePrincipalResolver(appRunner.Cfg.Name, appRunner.Cfg.ServiceAuthenticationKey()), appRunner.Logger),
+			middleware_authentication.NewUserUnaryMiddleware(authentication_resolver.NewUserPrincipalResolver(appRunner.Clients.Authentication), appRunner.Logger),
+			middleware_authentication.NewPolicyUnaryMiddleware(assistantPolicy, appRunner.Logger),
+			middlewares.NewClientInformationUnaryServerMiddleware(appRunner.Logger),
 		),
 		grpc.MaxRecvMsgSize(commons.MaxRecvMsgSize), // 10 MB
 		grpc.MaxSendMsgSize(commons.MaxSendMsgSize), // 10 MB
 	)
 
-	// add all engine which required to run in same application like grpc server, http server, socket server etc.
-	appRunner.AllEngine(ctx)
+	if err := appRunner.AllEngine(ctx); err != nil {
+		appRunner.Logger.Errorf("assistant engine initialization failed: %v", err)
+		panic(err)
+	}
 
-	// add all middleware depends on configurations
-	appRunner.AllMiddlewares(ctx)
+	appRunner.AllMiddlewares()
+	appRunner.E.Use(
+		middleware_authentication.NewProjectHTTPMiddleware(authentication_resolver.NewProjectPrincipalResolver(appRunner.Clients.Authentication), appRunner.Logger),
+		middleware_authentication.NewOrganizationHTTPMiddleware(authentication_resolver.NewOrganizationPrincipalResolver(appRunner.Clients.Authentication), appRunner.Logger),
+		middleware_authentication.NewServiceHTTPMiddleware(authentication_resolver.NewServicePrincipalResolver(appRunner.Cfg.Name, appRunner.Cfg.ServiceAuthenticationKey()), appRunner.Logger),
+		middleware_authentication.NewUserHTTPMiddleware(authentication_resolver.NewUserPrincipalResolver(appRunner.Clients.Authentication), appRunner.Logger),
+		middleware_authentication.NewPolicyHTTPMiddleware(assistantPolicy, appRunner.Logger),
+	)
 
-	// all router add all handlers which required to resolve the service request
-	appRunner.AllRouters(ctx)
+	appRunner.AllRouters()
 
-	// all engine start all required engine like grpc server, http server, socket server etc.
 	listener, err := net.Listen("tcp", fmt.Sprintf("%s:%d", appRunner.Cfg.Host, appRunner.Cfg.Port))
 	if err != nil {
-		log.Fatalf("Failed to create connection tcp %v", err)
+		appRunner.Logger.Errorf("assistant listener initialization failed: %v", err)
 		panic(err)
 	}
 
-	cmuxListener := cmux.New(listener)
-	http2GRPCFilteredListener := cmuxListener.Match(cmux.HTTP2())
-	grpcFilteredListener := cmuxListener.Match(
-		cmux.HTTP1HeaderField("content-type", "application/grpc-web+proto"),
-		cmux.HTTP1HeaderField("sec-websocket-protocol", "grpc-websockets"),
-		cmux.HTTP1HeaderField("x-grpc-web", "1"))
-	rpcFilteredListener := cmuxListener.Match(cmux.Any())
-	group, ctx := errgroup.WithContext(ctx)
-
-	// here is grpc
-	group.Go(func() error {
-		err = appRunner.S.Serve(http2GRPCFilteredListener)
-		if err != nil {
-			appRunner.Logger.Errorf("Failed to start grpc server err: %v", err)
-		}
-		return err
-	})
-	group.Go(func() error {
-		err = appRunner.E.RunListener(rpcFilteredListener)
-		if err != nil {
-			appRunner.Logger.Errorf("Failed to start gin server err: %v", err)
-		}
-		return err
-	})
-	group.Go(func() error {
-		//
-		wrappedServer := grpcweb.WrapServer(appRunner.S,
-			grpcweb.WithWebsockets(true),
-			grpcweb.WithWebsocketOriginFunc(func(req *http.Request) bool {
-				return true
-			}),
-			grpcweb.WithWebsocketPingInterval(2*time.Second),
-			grpcweb.WithWebsocketsMessageReadLimit(100*1024*1024),
-		)
-		handler := func(resp http.ResponseWriter, req *http.Request) {
-			wrappedServer.ServeHTTP(resp, req)
-		}
-
-		httpServer := http.Server{
-			Handler: http.HandlerFunc(handler),
-		}
-		err = httpServer.Serve(grpcFilteredListener)
-		if err != nil {
-			appRunner.Logger.Errorf("Failed to start grpc server err: %v", err)
-		}
-		return err
-
-	})
-
-	//serve now
-	err = cmuxListener.Serve()
-	if err != nil {
-		appRunner.Logger.Errorf("Failed to start grpc server err: %v", err)
+	signalContext, stopSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
+	if err := appRunner.serve(signalContext, listener); err != nil {
+		appRunner.Logger.Errorf("assistant server stopped unexpectedly: %v", err)
 		panic(err)
 	}
-
-	err = group.Wait()
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
-	// done with ctx
-	ctx.Done()
-	<-quit
 }
 
+func (app *AppRunner) serve(ctx context.Context, listener net.Listener) error {
+	cmuxListener := cmux.New(listener)
+	// Match order sets routing priority, so protocol-specific listeners precede HTTP.
+	grpcListener := cmuxListener.Match(cmux.HTTP2())
+	grpcWebListener := cmuxListener.Match(
+		cmux.HTTP1HeaderField("content-type", "application/grpc-web+proto"),
+		cmux.HTTP1HeaderField("sec-websocket-protocol", "grpc-websockets"),
+		cmux.HTTP1HeaderField("x-grpc-web", "1"),
+	)
+	httpListener := cmuxListener.Match(cmux.Any())
+
+	ginServer := &http.Server{
+		Handler:           app.E,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	grpcWebServer := &http.Server{
+		Handler: grpcweb.WrapServer(app.S,
+			grpcweb.WithWebsockets(true),
+			grpcweb.WithWebsocketOriginFunc(func(*http.Request) bool { return true }),
+			grpcweb.WithWebsocketPingInterval(2*time.Second),
+			grpcweb.WithWebsocketsMessageReadLimit(100*1024*1024),
+		),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	group, groupContext := errgroup.WithContext(ctx)
+	group.Go(func() error {
+		if err := app.S.Serve(grpcListener); err != nil {
+			if groupContext.Err() != nil {
+				return nil
+			}
+			return fmt.Errorf("serve gRPC: %w", err)
+		}
+		if groupContext.Err() == nil {
+			return errors.New("gRPC server stopped unexpectedly")
+		}
+		return nil
+	})
+	group.Go(func() error {
+		if err := ginServer.Serve(httpListener); err != nil {
+			if groupContext.Err() != nil {
+				return nil
+			}
+			return fmt.Errorf("serve HTTP: %w", err)
+		}
+		if groupContext.Err() == nil {
+			return errors.New("HTTP server stopped unexpectedly")
+		}
+		return nil
+	})
+	group.Go(func() error {
+		if err := grpcWebServer.Serve(grpcWebListener); err != nil {
+			if groupContext.Err() != nil {
+				return nil
+			}
+			return fmt.Errorf("serve gRPC-Web: %w", err)
+		}
+		if groupContext.Err() == nil {
+			return errors.New("gRPC-Web server stopped unexpectedly")
+		}
+		return nil
+	})
+	group.Go(func() error {
+		if err := cmuxListener.Serve(); err != nil {
+			if groupContext.Err() != nil {
+				return nil
+			}
+			return fmt.Errorf("serve connection multiplexer: %w", err)
+		}
+		if groupContext.Err() == nil {
+			return errors.New("connection multiplexer stopped unexpectedly")
+		}
+		return nil
+	})
+	group.Go(func() error {
+		<-groupContext.Done()
+		// Shutdown must outlive signal cancellation while active requests and streams drain.
+		shutdownContext := context.WithoutCancel(ctx)
+		// Independent tasks ensure one cleanup failure does not cancel sibling cleanup.
+		var shutdownGroup errgroup.Group
+		shutdownGroup.Go(func() error {
+			cmuxListener.Close()
+			if err := listener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+				return fmt.Errorf("close server listener: %w", err)
+			}
+			return nil
+		})
+		shutdownGroup.Go(func() error {
+			if err := ginServer.Shutdown(shutdownContext); err != nil && !errors.Is(err, net.ErrClosed) {
+				return fmt.Errorf("shut down HTTP server: %w", err)
+			}
+			return nil
+		})
+		shutdownGroup.Go(func() error {
+			if err := grpcWebServer.Shutdown(shutdownContext); err != nil && !errors.Is(err, net.ErrClosed) {
+				return fmt.Errorf("shut down gRPC-Web server: %w", err)
+			}
+			return nil
+		})
+		shutdownGroup.Go(func() error {
+			app.S.GracefulStop()
+			return nil
+		})
+		return shutdownGroup.Wait()
+	})
+
+	return group.Wait()
+}
+
+// Logging initializes the application logger from the resolved service configuration.
 func (app *AppRunner) Logging() error {
 	aLogger, err := commons.NewApplicationLogger(
 		commons.Level(app.Cfg.LogLevel),
@@ -209,6 +265,7 @@ func (app *AppRunner) Logging() error {
 	return nil
 }
 
+// AllConnectors constructs the configured data connectors without opening their connections.
 func (g *AppRunner) AllConnectors() {
 	g.Postgres = connectors.NewPostgresConnector(&g.Cfg.PostgresConfig, g.Logger)
 	g.Redis = connectors.NewRedisConnector(&g.Cfg.RedisConfig, g.Logger)
@@ -218,24 +275,20 @@ func (g *AppRunner) AllConnectors() {
 	// g.Weaviate = vdb_connectors.NewWeaviateConnector(&g.Cfg.WeaviateConfig, g.Logger)
 }
 
-// initialize the config of application using viper and return loaded appconfig to be used in
-// if any error return or nil.
+// ResolveConfig loads the Assistant service configuration and selects the Gin runtime mode.
 func (app *AppRunner) ResolveConfig() error {
 	vConfig, err := config.InitConfig()
 	if err != nil {
-		log.Fatalf("Unable to parse viper config to application configuration : %v", err)
-		return err
+		return fmt.Errorf("initialize assistant configuration: %w", err)
 	}
 
 	cfg, err := config.GetApplicationConfig(vConfig)
 	if err != nil {
-		log.Fatalf("Unable to parse viper config to application configuration : %v", err)
-		return err
+		return fmt.Errorf("decode assistant configuration: %w", err)
 	}
 
 	app.Cfg = cfg
 	gin.SetMode(gin.ReleaseMode)
-	// debug mode of gin when runing log in debug mode.
 	if cfg.LogLevel == "debug" {
 		gin.SetMode(gin.DebugMode)
 	}
@@ -243,13 +296,12 @@ func (app *AppRunner) ResolveConfig() error {
 
 }
 
-// init for app close
+// Init connects configured dependencies and registers cleanup callbacks for successful steps.
 func (app *AppRunner) Init(ctx context.Context) error {
 	if app.Postgres != nil {
 		err := app.Postgres.Connect(ctx)
 		if err != nil {
-			app.Logger.Error("error while connecting to postgres.", err)
-			return err
+			return fmt.Errorf("connect postgres: %w", err)
 		}
 		app.Closeable = append(app.Closeable, app.Postgres.Disconnect)
 	}
@@ -257,8 +309,7 @@ func (app *AppRunner) Init(ctx context.Context) error {
 	if app.Redis != nil {
 		err := app.Redis.Connect(ctx)
 		if err != nil {
-			app.Logger.Error("error while connecting to redis.", err)
-			return err
+			return fmt.Errorf("connect redis: %w", err)
 		}
 		app.Closeable = append(app.Closeable, app.Redis.Disconnect)
 	}
@@ -266,8 +317,7 @@ func (app *AppRunner) Init(ctx context.Context) error {
 	if app.Opensearch != nil {
 		err := app.Opensearch.Connect(ctx)
 		if err != nil {
-			app.Logger.Error("error while connecting to opensearch.", err)
-			return err
+			return fmt.Errorf("connect opensearch: %w", err)
 		}
 		app.Closeable = append(app.Closeable, app.Opensearch.Disconnect)
 	}
@@ -277,16 +327,19 @@ func (app *AppRunner) Init(ctx context.Context) error {
 		return fmt.Errorf("initialize internal clients: %w", err)
 	}
 	app.Clients = clients
-	app.Closeable = append(app.Closeable, app.Clients.Close)
+	if app.Clients != nil {
+		app.Closeable = append(app.Closeable, app.Clients.Close)
+	}
 
 	return nil
 }
 
-// closer for app runner
+// Close unwinds cleanup callbacks in reverse registration order and logs individual failures.
 func (app *AppRunner) Close(ctx context.Context) {
 	if len(app.Closeable) > 0 {
 		app.Logger.Debug("there are closeable references to closed")
-		for _, closeable := range app.Closeable {
+		for index := len(app.Closeable) - 1; index >= 0; index-- {
+			closeable := app.Closeable[index]
 			err := closeable(ctx)
 			if err != nil {
 				app.Logger.Errorf("error while closing %v", err)
@@ -295,8 +348,8 @@ func (app *AppRunner) Close(ctx context.Context) {
 	}
 }
 
-// all router initialize
-func (g *AppRunner) AllRouters(ctx context.Context) error {
+// AllRouters registers the Assistant service HTTP and gRPC routes.
+func (g *AppRunner) AllRouters() {
 	router.AssistantApiRoute(g.Cfg, g.S, g.E, g.Logger, g.Postgres, g.Redis, g.Opensearch)
 	router.HealthCheckRoutes(g.Cfg, g.E, g.Logger, g.Postgres)
 	router.AssistantConversationApiRoute(g.Cfg, g.S, g.Logger, g.Postgres, g.Redis, g.Opensearch, g.SIP, g.Clients)
@@ -306,18 +359,16 @@ func (g *AppRunner) AllRouters(ctx context.Context) error {
 		router.KnowledgeApiRoute(g.Cfg, g.S, g.Logger, g.Postgres, g.Redis, g.Opensearch, g.Clients)
 		router.DocumentApiRoute(g.Cfg, g.S, g.Logger, g.Postgres, g.Redis, g.Opensearch, g.Clients)
 	}
-	return nil
 }
 
-// engine allow to start mutlile service in same application like grpc server, http server, socket server etc.
+// AllEngine starts optional in-process SIP and audio socket engines.
 func (app *AppRunner) AllEngine(ctx context.Context) error {
 
-	// SIP is optional and only started if configured. It listens for SIP calls from telephony providers for both inbound call handling and outbound call dispatch.
+	// SIP serves inbound calls and outbound dispatch through the same runtime server.
 	if app.Cfg.SIPConfig != nil {
 		sipManager := assistant_sip.NewSIPEngine(app.Cfg, app.Logger, app.Postgres, app.Redis, app.Opensearch, app.Opensearch, app.Clients)
 		if err := sipManager.Connect(ctx); err != nil {
-			app.Logger.Errorf("Failed to start SIP server: %v", err)
-			return err
+			return fmt.Errorf("connect SIP engine: %w", err)
 		}
 		app.SIP = sipManager.GetServer()
 		app.Closeable = append(app.Closeable, sipManager.Disconnect)
@@ -325,7 +376,7 @@ func (app *AppRunner) AllEngine(ctx context.Context) error {
 	if app.Cfg.AudioSocketConfig != nil {
 		socketEngine := assistant_socket.NewAudioSocketEngine(app.Cfg, app.Logger, app.Postgres, app.Redis, app.Opensearch, app.Clients)
 		if err := socketEngine.Connect(ctx); err != nil {
-			return err
+			return fmt.Errorf("connect AudioSocket engine: %w", err)
 		}
 		app.Closeable = append(app.Closeable, socketEngine.Disconnect)
 	}
@@ -333,27 +384,19 @@ func (app *AppRunner) AllEngine(ctx context.Context) error {
 	return nil
 }
 
-// all middleware
-func (g *AppRunner) AllMiddlewares(ctx context.Context) error {
+// AllMiddlewares registers the shared HTTP middleware chain.
+func (g *AppRunner) AllMiddlewares() {
 	g.RecoveryMiddleware()
 	g.CorsMiddleware()
 	g.RequestLoggerMiddleware()
-	g.AuthenticationMiddleware()
-	return nil
 }
 
-// Recovery middleware
+// RecoveryMiddleware registers Gin panic recovery.
 func (g *AppRunner) RecoveryMiddleware() {
 	g.E.Use(gin.Recovery())
 }
 
-func (g *AppRunner) AuthenticationMiddleware() {
-	g.E.Use(middlewares.NewProjectAuthenticatorMiddleware(authenticators.NewProjectAuthenticator(&g.Cfg.AppConfig, g.Logger, g.Clients.Authentication), g.Logger))
-	g.E.Use(middlewares.NewOrganizationAuthenticatorMiddleware(authenticators.NewOrganizationAuthenticator(&g.Cfg.AppConfig, g.Logger, g.Clients.Authentication), g.Logger))
-	g.E.Use(middlewares.NewServiceAuthenticatorMiddleware(authenticators.NewServiceAuthenticator(&g.Cfg.AppConfig, g.Logger), g.Logger))
-	g.E.Use(middlewares.NewAuthenticationMiddleware(authenticators.NewUserAuthenticator(&g.Cfg.AppConfig, g.Logger, g.Clients.Authentication), g.Logger))
-}
-
+// CorsMiddleware registers the Assistant service cross-origin request policy.
 func (g *AppRunner) CorsMiddleware() {
 	g.Logger.Info("Added Default Cors middleware to the application.")
 	g.E.Use(cors.New(cors.Config{
@@ -366,12 +409,14 @@ func (g *AppRunner) CorsMiddleware() {
 	}))
 }
 
-// Logger Middleware
+// RequestLoggerMiddleware registers HTTP request logging.
 func (g *AppRunner) RequestLoggerMiddleware() {
 	g.Logger.Info("Adding request middleware to the application.")
 	g.E.Use(middlewares.NewRequestLoggerMiddleware(g.Cfg.Name, g.Logger))
 
 }
+
+// Migrate applies pending Assistant database migrations unless migration is disabled.
 func (app *AppRunner) Migrate() error {
 	skipMigration := flag.Bool("skip-migration", false, "Skip migration when provided, eg: -skip-migration")
 	flag.Parse()
@@ -413,7 +458,14 @@ func (app *AppRunner) Migrate() error {
 	}
 	if dirty {
 		app.Logger.Warnf("Database is in a dirty state at version: %d. Forcing clean...", version)
-		if err := m.Force(int(version - 1)); err != nil {
+		if version == 0 {
+			return fmt.Errorf("cannot force migration below version zero")
+		}
+		previousVersion, conversionErr := utils.Uint64ToInt(uint64(version - 1))
+		if conversionErr != nil {
+			return fmt.Errorf("invalid migration version: %w", conversionErr)
+		}
+		if err := m.Force(previousVersion); err != nil {
 			return fmt.Errorf("failed to force migration version: %w", err)
 		}
 		app.Logger.Infof("Migration state forced to clean at version: %d. Proceeding with migration.", version-1)

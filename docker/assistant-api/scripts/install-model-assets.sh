@@ -33,29 +33,9 @@ download_verified "https://huggingface.co/livekit/turn-detector/resolve/${LIVEKI
 download_verified "https://huggingface.co/livekit/turn-detector/resolve/${LIVEKIT_EN_REVISION}/tokenizer.json" "$LIVEKIT_TOKENIZER_SHA256" "$livekit_dir/tokenizer.json"
 download_verified "https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/${PIPECAT_REVISION}/smart-turn-v3.2-cpu.onnx" "$PIPECAT_MODEL_SHA256" "$pipecat_dir/smart-turn-v3.2-cpu.onnx"
 
-python3 - <<'PY'
-import onnx
-
-paths = (
-    "api/assistant-api/internal/end_of_speech/internal/livekit/models/model_q8.onnx",
-    "api/assistant-api/internal/end_of_speech/internal/livekit/models/model_q8_multilingual.onnx",
-)
-for path in paths:
-    model = onnx.load(path)
-    used_domains = {node.domain for node in model.graph.node}
-    imports = [item for item in model.opset_import if not item.domain or item.domain in used_domains]
-    del model.opset_import[:]
-    model.opset_import.extend(imports)
-    onnx.save(model, path)
-
-path = "api/assistant-api/internal/end_of_speech/internal/pipecat/models/smart-turn-v3.2-cpu.onnx"
-model = onnx.load(path)
-model.ir_version = 9
-used_domains = {node.domain for node in model.graph.node}
-imports = [item for item in model.opset_import if not item.domain or item.domain in used_domains]
-del model.opset_import[:]
-model.opset_import.extend(imports)
-onnx.save(model, path)
-PY
+python3 "$SCRIPT_DIR/patch-eos-models.py" \
+  --livekit "$livekit_dir/model_q8.onnx" \
+  --livekit "$livekit_dir/model_q8_multilingual.onnx" \
+  --pipecat "$pipecat_dir/smart-turn-v3.2-cpu.onnx"
 
 pip uninstall -y --break-system-packages onnx numpy protobuf

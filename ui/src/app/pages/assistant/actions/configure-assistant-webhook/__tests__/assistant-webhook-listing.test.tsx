@@ -5,8 +5,15 @@ import '@testing-library/jest-dom';
 import { ConfigureAssistantWebhookPage } from '@/app/pages/assistant/actions/configure-assistant-webhook';
 import { useAssistantWebhookPageStore } from '@/stores/assistant/actions';
 
+jest.mock('@/access', () => ({
+  ...jest.requireActual('@/access/console-access'),
+  Access: ({ children }: any) => children,
+}));
+
 const mockGetAssistantWebhook = jest.fn();
 const mockDeleteAssistantWebhook = jest.fn();
+const mockUpdateAssistantWebhookEnabled = jest.fn();
+const mockGoToEditAssistantWebhook = jest.fn();
 const mockShowLoader = jest.fn();
 const mockHideLoader = jest.fn();
 
@@ -22,7 +29,7 @@ jest.mock('@/hooks/use-credential', () => ({
 jest.mock('@/hooks/use-global-navigator', () => ({
   useGlobalNavigation: () => ({
     goToCreateAssistantWebhook: jest.fn(),
-    goToEditAssistantWebhook: jest.fn(),
+    goToEditAssistantWebhook: mockGoToEditAssistantWebhook,
   }),
 }));
 
@@ -155,8 +162,15 @@ jest.mock('@carbon/react', () => {
     Breadcrumb: Div,
     BreadcrumbItem: ({ children, ...props }: any) =>
       React.createElement('a', props, children),
-    ComposedModal: ({ children, open }: any) =>
-      open ? React.createElement('div', { role: 'dialog' }, children) : null,
+    ComposedModal: ({ children, onClose, open }: any) =>
+      open
+        ? React.createElement(
+            'div',
+            { role: 'dialog' },
+            React.createElement('button', { onClick: onClose }, 'Close'),
+            children,
+          )
+        : null,
     ModalBody: Div,
     ModalFooter: Div,
     ModalHeader: ({ title }: any) => React.createElement('div', null, title),
@@ -180,7 +194,7 @@ jest.mock('react-hot-toast/headless', () => ({
   success: jest.fn(),
 }));
 
-const makeWebhook = (id: string) =>
+const makeWebhook = (id: string, enabled = true) =>
   ({
     getId: () => id,
     getOptionsList: () => [
@@ -193,7 +207,7 @@ const makeWebhook = (id: string) =>
         getValue: () => '1',
       },
     ],
-    getEnabled: () => true,
+    getEnabled: () => enabled,
     getStatus: () => 'ACTIVE',
     getCreateddate: () => undefined,
   }) as any;
@@ -213,6 +227,7 @@ describe('ConfigureAssistantWebhookPage listing', () => {
       criteria: [],
       getAssistantWebhook: mockGetAssistantWebhook as any,
       deleteAssistantWebhook: mockDeleteAssistantWebhook as any,
+      updateAssistantWebhookEnabled: mockUpdateAssistantWebhookEnabled as any,
     });
   });
 
@@ -305,5 +320,70 @@ describe('ConfigureAssistantWebhookPage listing', () => {
       'z-10',
       'shrink-0',
     );
+  });
+
+  it('opens the selected webhook for editing and clears the selection', async () => {
+    const user = userEvent.setup({ writeToClipboard: false });
+    render(<ConfigureAssistantWebhookPage />);
+
+    await user.click(await screen.findByRole('radio', { name: 'Select row' }));
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+
+    expect(mockGoToEditAssistantWebhook).toHaveBeenCalledWith(
+      'assistant-1',
+      'w-1',
+    );
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+
+  it('disables the selected webhook after confirmation', async () => {
+    mockUpdateAssistantWebhookEnabled.mockImplementation((...args: any[]) =>
+      args[7](),
+    );
+    const user = userEvent.setup({ writeToClipboard: false });
+    render(<ConfigureAssistantWebhookPage />);
+
+    await user.click(await screen.findByRole('radio', { name: 'Select row' }));
+    await user.click(screen.getByRole('button', { name: 'Disable' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Disable',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(mockUpdateAssistantWebhookEnabled).toHaveBeenCalledTimes(1),
+    );
+    expect(mockUpdateAssistantWebhookEnabled.mock.calls[0][2]).toBe(false);
+  });
+
+  it('closes webhook confirmation without applying the action', async () => {
+    const user = userEvent.setup({ writeToClipboard: false });
+    render(<ConfigureAssistantWebhookPage />);
+
+    await user.click(await screen.findByRole('radio', { name: 'Select row' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }),
+    );
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(mockDeleteAssistantWebhook).not.toHaveBeenCalled();
+  });
+
+  it('cancels webhook confirmation without applying the action', async () => {
+    const user = userEvent.setup({ writeToClipboard: false });
+    render(<ConfigureAssistantWebhookPage />);
+
+    await user.click(await screen.findByRole('radio', { name: 'Select row' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Cancel',
+      }),
+    );
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(mockDeleteAssistantWebhook).not.toHaveBeenCalled();
   });
 });

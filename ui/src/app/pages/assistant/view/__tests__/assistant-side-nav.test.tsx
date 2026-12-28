@@ -2,11 +2,62 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { AssistantSideNav } from '../assistant-side-nav';
+import { typographyClassNames } from '@/app/components/ui/primitives/text';
+import { Permission, type PermissionKey } from '@/access';
+import { AuthContext } from '@/context/auth-context';
 
 const assistant = {
   hasAssistantprovidermodel: () => true,
   getPhonedeployment: () => ({}),
 } as any;
+
+const allAssistantPermissions: PermissionKey[] = [
+  Permission.ProjectResourcesRead,
+  Permission.ProjectResourcesCreate,
+  Permission.ProjectResourcesUpdate,
+  Permission.ProjectConversationsRead,
+  Permission.ProjectDeploymentsRead,
+  Permission.ProjectDeploymentsManage,
+  Permission.ProjectRuntimeInvoke,
+];
+
+function renderNavigation({
+  permissions = allAssistantPermissions,
+  expanded = true,
+  onToggle = jest.fn(),
+  path = '/deployment/assistant/assistant-1',
+}: {
+  permissions?: PermissionKey[];
+  expanded?: boolean;
+  onToggle?: () => void;
+  path?: string;
+} = {}) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <AuthContext.Provider
+        value={
+          {
+            getCurrentOrganization: () => ({ rolesList: [] }),
+            getCurrentProject: () => ({
+              rolesList: [
+                {
+                  permissionsList: permissions.map(key => ({ key })),
+                },
+              ],
+            }),
+          } as never
+        }
+      >
+        <AssistantSideNav
+          assistantId="assistant-1"
+          assistant={assistant}
+          expanded={expanded}
+          onToggle={onToggle}
+        />
+      </AuthContext.Provider>
+    </MemoryRouter>,
+  );
+}
 
 describe('AssistantSideNav', () => {
   beforeEach(() => {
@@ -21,18 +72,9 @@ describe('AssistantSideNav', () => {
   });
 
   it('renders playground links without a modal page overlay', () => {
-    const { container } = render(
-      <MemoryRouter
-        initialEntries={['/deployment/assistant/assistant-1/playground/chat']}
-      >
-        <AssistantSideNav
-          assistantId="assistant-1"
-          assistant={assistant}
-          expanded
-          onToggle={jest.fn()}
-        />
-      </MemoryRouter>,
-    );
+    const { container } = renderNavigation({
+      path: '/deployment/assistant/assistant-1/playground/chat',
+    });
 
     expect(screen.getByRole('link', { name: 'Chat' })).toHaveAttribute(
       'href',
@@ -48,29 +90,21 @@ describe('AssistantSideNav', () => {
   it('matches the global sidebar surface and collapse control', async () => {
     const user = userEvent.setup();
     const onToggle = jest.fn();
-    render(
-      <MemoryRouter initialEntries={['/deployment/assistant/assistant-1']}>
-        <AssistantSideNav
-          assistantId="assistant-1"
-          assistant={assistant}
-          expanded
-          onToggle={onToggle}
-        />
-      </MemoryRouter>,
-    );
+    renderNavigation({ onToggle });
 
     const navigation = screen.getByLabelText('Assistant actions');
-    expect(navigation.parentElement).toHaveClass(
-      'bg-shell',
-      'text-foreground',
-      'w-64',
+    expect(navigation.parentElement).toHaveClass('bg-shell', 'text-foreground');
+    expect(navigation.parentElement).toHaveStyle({ width: '13.5rem' });
+    expect(navigation).toHaveClass('app-side-nav', 'bg-transparent!');
+    expect(navigation).toHaveClass(
+      ...typographyClassNames['body-compact-01'].split(' '),
     );
-    expect(navigation).toHaveClass('bg-transparent!');
 
     const toggle = screen.getByRole('button', {
       name: 'Collapse assistant navigation',
     });
     expect(toggle).toHaveClass('cds--btn--ghost');
+    expect(toggle).toHaveClass('app-side-navigation-collapse-control');
     expect(toggle.querySelector('svg')).toBeInTheDocument();
     expect(toggle).toHaveTextContent('Collapse');
 
@@ -79,19 +113,10 @@ describe('AssistantSideNav', () => {
   });
 
   it('keeps navigation and toggle icons visible in the collapsed rail', () => {
-    render(
-      <MemoryRouter initialEntries={['/deployment/assistant/assistant-1']}>
-        <AssistantSideNav
-          assistantId="assistant-1"
-          assistant={assistant}
-          expanded={false}
-          onToggle={jest.fn()}
-        />
-      </MemoryRouter>,
-    );
+    renderNavigation({ expanded: false });
 
     const navigation = screen.getByLabelText('Assistant actions');
-    expect(navigation.parentElement).toHaveClass('w-12');
+    expect(navigation.parentElement).toHaveStyle({ width: '3rem' });
     expect(navigation).toHaveClass('transform-none!');
     expect(navigation).not.toHaveClass('translate-x-0!');
     expect(
@@ -103,5 +128,21 @@ describe('AssistantSideNav', () => {
     });
     expect(toggle.querySelector('svg')).toBeInTheDocument();
     expect(toggle).toHaveTextContent('Expand');
+  });
+
+  it('hides create and specialized links when only resource read is granted', () => {
+    renderNavigation({ permissions: [Permission.ProjectResourcesRead] });
+
+    expect(screen.getByRole('link', { name: 'Overview' })).toBeInTheDocument();
+    expect(screen.getAllByText('View all').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Add new version')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Sessions' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Chat' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Deployment')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add SDK / API')).not.toBeInTheDocument();
   });
 });

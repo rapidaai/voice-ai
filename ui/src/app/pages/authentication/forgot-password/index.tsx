@@ -10,7 +10,7 @@ import {
 } from '@/app/components/ui/primitives';
 import { Notification } from '@/app/components/ui/feedback';
 import { ArrowRight } from '@carbon/icons-react';
-import { Link } from '@carbon/react';
+import { Link } from '@/app/components/ui/primitives/carbon';
 import { useTheme } from '@/theme/theme-provider';
 import { forgotPassword } from '@/clients';
 

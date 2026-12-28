@@ -31,9 +31,17 @@ loading unrelated browser-only dependencies during focused tests.
 Components that import browser-only packages or app configuration should stay
 direct-import only and should not be exported from group barrels. Current examples are
 `composites/audio-player`, `editor/markdown-viewer`,
+`composites/sticky-note-markdown`,
 `primitives/buttons/arrow-button`, and `primitives/buttons/social-button-group`.
 Dialog modules with store dependencies, such as `dialogs/shared/create-tag-modal`,
 follow the same direct-import rule.
+
+Carbon controls without an application-specific API use the direct-only
+`primitives/carbon` boundary. IBM Products assemblies use focused direct-only
+adapters such as `composites/carbon-checklist` and
+`composites/carbon-access-role`. Pages must not import either package directly.
+When a focused wrapper exists in a group index, prefer that wrapper over the
+pass-through boundary.
 
 Avoid importing production page or domain code from a specific shared component file
 unless the module has a default export, owns a browser-only dependency, or a focused
@@ -45,34 +53,34 @@ The shared component layer owns the Carbon boundary. A wrapper preserves the app
 API while delegating interaction, accessibility, and state behavior to the named Carbon
 primitive.
 
-| Application component or family | Carbon implementation | Verification |
-| --- | --- | --- |
-| Buttons, icon buttons, and loading buttons | `Button` and `ButtonSkeleton` | `primitives/__tests__/button.test.tsx` |
-| Breadcrumb, dropdown, list box, select, slider, toggle, tabs, tooltip, overflow menu, pagination, checkbox, text input, and text area wrappers | Matching Carbon component | Focused tests under `primitives/__tests__` |
-| Static cards and tiles | `Tile` and `SkeletonPlaceholder` | Domain component tests and stable browser journeys |
-| Radio selection cards | `RadioTile` | `primitives/__tests__/checkbox-card.test.tsx` |
-| Modal and form wrappers | Carbon modal, form, stack, and field components | Primitive tests plus route form tests |
-| Table, table head, row, header, body, and cell wrappers | Carbon table primitives | Tests under `table/__tests__` and `table/table.stories.tsx` |
-| Notifications, toast, loading, empty state, and status indicators | Carbon notification, loading, button, and preview indicator components | Tests under `feedback/__tests__` |
-| Date filter, tag input, table toolbar filter, and menu composites | Carbon date, tag, checkbox, popover, button, and overflow-menu primitives | Tests under `composites/__tests__` |
-| Code and JSON editors | Carbon actions around Monaco or CodeMirror editor surfaces | `editor/__tests__/editor-components.test.tsx` and the registered editor adapter |
+| Application component or family                                                                                                                | Carbon implementation                                                     | Verification                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Buttons, icon buttons, and loading buttons                                                                                                     | `Button` and `ButtonSkeleton`                                             | `primitives/__tests__/button.test.tsx`                                          |
+| Breadcrumb, dropdown, list box, select, slider, toggle, tabs, tooltip, overflow menu, pagination, checkbox, text input, and text area wrappers | Matching Carbon component                                                 | Focused tests under `primitives/__tests__`                                      |
+| Static cards and tiles                                                                                                                         | `Tile` and `SkeletonPlaceholder`                                          | Domain component tests and stable browser journeys                              |
+| Radio selection cards                                                                                                                          | `RadioTile`                                                               | `primitives/__tests__/checkbox-card.test.tsx`                                   |
+| Modal and form wrappers                                                                                                                        | Carbon modal, form, stack, and field components                           | Primitive tests plus route form tests                                           |
+| Table, table head, row, header, body, and cell wrappers                                                                                        | Carbon table primitives                                                   | Tests under `table/__tests__` and `table/table.stories.tsx`                     |
+| Notifications, toast, loading, empty state, and status indicators                                                                              | Carbon notification, loading, button, and preview indicator components    | Tests under `feedback/__tests__`                                                |
+| Date filter, tag input, table toolbar filter, and menu composites                                                                              | Carbon date, tag, checkbox, popover, button, and overflow-menu primitives | Tests under `composites/__tests__`                                              |
+| Code and JSON editors                                                                                                                          | Carbon actions around Monaco or CodeMirror editor surfaces                | `editor/__tests__/editor-components.test.tsx` and the registered editor adapter |
 
 Carbon does not supply every product interaction. The following retained composites use
 native semantics only where substituting a Carbon component would remove required
 behavior. Their colors still resolve through semantic Tailwind aliases backed by Carbon
 properties.
 
-| Retained composite | Why a direct Carbon replacement is not complete | Behavioral coverage |
-| --- | --- | --- |
-| `composites/query-search` | This is a parser-driven inline token editor with editable filter chips, field and logic pickers, and an anchored calendar. Carbon supplies surrounding controls but has no query-grammar editor with its focus and token-editing contract. | `composites/query-search/__tests__/query-search-model.test.ts` and `composites/query-search/__tests__/query-search.test.tsx` |
-| `primitives/ScalableTextarea` | Carbon `TextArea` owns ordinary text areas. The prompt editor variant needs content-driven height, an inline action slot, and no nested field wrapper. | `primitives/__tests__/textarea.test.tsx` |
-| `table/TableForm` | It is a compact form grid whose cells contain Carbon fields. It is not tabular data, so DataTable selection, sorting, and row behavior would be misleading. | `table/__tests__/table-form.test.tsx` |
-| `table/ScrollableResizableTable` | It composes Carbon table primitives but retains the application column-resize contract, which Carbon DataTable does not provide. | `table/__tests__/data-table.test.tsx` |
-| `composites/CreateFullPage*` | It composes Carbon progress and step primitives with route-owned bodies, validation, and action regions required by the existing create flows. | `composites/__tests__/create-full-page.test.tsx` and create-flow route tests |
-| Agentflow canvas editors | React Flow owns drag, selection, connection, and canvas focus behavior. Carbon fields and actions are composed inside nodes and panels; native canvas triggers remain inside the React Flow boundary. | Agentflow unit tests and create-agentflow Playwright journeys |
-| Audio and voice controls | Browser media elements and the voice SDK own playback, capture, and push-to-talk lifecycles. Carbon buttons are used for ordinary surrounding actions. | Audio-player and voice-agent unit tests plus preview-agent browser journeys |
-| `dialogs/shared/RightSideModal` resize handle | Carbon has no drawer-width resize control. The native button is a pointer-driven separator handle with a fixed accessible name; all ordinary modal actions remain Carbon controls. | `dialogs/shared/__tests__/right-side-modal.test.tsx` |
-| Hidden form and upload inputs | React Hook Form requires hidden identity inputs, and react-dropzone owns its hidden file-input props. These elements have no visual or direct interaction surface; visible fields and actions use Carbon. | Workspace and project modal tests plus the create-knowledge-document flow test |
+| Retained composite                            | Why a direct Carbon replacement is not complete                                                                                                                                                                                            | Behavioral coverage                                                                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `composites/query-search`                     | This is a parser-driven inline token editor with editable filter chips, field and logic pickers, and an anchored calendar. Carbon supplies surrounding controls but has no query-grammar editor with its focus and token-editing contract. | `composites/query-search/__tests__/query-search-model.test.ts` and `composites/query-search/__tests__/query-search.test.tsx` |
+| `primitives/ScalableTextarea`                 | Carbon `TextArea` owns ordinary text areas. The prompt editor variant needs content-driven height, an inline action slot, and no nested field wrapper.                                                                                     | `primitives/__tests__/textarea.test.tsx`                                                                                     |
+| `table/TableForm`                             | It is a compact form grid whose cells contain Carbon fields. It is not tabular data, so DataTable selection, sorting, and row behavior would be misleading.                                                                                | `table/__tests__/table-form.test.tsx`                                                                                        |
+| `table/ScrollableResizableTable`              | It composes Carbon table primitives but retains the application column-resize contract, which Carbon DataTable does not provide.                                                                                                           | `table/__tests__/data-table.test.tsx`                                                                                        |
+| `composites/CreateFullPage*`                  | It composes Carbon progress and step primitives with route-owned bodies, validation, and action regions required by the existing create flows.                                                                                             | `composites/__tests__/create-full-page.test.tsx` and create-flow route tests                                                 |
+| Agentflow canvas editors                      | React Flow owns drag, selection, connection, and canvas focus behavior. Carbon fields and actions are composed inside nodes and panels; native canvas triggers remain inside the React Flow boundary.                                      | Agentflow unit tests and create-agentflow Playwright journeys                                                                |
+| Audio and voice controls                      | Browser media elements and the voice SDK own playback, capture, and push-to-talk lifecycles. Carbon buttons are used for ordinary surrounding actions.                                                                                     | Audio-player and voice-agent unit tests plus preview-agent browser journeys                                                  |
+| `dialogs/shared/RightSideModal` resize handle | Carbon has no drawer-width resize control. The native button is a pointer-driven separator handle with a fixed accessible name; all ordinary modal actions remain Carbon controls.                                                         | `dialogs/shared/__tests__/right-side-modal.test.tsx`                                                                         |
+| Hidden form and upload inputs                 | React Hook Form requires hidden identity inputs, and react-dropzone owns its hidden file-input props. These elements have no visual or direct interaction surface; visible fields and actions use Carbon.                                  | Workspace and project modal tests plus the create-knowledge-document flow test                                               |
 
 Provider and route code must use these shared wrappers for ordinary controls. A new native
 control requires a row in this inventory with a Carbon gap, an owner, and focused behavior

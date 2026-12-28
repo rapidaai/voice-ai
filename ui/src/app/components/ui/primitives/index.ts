@@ -10,9 +10,11 @@ export * from './corner-border';
 export * from './custom-link';
 export * from './disclosure';
 export {
+  ComboBox,
   Dropdown,
   Dropdown as CarbonDropdown,
   MultiSelect,
+  type CarbonComboBoxProps,
   type CarbonDropdownProps,
   type CarbonMultiSelectProps,
 } from './dropdown';
@@ -29,6 +31,7 @@ export * from './modal';
 export * from './overflow-menu';
 export * from './pagination';
 export * from './pill';
+export * from './popover';
 export * from './portal-to-follow-elem';
 export * from './select';
 export * from './slider';

@@ -13,7 +13,7 @@ import {
   TableToolbarContent,
   Tag,
   Loading,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import {
   Area,
   AreaChart,
@@ -26,7 +26,11 @@ import { Activity, Close, Renew, WarningAlt } from '@carbon/icons-react';
 import toast from 'react-hot-toast/headless';
 import { Helmet } from '@/app/components/app-shell/helmet';
 import { EmptyState } from '@/app/components/ui/feedback';
-import { Pagination, Text } from '@/app/components/ui/primitives';
+import {
+  Pagination,
+  Text,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import {
   PageHeader,
   PageHeaderStickyToolbar,
@@ -458,7 +462,9 @@ const MetricTrendChart = ({ records }: { records: TimelineDocument[] }) => {
 
   if (chartData.length === 0) {
     return (
-      <div className="flex h-full min-h-[180px] items-center justify-center px-4 text-sm text-muted ">
+      <div
+        className={`${typographyClassNames['body-01']} flex h-full min-h-[180px] items-center justify-center px-4 text-muted`}
+      >
         No numeric metric values recorded for this selection.
       </div>
     );
@@ -509,14 +515,24 @@ const MetricTrendChart = ({ records }: { records: TimelineDocument[] }) => {
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null;
               return (
-                <div className="min-w-[140px] border border-border-subtle bg-surface px-3 py-2 text-sm shadow-lg ">
-                  <p className="mb-1.5 text-xs text-muted">
+                <div
+                  className={`${typographyClassNames['body-01']} min-w-[140px] border border-border-subtle bg-surface px-3 py-2 shadow-lg`}
+                >
+                  <p
+                    className={`${typographyClassNames['label-01']} mb-1.5 text-muted`}
+                  >
                     {payload[0]?.payload?.label}
                   </p>
                   <div className="flex items-center gap-2">
                     <div className="h-2 w-2 bg-primary" />
-                    <span className="text-xs uppercase text-muted ">Value</span>
-                    <span className="ml-auto font-semibold tabular-nums">
+                    <span
+                      className={`${typographyClassNames['label-01']} uppercase text-muted`}
+                    >
+                      Value
+                    </span>
+                    <span
+                      className={`${typographyClassNames['heading-01']} ml-auto tabular-nums`}
+                    >
                       {payload[0]?.value}
                     </span>
                   </div>
@@ -558,11 +574,15 @@ const InspectorPrimaryPanel = ({
     <div className="flex min-w-0 min-h-0 flex-col border-r border-border-subtle ">
       <div className="flex items-center justify-between border-b border-border-subtle bg-layer px-4 py-2 ">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-foreground ">
+          <p
+            className={`${typographyClassNames['heading-01']} text-foreground`}
+          >
             {getLeftPanelTitle(document)}
           </p>
           {document.kind === 'event' && !isLoading && (
-            <p className="mt-1 truncate font-mono text-xs text-muted">
+            <p
+              className={`${typographyClassNames['code-01']} mt-1 truncate text-muted`}
+            >
               {getEventInspectorScopeLabel(document)} ·{' '}
               {getTimeWindowLabel(relatedRecords)}
             </p>
@@ -634,12 +654,14 @@ const TelemetryStreamTable = ({
               if (event.key === 'Enter') onSelectRecord(document);
             }}
           >
-            <TableCell className="max-w-[220px] truncate font-mono text-sm text-support-info">
+            <TableCell
+              className={`${typographyClassNames['code-02']} max-w-[220px] truncate text-support-info`}
+            >
               {document.id}
             </TableCell>
             <TableCell className="max-w-[260px]">
               <div className="flex min-w-0 items-center gap-1">
-                <span className="truncate font-mono text-[13px]">
+                <span className={`${typographyClassNames['code-02']} truncate`}>
                   {document.traceId || '-'}
                 </span>
                 {document.traceId && (
@@ -663,7 +685,7 @@ const TelemetryStreamTable = ({
             <TableCell>
               <div className="max-w-[520px]">
                 {document.kind === 'metric' ? (
-                  <p className="truncate font-mono text-[13px]">
+                  <p className={`${typographyClassNames['code-02']} truncate`}>
                     [{document.name}] {getMetricSummary(document)?.value}
                     <span className="text-muted">
                       {' '}
@@ -681,7 +703,9 @@ const TelemetryStreamTable = ({
                 )}
               </div>
             </TableCell>
-            <TableCell className="text-[13px]! whitespace-nowrap">
+            <TableCell
+              className={`${typographyClassNames['body-01']} whitespace-nowrap`}
+            >
               {formatDateTime(document.occurredAt)}
             </TableCell>
           </TableRow>
@@ -734,10 +758,12 @@ const TraceInspectorPanel = ({
               <Tag type="cool-gray">{document.kind}</Tag>
               <Tag type="blue">{document.scope}</Tag>
             </div>
-            <h2 className="truncate text-base font-medium text-foreground ">
+            <h2
+              className={`${typographyClassNames['heading-02']} truncate text-foreground`}
+            >
               {document.title || document.name}
             </h2>
-            <p className="mt-1 font-mono text-xs text-muted">
+            <p className={`${typographyClassNames['code-01']} mt-1 text-muted`}>
               contextId:{selectedContextId || '-'} · {recordCount} records
             </p>
           </div>
@@ -751,37 +777,67 @@ const TraceInspectorPanel = ({
             onSelectDocument={onSelectDocument}
           />
           <div className="min-h-0 overflow-auto p-4">
-            <div className="mb-4 grid grid-cols-2 gap-3 text-sm">
+            <div
+              className={`${typographyClassNames['body-01']} mb-4 grid grid-cols-2 gap-3`}
+            >
               <div>
-                <p className="text-xs uppercase text-muted">Occurred</p>
-                <p className="font-mono text-xs">
+                <p
+                  className={`${typographyClassNames['label-01']} uppercase text-muted`}
+                >
+                  Occurred
+                </p>
+                <p className={`${typographyClassNames['code-01']}`}>
                   {formatTime(document.occurredAt)}
                 </p>
               </div>
               <div>
-                <p className="text-xs uppercase text-muted">Duration</p>
-                <p className="font-mono text-xs">
+                <p
+                  className={`${typographyClassNames['label-01']} uppercase text-muted`}
+                >
+                  Duration
+                </p>
+                <p className={`${typographyClassNames['code-01']}`}>
                   {formatDurationMs(document.durationMs)}
                 </p>
               </div>
               <div>
-                <p className="text-xs uppercase text-muted">Category</p>
-                <p className="font-mono text-xs">{document.category || '-'}</p>
+                <p
+                  className={`${typographyClassNames['label-01']} uppercase text-muted`}
+                >
+                  Category
+                </p>
+                <p className={`${typographyClassNames['code-01']}`}>
+                  {document.category || '-'}
+                </p>
               </div>
               <div>
-                <p className="text-xs uppercase text-muted">Role</p>
-                <p className="font-mono text-xs">
+                <p
+                  className={`${typographyClassNames['label-01']} uppercase text-muted`}
+                >
+                  Role
+                </p>
+                <p className={`${typographyClassNames['code-01']}`}>
                   {document.messageRole || '-'}
                 </p>
               </div>
               <div className="col-span-2">
-                <p className="text-xs uppercase text-muted">Record ID</p>
-                <p className="break-all font-mono text-xs">{document.id}</p>
+                <p
+                  className={`${typographyClassNames['label-01']} uppercase text-muted`}
+                >
+                  Record ID
+                </p>
+                <p className={`${typographyClassNames['code-01']} break-all`}>
+                  {document.id}
+                </p>
               </div>
               <div className="col-span-2">
-                <p className="text-xs uppercase text-muted">traceID</p>
+                <p
+                  className={`${typographyClassNames['label-01']} uppercase text-muted`}
+                >
+                  traceID
+                </p>
                 <div className="flex min-w-0 items-center gap-1">
-                  <p className="break-all font-mono text-xs">
+                  <p className={`${typographyClassNames['code-01']} break-all`}>
                     {document.traceId || '-'}
                   </p>
                   {document.traceId && (
@@ -792,21 +848,31 @@ const TraceInspectorPanel = ({
                 </div>
               </div>
               <div>
-                <p className="text-xs uppercase text-muted">Context</p>
-                <p className="break-all font-mono text-xs">
+                <p
+                  className={`${typographyClassNames['label-01']} uppercase text-muted`}
+                >
+                  Context
+                </p>
+                <p className={`${typographyClassNames['code-01']} break-all`}>
                   {document.contextId || '-'}
                 </p>
               </div>
               <div>
-                <p className="text-xs uppercase text-muted">Message</p>
-                <p className="break-all font-mono text-xs">
+                <p
+                  className={`${typographyClassNames['label-01']} uppercase text-muted`}
+                >
+                  Message
+                </p>
+                <p className={`${typographyClassNames['code-01']} break-all`}>
                   {document.messageId || '-'}
                 </p>
               </div>
             </div>
             <div className="space-y-4">
               <div className="min-w-0">
-                <p className="mb-2 text-xs font-medium uppercase text-muted">
+                <p
+                  className={`${typographyClassNames['label-01']} mb-2 uppercase text-muted`}
+                >
                   Attributes
                 </p>
                 <CodeSnippet type="multi" feedback="Copied">
@@ -814,7 +880,9 @@ const TraceInspectorPanel = ({
                 </CodeSnippet>
               </div>
               <div className="min-w-0">
-                <p className="mb-2 text-xs font-medium uppercase text-muted">
+                <p
+                  className={`${typographyClassNames['label-01']} mb-2 uppercase text-muted`}
+                >
                   Data
                 </p>
                 <CodeSnippet type="multi" feedback="Copied">

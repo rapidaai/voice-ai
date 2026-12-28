@@ -1,0 +1,25 @@
+# RFC: rfcs/0076-clean-authentication-cutover.md
+# Baseline descriptor SHA-256: 5f09fc493127b7ffc8d301013bcfc4f77ec034b8b18f4c732b6b14c938f84324
+# Current descriptor SHA-256: c6ea34cf82927384d66b3dde3f1f570efb52019c47a2a51b1e7c8a261115d124
+common.proto:1:1:Previously present field "4" with name "role" on message "User" was deleted.
+web-api.proto:1:1:Previously present field "1" with name "code" on message "VerifyTokenResponse" was deleted.
+web-api.proto:1:1:Previously present field "1" with name "tokenType" on message "VerifyTokenRequest" was deleted.
+web-api.proto:1:1:Previously present field "2" with name "organizationRole" on message "InviteUserToOrganizationRequest" was deleted.
+web-api.proto:1:1:Previously present field "2" with name "organizationRole" on message "UpdateUserOrganizationRoleRequest" was deleted.
+web-api.proto:1:1:Previously present field "2" with name "projectRole" on message "ProjectRoleAssignment" was deleted.
+web-api.proto:1:1:Previously present field "2" with name "success" on message "VerifyTokenResponse" was deleted.
+web-api.proto:1:1:Previously present field "2" with name "token" on message "VerifyTokenRequest" was deleted.
+web-api.proto:1:1:Previously present field "3" with name "data" on message "AuthenticateResponse" was deleted.
+web-api.proto:1:1:Previously present field "3" with name "data" on message "VerifyTokenResponse" was deleted.
+web-api.proto:1:1:Previously present field "4" with name "role" on message "CreateOrganizationResponse" was deleted.
+web-api.proto:1:1:Previously present field "4" with name "role" on message "GetOrganizationResponse" was deleted.
+web-api.proto:1:1:Previously present message "AuthBillingPlan" was deleted from file.
+web-api.proto:1:1:Previously present message "AuthBillingPlan.QuotasEntry" was deleted from file.
+web-api.proto:1:1:Previously present message "Authentication" was deleted from file.
+web-api.proto:1:1:Previously present message "FeaturePermission" was deleted from file.
+web-api.proto:1:1:Previously present message "OrganizationRole" was deleted from file.
+web-api.proto:1:1:Previously present message "ProjectRole" was deleted from file.
+web-api.proto:1:1:Previously present message "ScopeAuthorizeRequest" was deleted from file.
+web-api.proto:1:1:Previously present message "ScopedAuthentication" was deleted from file.
+web-api.proto:1:1:Previously present message "ScopedAuthenticationResponse" was deleted from file.
+web-api.proto:1:1:Previously present RPC "ScopeAuthorize" on service "AuthenticationService" was deleted.

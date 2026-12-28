@@ -1,5 +1,7 @@
 require("../../react-environment");
 
+const { projectCredentialAuth } = require("../../project-credential-auth");
+
 const {
   ConnectionConfig,
   CreateAssistant,
@@ -67,10 +69,7 @@ function authenticationModes() {
     },
     {
       name: "project API key",
-      auth: ConnectionConfig.WithSDK({
-        ApiKey: requireValue("FLOW_API_KEY"),
-        UserId: "",
-      }),
+      auth: projectCredentialAuth(ConnectionConfig, requireValue("FLOW_API_KEY")),
     },
   ];
 }

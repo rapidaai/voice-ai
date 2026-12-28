@@ -74,10 +74,10 @@
             },
             "dark": {
                 "carbonTheme": "g100",
-                "primary": "#4589ff",
-                "primaryHover": "#78a9ff",
-                "primaryActive": "#a6c8ff",
-                "onPrimary": "#161616"
+                "primary": "#0f62fe",
+                "primaryHover": "#0353e9",
+                "primaryActive": "#002d9c",
+                "onPrimary": "#ffffff"
             }
         }
     }

@@ -40,7 +40,7 @@ export function DeploymentEditTabs<T extends string>({
         if (nextTab) onChange(nextTab.code);
       }}
       className="w-full"
-      tabListClassName="w-full border-y border-border-subtle"
+      tabListClassName="w-full border-b border-border-subtle"
       panelsClassName="w-full"
       panelClassName="!w-full !overflow-auto !p-0"
     >

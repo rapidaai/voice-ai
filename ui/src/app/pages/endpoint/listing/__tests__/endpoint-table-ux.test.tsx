@@ -5,6 +5,8 @@ import '@testing-library/jest-dom';
 
 import { SingleEndpoint } from '@/app/pages/endpoint/listing/single-endpoint';
 import { useEndpointPageStore } from '@/stores/endpoint/endpoint.store';
+import { Permission, type PermissionKey } from '@/access';
+import { AuthContext } from '@/context/auth-context';
 
 const mockNavigate = jest.fn();
 const mockWriteText = jest.fn();
@@ -99,14 +101,36 @@ const makeEndpoint = ({
     }),
   }) as any;
 
-const renderEndpointRow = (endpoint = makeEndpoint()) =>
-  render(
+const endpointRow = (
+  endpoint = makeEndpoint(),
+  permissions: PermissionKey[] = [Permission.ProjectResourcesUpdate],
+) => (
+  <AuthContext.Provider
+    value={
+      {
+        getCurrentOrganization: () => ({ rolesList: [] }),
+        getCurrentProject: () => ({
+          rolesList: [
+            {
+              permissionsList: permissions.map(key => ({ key })),
+            },
+          ],
+        }),
+      } as never
+    }
+  >
     <table>
       <tbody>
         <SingleEndpoint endpoint={endpoint} />
       </tbody>
-    </table>,
-  );
+    </table>
+  </AuthContext.Provider>
+);
+
+const renderEndpointRow = (
+  endpoint = makeEndpoint(),
+  permissions?: PermissionKey[],
+) => render(endpointRow(endpoint, permissions));
 
 describe('endpoint listing table UX', () => {
   beforeEach(() => {
@@ -175,25 +199,13 @@ describe('endpoint listing table UX', () => {
   });
 
   it('uses severity-aware reliability styling instead of making healthy endpoints red', () => {
-    const { rerender } = render(
-      <table>
-        <tbody>
-          <SingleEndpoint endpoint={makeEndpoint({ errorCount: '0' })} />
-        </tbody>
-      </table>,
-    );
+    const { rerender } = renderEndpointRow(makeEndpoint({ errorCount: '0' }));
 
     expect(screen.getByText('0%')).toHaveClass('text-support-success');
     expect(screen.getByText('0%')).not.toHaveClass('text-support-error');
 
     rerender(
-      <table>
-        <tbody>
-          <SingleEndpoint
-            endpoint={makeEndpoint({ errorCount: '12', totalCount: '100' })}
-          />
-        </tbody>
-      </table>,
+      endpointRow(makeEndpoint({ errorCount: '12', totalCount: '100' })),
     );
 
     expect(screen.getByText('12%')).toHaveClass('text-support-error');
@@ -220,5 +232,16 @@ describe('endpoint listing table UX', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByText('View traces')).not.toBeInTheDocument();
     expect(screen.queryByText('Manage versions')).not.toBeInTheDocument();
+  });
+
+  it('hides version creation for a read-only project member', () => {
+    renderEndpointRow(makeEndpoint(), [Permission.ProjectResourcesRead]);
+
+    expect(
+      screen.getByRole('button', { name: 'View detail' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Create new version' }),
+    ).not.toBeInTheDocument();
   });
 });

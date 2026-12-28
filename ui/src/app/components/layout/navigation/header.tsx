@@ -5,6 +5,8 @@ import { useTheme } from '@/theme/theme-provider';
 import { BrandedLogo } from '@/app/components/layout/brand/branded-logo';
 import { cn } from '@/utils';
 
+import { typographyClassNames } from '@/app/components/ui/primitives';
+
 interface HeaderProps extends HTMLAttributes<HTMLElement> {}
 
 function HeaderComponent({
@@ -27,7 +29,7 @@ function HeaderComponent({
         <BrandedLogo
           variant="full"
           className="h-6 w-auto max-w-[12rem] object-left"
-          textClassName="text-base"
+          textClassName={`${typographyClassNames['body-02']}`}
         />
       </div>
     </CarbonHeader>

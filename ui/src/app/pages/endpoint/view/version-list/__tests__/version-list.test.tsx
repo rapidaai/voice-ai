@@ -1,6 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Version } from '../index';
+import { Permission, type PermissionKey } from '@/access';
+import { AuthContext } from '@/context/auth-context';
 
 const mockGetEndpointProviderModels = jest.fn();
 const mockReleaseVersion = jest.fn();
@@ -79,6 +81,24 @@ const endpoint = {
   getId: () => 'endpoint-1',
 } as any;
 
+const renderVersions = (
+  permissions: PermissionKey[] = [Permission.ProjectResourcesUpdate],
+) =>
+  render(
+    <AuthContext.Provider
+      value={
+        {
+          getCurrentOrganization: () => ({ rolesList: [] }),
+          getCurrentProject: () => ({
+            rolesList: [{ permissionsList: permissions.map(key => ({ key })) }],
+          }),
+        } as never
+      }
+    >
+      <Version currentEndpoint={endpoint} onReload={jest.fn()} />
+    </AuthContext.Provider>,
+  );
+
 describe('Endpoint version list', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -98,9 +118,7 @@ describe('Endpoint version list', () => {
 
   it('confirms deployment from Carbon radio selection and batch actions', async () => {
     const user = userEvent.setup();
-    const { container } = render(
-      <Version currentEndpoint={endpoint} onReload={jest.fn()} />,
-    );
+    const { container } = renderVersions();
 
     expect(
       container.querySelector('.cds--batch-actions'),
@@ -169,7 +187,7 @@ describe('Endpoint version list', () => {
 
   it('filters endpoint versions through the Carbon table search', async () => {
     const user = userEvent.setup();
-    render(<Version currentEndpoint={endpoint} onReload={jest.fn()} />);
+    renderVersions();
 
     await user.type(
       screen.getByRole('searchbox', { name: 'Filter table' }),
@@ -185,9 +203,7 @@ describe('Endpoint version list', () => {
   it('keeps the Carbon table skeleton at the table origin while loading', () => {
     mockGetEndpointProviderModels.mockImplementation(() => undefined);
 
-    const { container } = render(
-      <Version currentEndpoint={endpoint} onReload={jest.fn()} />,
-    );
+    const { container } = renderVersions();
 
     const skeleton = container.querySelector(
       '.cds--data-table-container.cds--skeleton',
@@ -206,9 +222,7 @@ describe('Endpoint version list', () => {
   });
 
   it('keeps pagination sticky below the scrollable table region', async () => {
-    const { container } = render(
-      <Version currentEndpoint={endpoint} onReload={jest.fn()} />,
-    );
+    const { container } = renderVersions();
 
     await waitFor(() => {
       expect(container.querySelector('.cds--pagination')).toBeInTheDocument();
@@ -221,5 +235,22 @@ describe('Endpoint version list', () => {
       'flex-1',
       'overflow-auto',
     );
+  });
+
+  it('does not expose deployment actions with resource read access alone', async () => {
+    const user = userEvent.setup();
+    const { container } = renderVersions([Permission.ProjectResourcesRead]);
+
+    const availableSelection = screen
+      .getAllByRole('radio')
+      .find(selection => !selection.hasAttribute('disabled'));
+    await user.click(availableSelection!);
+
+    expect(
+      container.querySelector('.cds--batch-actions'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Deploy Version' }),
+    ).not.toBeInTheDocument();
   });
 });

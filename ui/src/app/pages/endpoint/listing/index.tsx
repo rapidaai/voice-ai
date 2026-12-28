@@ -28,11 +28,12 @@ import {
   TableToolbar,
   TableToolbarContent,
   Button,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import {
   EndpointQuerySearch,
   getEndpointSearchCriteria,
 } from './endpoint-query-search';
+import { Access, ConsoleAccess } from '@/access';
 
 const CREATE_ENDPOINT_LABEL = 'Create new endpoint';
 
@@ -136,14 +137,16 @@ export function EndpointPage() {
           </Text>
         }
         pageActions={
-          <PrimaryButton
-            className="w-full md:w-auto"
-            size="md"
-            renderIcon={Add}
-            onClick={() => navigate('/deployment/endpoint/create-endpoint')}
-          >
-            {CREATE_ENDPOINT_LABEL}
-          </PrimaryButton>
+          <Access requirements={[ConsoleAccess.project.resources.create]}>
+            <PrimaryButton
+              className="w-full md:w-auto"
+              size="md"
+              renderIcon={Add}
+              onClick={() => navigate('/deployment/endpoint/create-endpoint')}
+            >
+              {CREATE_ENDPOINT_LABEL}
+            </PrimaryButton>
+          </Access>
         }
       />
 
@@ -197,23 +200,45 @@ export function EndpointPage() {
           </div>
         </div>
       ) : endpointActions.criteria.length > 0 ? (
-        <EmptyState
-          icon={Connect}
-          title="No endpoints found"
-          subtitle="No endpoints match your current filters."
-          action={CREATE_ENDPOINT_LABEL}
-          actionIcon={Add}
-          onAction={() => navigate('/deployment/endpoint/create-endpoint')}
-        />
+        <Access
+          requirements={[ConsoleAccess.project.resources.create]}
+          fallback={
+            <EmptyState
+              icon={Connect}
+              title="No endpoints found"
+              subtitle="No endpoints match your current filters."
+            />
+          }
+        >
+          <EmptyState
+            icon={Connect}
+            title="No endpoints found"
+            subtitle="No endpoints match your current filters."
+            action={CREATE_ENDPOINT_LABEL}
+            actionIcon={Add}
+            onAction={() => navigate('/deployment/endpoint/create-endpoint')}
+          />
+        </Access>
       ) : (
-        <EmptyState
-          icon={Connect}
-          title="No endpoints"
-          subtitle="Deploy governed APIs for client, brand, or business-unit workflows with audit trails and access control."
-          action={CREATE_ENDPOINT_LABEL}
-          actionIcon={Add}
-          onAction={() => navigate('/deployment/endpoint/create-endpoint')}
-        />
+        <Access
+          requirements={[ConsoleAccess.project.resources.create]}
+          fallback={
+            <EmptyState
+              icon={Connect}
+              title="No endpoints"
+              subtitle="Deploy governed APIs for client, brand, or business-unit workflows with audit trails and access control."
+            />
+          }
+        >
+          <EmptyState
+            icon={Connect}
+            title="No endpoints"
+            subtitle="Deploy governed APIs for client, brand, or business-unit workflows with audit trails and access control."
+            action={CREATE_ENDPOINT_LABEL}
+            actionIcon={Add}
+            onAction={() => navigate('/deployment/endpoint/create-endpoint')}
+          />
+        </Access>
       )}
 
       {endpointActions.endpoints && endpointActions.endpoints.length > 0 && (

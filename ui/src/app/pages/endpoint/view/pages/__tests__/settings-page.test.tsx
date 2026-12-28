@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 
 import { EndpointSettingsPage } from '../settings-page';
+import { Permission, type PermissionKey } from '@/access';
+import { AuthContext } from '@/context/auth-context';
 
 const mockHideLoader = jest.fn();
 const mockOnShowEditTagVisible = jest.fn();
@@ -41,6 +43,24 @@ const currentEndpoint = {
   getEndpointtag: () => ({ getTagList: () => ['support', 'production'] }),
 } as any;
 
+const renderSettings = (
+  permissions: PermissionKey[] = [Permission.ProjectResourcesUpdate],
+) =>
+  render(
+    <AuthContext.Provider
+      value={
+        {
+          getCurrentOrganization: () => ({ rolesList: [] }),
+          getCurrentProject: () => ({
+            rolesList: [{ permissionsList: permissions.map(key => ({ key })) }],
+          }),
+        } as never
+      }
+    >
+      <EndpointSettingsPage currentEndpoint={currentEndpoint} />
+    </AuthContext.Provider>,
+  );
+
 describe('EndpointSettingsPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -60,7 +80,7 @@ describe('EndpointSettingsPage', () => {
 
   it('matches the Assistant general settings hierarchy and saves details', async () => {
     const user = userEvent.setup({ writeToClipboard: false });
-    render(<EndpointSettingsPage currentEndpoint={currentEndpoint} />);
+    renderSettings();
 
     expect(
       screen.getByRole('heading', { name: 'General Settings' }),
@@ -106,7 +126,7 @@ describe('EndpointSettingsPage', () => {
 
   it('keeps settings focused on endpoint metadata and rejects an empty name', async () => {
     const user = userEvent.setup({ writeToClipboard: false });
-    render(<EndpointSettingsPage currentEndpoint={currentEndpoint} />);
+    renderSettings();
 
     await user.click(screen.getByRole('button', { name: 'Edit tags' }));
     expect(mockOnShowEditTagVisible).toHaveBeenCalledWith(currentEndpoint);
@@ -124,5 +144,16 @@ describe('EndpointSettingsPage', () => {
       screen.getByText('Please provide an endpoint name.'),
     ).toBeInTheDocument();
     expect(mockOnUpdateEndpointDetail).not.toHaveBeenCalled();
+  });
+
+  it('hides endpoint mutation actions from read-only project members', () => {
+    renderSettings([Permission.ProjectResourcesRead]);
+
+    expect(
+      screen.queryByRole('button', { name: 'Save changes' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Edit tags' }),
+    ).not.toBeInTheDocument();
   });
 });

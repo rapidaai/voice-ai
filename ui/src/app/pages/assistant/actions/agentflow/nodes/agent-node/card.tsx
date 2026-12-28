@@ -10,10 +10,12 @@ import {
   Toggletip,
   ToggletipButton,
   ToggletipContent,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { Add, Information } from '@carbon/icons-react';
 import type { AgentTransition } from '@/app/pages/assistant/actions/agentflow';
 import type { BaseNodeCardProps } from '../types';
+
+import { typographyClassNames } from '@/app/components/ui/primitives';
 
 type AgentNodeCardProps = BaseNodeCardProps & {
   agentModelLabel: string;
@@ -43,7 +45,9 @@ export function AgentNodeCard({
         <div className="flex h-12 items-center gap-3 border-b border-border-subtle px-4 text-foreground ">
           <Icon size={18} className="shrink-0" />
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <div className="min-w-0 truncate text-base font-semibold">
+            <div
+              className={`${typographyClassNames['heading-02']} min-w-0 truncate`}
+            >
               {node.label || 'Agent'}
             </div>
             {validationPill}
@@ -58,7 +62,9 @@ export function AgentNodeCard({
           </Tag>
         </div>
         <div className="mx-4 mt-4">
-          <div className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase text-muted ">
+          <div
+            className={`${typographyClassNames['label-01']} mb-2 flex items-center gap-1 uppercase text-muted`}
+          >
             Instruction
             <Toggletip align="right">
               <ToggletipButton label="Show information">
@@ -70,13 +76,17 @@ export function AgentNodeCard({
             </Toggletip>
           </div>
           <div className="min-h-[108px] border border-border-subtle bg-surface p-4 ">
-            <div className="line-clamp-4 text-sm leading-5 text-foreground ">
+            <div
+              className={`${typographyClassNames['body-01']} line-clamp-4 text-foreground`}
+            >
               {agentPromptPreview || 'No instruction configured'}
             </div>
           </div>
         </div>
         <div className="flex h-12 items-center justify-between border-b border-border-subtle px-4 ">
-          <div className="flex items-center gap-1 text-xs font-semibold uppercase text-muted ">
+          <div
+            className={`${typographyClassNames['label-01']} flex items-center gap-1 uppercase text-muted`}
+          >
             Transitions
             <Toggletip align="right">
               <ToggletipButton label="Show information">
@@ -112,9 +122,13 @@ export function AgentNodeCard({
                 >
                   <StructuredListCell
                     noWrap
-                    className="!flex !h-10 !items-center !gap-3 !px-7 !py-0 text-sm text-foreground "
+                    className={`${typographyClassNames['body-01']} !flex !h-10 !items-center !gap-3 !px-7 !py-0 text-foreground`}
                   >
-                    <span className="text-base leading-none text-muted">=</span>
+                    <span
+                      className={`${typographyClassNames['body-compact-02']} text-muted`}
+                    >
+                      =
+                    </span>
                     <span className="min-w-0 truncate">
                       {transition.name || 'Unnamed transition'}
                     </span>

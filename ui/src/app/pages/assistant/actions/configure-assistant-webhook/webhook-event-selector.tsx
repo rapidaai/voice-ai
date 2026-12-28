@@ -6,8 +6,10 @@ import {
   StructuredListHead,
   StructuredListRow,
   StructuredListWrapper,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 import { WebhookEventGroup, webhookEvents } from './webhook-events';
+
+import { typographyClassNames } from '@/app/components/ui/primitives';
 
 export const WebhookEventSelector: FC<{
   group: WebhookEventGroup;
@@ -48,7 +50,9 @@ export const WebhookEventSelector: FC<{
                   updateEvent(event.id, Boolean(checked))
                 }
                 labelText={
-                  <span className="font-mono text-[13px]">{event.name}</span>
+                  <span className={`${typographyClassNames['code-02']}`}>
+                    {event.name}
+                  </span>
                 }
               />
             </StructuredListCell>

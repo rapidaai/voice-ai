@@ -6,6 +6,7 @@ import {
   WebsocketDslRequestFrameType,
   WebsocketDslRequestRule,
   WebsocketDslResponseRule,
+  WebsocketDslScopedContext,
   parseWebsocketDslRequestRules,
   parseWebsocketDslResponseFrame,
   parseWebsocketDslResponseRules,
@@ -57,7 +58,7 @@ export interface CustomTtsQueryContext {
   sample_rate: string;
 }
 
-export interface CustomTtsRequestRuleContext {
+export interface CustomTtsRequestRuleContext extends WebsocketDslScopedContext {
   config: {
     voice: {
       id: string;

@@ -4,6 +4,11 @@ import '@testing-library/jest-dom';
 
 import { EditAssistant } from '@/app/pages/assistant/actions/edit-assistant';
 
+jest.mock('@/access', () => ({
+  ...jest.requireActual('@/access/console-access'),
+  Access: ({ children }: any) => children,
+}));
+
 const mockShowLoader = jest.fn();
 const mockHideLoader = jest.fn();
 

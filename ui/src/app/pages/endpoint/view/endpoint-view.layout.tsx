@@ -10,6 +10,7 @@ import { useCallback, useEffect } from 'react';
 import toast from 'react-hot-toast/headless';
 import { Outlet, useParams } from 'react-router-dom';
 import { EndpointSideNav } from './endpoint-side-nav';
+import { Access, ConsoleAccess } from '@/access';
 
 export function EndpointViewLayout() {
   const [userId, token, projectId] = useCredential();
@@ -77,36 +78,38 @@ export function EndpointViewLayout() {
         currentEndpoint={currentEndpoint}
         currentEndpointProviderModel={currentEndpointProviderModel}
       />
-      <CreateTagDialog
-        title="Edit tags"
-        tags={currentEndpoint?.getEndpointtag()?.getTagList()}
-        modalOpen={editTagVisible}
-        allTags={EndpointTag}
-        setModalOpen={onHideEditTagVisible}
-        onCreateTag={(
-          tags: string[],
-          onError: (err: string) => void,
-          onSuccess: (e: Tag) => void,
-        ) => {
-          let wId = currentEndpoint?.getId();
-          if (!wId) {
-            onError('Endpoint is undefined.');
-            return;
-          }
-          onCreateEndpointTag(
-            wId,
-            tags,
-            projectId,
-            token,
-            userId,
-            onError,
-            endpoint => {
-              let tags = endpoint.getEndpointtag();
-              if (tags) onSuccess(tags);
-            },
-          );
-        }}
-      />
+      <Access requirements={[ConsoleAccess.project.resources.update]}>
+        <CreateTagDialog
+          title="Edit tags"
+          tags={currentEndpoint?.getEndpointtag()?.getTagList()}
+          modalOpen={editTagVisible}
+          allTags={EndpointTag}
+          setModalOpen={onHideEditTagVisible}
+          onCreateTag={(
+            tags: string[],
+            onError: (err: string) => void,
+            onSuccess: (e: Tag) => void,
+          ) => {
+            const endpointId = currentEndpoint?.getId();
+            if (!endpointId) {
+              onError('Endpoint is undefined.');
+              return;
+            }
+            onCreateEndpointTag(
+              endpointId,
+              tags,
+              projectId,
+              token,
+              userId,
+              onError,
+              endpoint => {
+                const endpointTags = endpoint.getEndpointtag();
+                if (endpointTags) onSuccess(endpointTags);
+              },
+            );
+          }}
+        />
+      </Access>
 
       <Helmet title="Hosted endpoints" />
 

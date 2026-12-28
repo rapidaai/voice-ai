@@ -21,16 +21,20 @@ import (
 	"github.com/rapidaai/api/assistant-api/internal/observability"
 	internal_services "github.com/rapidaai/api/assistant-api/internal/services"
 	sip_runtime "github.com/rapidaai/api/assistant-api/sip/runtime"
+	"github.com/rapidaai/pkg/authentication"
 	rapida_client "github.com/rapidaai/pkg/clients/rapida"
 	"github.com/rapidaai/pkg/commons"
-	"github.com/rapidaai/pkg/types"
 	"github.com/rapidaai/protos"
+	"github.com/stretchr/testify/require"
 )
 
 type callbackCallContextStore struct {
 	callContext *callcontext.CallContext
+	getErr      error
 	updates     []callcontext.CallStatusUpdate
 }
+
+const callbackContextID = "00000000-0000-4000-8000-000000000010"
 
 type callbackConversationServiceStub struct {
 	internal_services.AssistantConversationService
@@ -43,7 +47,7 @@ type callbackConversationServiceStub struct {
 
 func (service *callbackConversationServiceStub) CreateOrUpdateConversationMetrics(
 	_ context.Context,
-	_ *types.Authentication,
+	_ authentication.Principal,
 	_ uint64,
 	_ uint64,
 	metrics []*protos.Metric,
@@ -57,7 +61,7 @@ func (service *callbackConversationServiceStub) CreateOrUpdateConversationMetric
 
 func (service *callbackConversationServiceStub) CreateOrUpdateConversationMetadata(
 	context.Context,
-	*types.Authentication,
+	authentication.Principal,
 	uint64,
 	uint64,
 	[]*protos.Metadata,
@@ -76,7 +80,7 @@ func (store *callbackCallContextStore) Save(context.Context, *callcontext.CallCo
 }
 
 func (store *callbackCallContextStore) Get(context.Context, string) (*callcontext.CallContext, error) {
-	return store.callContext, nil
+	return store.callContext, store.getErr
 }
 
 func (store *callbackCallContextStore) GetByChannelUUID(context.Context, string, uint64, string) (*callcontext.CallContext, error) {
@@ -96,12 +100,11 @@ func TestUniversalCallbackDoesNotLogPersistedAuthenticationMetadata(t *testing.T
 		t.Fatal(err)
 	}
 	maliciousContextID := "context-id\nFORGED LOG ENTRY"
-	maliciousAuthType := "invalid-auth-type\nFORGED AUTH LOG ENTRY"
 	api := &ConversationApi{
 		logger:       logger,
 		rapidaClient: &rapida_client.RapidaClient{},
 		callContextStore: &callbackCallContextStore{
-			callContext: &callcontext.CallContext{ContextID: maliciousContextID, AuthType: maliciousAuthType},
+			getErr: errors.New("call context not found"),
 		},
 		inboundDispatcher: channel_telephony.NewInboundDispatcher(channel_telephony.WithLogger(logger)),
 	}
@@ -122,7 +125,7 @@ func TestUniversalCallbackDoesNotLogPersistedAuthenticationMetadata(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(logData), maliciousContextID) || strings.Contains(string(logData), maliciousAuthType) || strings.Contains(string(logData), "FORGED") {
+	if strings.Contains(string(logData), maliciousContextID) || strings.Contains(string(logData), "FORGED") {
 		t.Fatalf("persisted callback data was written to logs: %s", logData)
 	}
 }
@@ -175,6 +178,9 @@ func TestCallbackByContextDoesNotLogUserProvidedContextID(t *testing.T) {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusBadRequest)
 	}
 	logData, err := fs.ReadFile(os.DirFS(logDirectory), "callback-security.log")
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,40 +207,29 @@ func TestCallbackByContextRestoresAuthenticationForEveryProvider(t *testing.T) {
 		{name: "vonage", method: http.MethodGet, body: "status=completed&uuid=vonage-call&duration=1"},
 		{name: "telnyx", method: http.MethodPost, body: `{"data":{"event_type":"call.hangup","payload":{"call_control_id":"telnyx-call"}}}`, contentType: "application/json"},
 		{name: "asterisk", method: http.MethodPost, body: `{"type":"ChannelDestroyed","channel":{"id":"asterisk-call"},"cause":16,"cause_txt":"NORMAL_CLEARING"}`, contentType: "application/json"},
-		{name: "sip", method: http.MethodPost, body: `{"event":"completed","call_id":"sip-call"}`, contentType: "application/json"},
 		{name: "vobiz", method: http.MethodPost, body: "Event=Hangup&CallUUID=vobiz-call&CallStatus=completed", contentType: "application/x-www-form-urlencoded"},
 	}
 
-	projectActorType := types.ActorTypeProject.String()
-	userActorType := types.ActorTypeUser.String()
-	userID := uint64(31)
 	authContexts := []struct {
-		name       string
-		authType   types.AuthType
-		authUserID *uint64
-		actorType  *string
-		actorID    uint64
+		name      string
+		principal authentication.Principal
 	}{
-		{name: "project API key", authType: types.AuthTypeProject, actorType: &projectActorType, actorID: 41},
-		{name: "personal access token", authType: types.AuthTypeUser, authUserID: &userID, actorType: &userActorType, actorID: userID},
+		{name: "project API key", principal: callbackProjectPrincipal(41)},
+		{name: "personal access token", principal: callbackUserPrincipal(31)},
 	}
 
 	for _, authContext := range authContexts {
 		for _, providerRequest := range providerRequests {
 			t.Run(authContext.name+"/"+providerRequest.name, func(t *testing.T) {
-				store := &callbackCallContextStore{callContext: &callcontext.CallContext{
-					ContextID:      "callback-context",
+				storedContext := &callcontext.CallContext{
+					ContextID:      callbackContextID,
 					AssistantID:    11,
 					ConversationID: 22,
-					ProjectID:      21,
-					OrganizationID: 20,
-					AuthType:       authContext.authType.String(),
-					AuthUserID:     authContext.authUserID,
-					AuthActorType:  authContext.actorType,
-					AuthActorID:    &authContext.actorID,
 					Provider:       providerRequest.name,
 					Direction:      "outbound",
-				}}
+				}
+				require.NoError(t, storedContext.SetAuthentication(authContext.principal))
+				store := &callbackCallContextStore{callContext: storedContext}
 				api := &ConversationApi{
 					cfg:              &config.AssistantConfig{},
 					logger:           logger,
@@ -281,10 +276,10 @@ func TestCallbackByContextRejectsInvalidStoredAuthenticationForEveryProvider(t *
 		t.Fatal(err)
 	}
 
-	for _, provider := range []string{"twilio", "exotel", "vonage", "telnyx", "asterisk", "sip", "vobiz"} {
+	for _, provider := range []string{"twilio", "exotel", "vonage", "telnyx", "asterisk", "vobiz"} {
 		t.Run(provider, func(t *testing.T) {
 			store := &callbackCallContextStore{callContext: &callcontext.CallContext{
-				ContextID:      "invalid-auth-context",
+				ContextID:      callbackContextID,
 				AssistantID:    11,
 				ConversationID: 22,
 				Provider:       provider,
@@ -316,6 +311,58 @@ func TestCallbackByContextRejectsInvalidStoredAuthenticationForEveryProvider(t *
 	}
 }
 
+// SIP owns its protocol Call-ID and cannot enter the public HTTP continuation routes.
+func TestCallbackByContextRejectsSIPContext(t *testing.T) {
+	storedContext := &callcontext.CallContext{
+		ContextID: callbackContextID, AssistantID: 11, ConversationID: 22, Provider: "sip",
+	}
+	require.NoError(t, storedContext.SetAuthentication(callbackProjectPrincipal(41)))
+	api := &ConversationApi{callContextStore: &callbackCallContextStore{callContext: storedContext}}
+	recorder := httptest.NewRecorder()
+	ginContext, _ := gin.CreateTestContext(recorder)
+	ginContext.Request = httptest.NewRequest(http.MethodPost, "/callback", nil)
+	ginContext.Params = gin.Params{{Key: "contextId", Value: callbackContextID}}
+
+	api.CallbackByContext(ginContext)
+
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusBadRequest)
+	}
+}
+
+// Event retries preserve main-branch behavior and can repeat effects while CallContext remains stored.
+func TestCallbackByContextAllowsPostTerminalRetry(t *testing.T) {
+	logger, err := commons.NewApplicationLogger(commons.EnableConsole(false))
+	require.NoError(t, err)
+	storedContext := &callcontext.CallContext{
+		ContextID: callbackContextID, Status: callcontext.StatusCompleted,
+		AssistantID: 11, ConversationID: 22, Provider: "twilio",
+	}
+	require.NoError(t, storedContext.SetAuthentication(callbackProjectPrincipal(41)))
+	store := &callbackCallContextStore{callContext: storedContext}
+	api := &ConversationApi{
+		cfg: &config.AssistantConfig{}, logger: logger, rapidaClient: &rapida_client.RapidaClient{}, callContextStore: store,
+		inboundDispatcher: channel_telephony.NewInboundDispatcher(
+			channel_telephony.WithConfig(&config.AssistantConfig{}), channel_telephony.WithLogger(logger),
+		),
+	}
+
+	for range 2 {
+		recorder := httptest.NewRecorder()
+		ginContext, _ := gin.CreateTestContext(recorder)
+		ginContext.Request = httptest.NewRequest(http.MethodPost, "/callback", strings.NewReader("CallSid=twilio-call&CallStatus=completed"))
+		ginContext.Request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		ginContext.Params = gin.Params{{Key: "contextId", Value: callbackContextID}}
+		api.CallbackByContext(ginContext)
+		if recorder.Code < http.StatusOK || recorder.Code >= http.StatusMultipleChoices {
+			t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body.String())
+		}
+	}
+	if len(store.updates) != 2 {
+		t.Fatalf("updates = %d, want 2", len(store.updates))
+	}
+}
+
 func TestFailedCallbacksPersistCallAndConversationStatus(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	logger, err := commons.NewApplicationLogger(commons.EnableConsole(false))
@@ -332,7 +379,7 @@ func TestFailedCallbacksPersistCallAndConversationStatus(t *testing.T) {
 		{
 			name:   "context callback",
 			target: "/callback",
-			params: gin.Params{{Key: "contextId", Value: "callback-context"}},
+			params: gin.Params{{Key: "contextId", Value: callbackContextID}},
 			invoke: (*ConversationApi).CallbackByContext,
 		},
 		{
@@ -345,20 +392,15 @@ func TestFailedCallbacksPersistCallAndConversationStatus(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			actorType := types.ActorTypeProject.String()
-			actorID := uint64(41)
-			store := &callbackCallContextStore{callContext: &callcontext.CallContext{
-				ContextID:      "callback-context",
+			storedContext := &callcontext.CallContext{
+				ContextID:      callbackContextID,
 				AssistantID:    11,
 				ConversationID: 22,
-				ProjectID:      21,
-				OrganizationID: 20,
-				AuthType:       types.AuthTypeProject.String(),
-				AuthActorType:  &actorType,
-				AuthActorID:    &actorID,
 				Provider:       "twilio",
 				Direction:      "outbound",
-			}}
+			}
+			require.NoError(t, storedContext.SetAuthentication(callbackProjectPrincipal(41)))
+			store := &callbackCallContextStore{callContext: storedContext}
 			conversationService := &callbackConversationServiceStub{metricRecorded: make(chan struct{})}
 			api := &ConversationApi{
 				cfg:                          &config.AssistantConfig{},
@@ -421,4 +463,28 @@ func assertFailedStatusMetrics(t *testing.T, metrics []*protos.Metric, reason st
 			t.Errorf("metric %q description = %q, want %q", name, descriptions[name], reason)
 		}
 	}
+}
+
+func callbackProjectPrincipal(credentialID uint64) authentication.Principal {
+	principal, err := authentication.NewDirectPrincipal(
+		authentication.Identity{Type: authentication.IdentityProjectCredential, ID: credentialID},
+		authentication.Tenant{OrganizationID: 20, ProjectID: 21},
+		authentication.Proof{Method: authentication.AuthenticationProjectCredential, Audience: authentication.AudienceManagement, Reference: authentication.ProofReference{Type: authentication.ProofReferenceCredential, Value: "41"}}, nil,
+	)
+	if err != nil {
+		panic(err)
+	}
+	return principal
+}
+
+func callbackUserPrincipal(userID uint64) authentication.Principal {
+	principal, err := authentication.NewDirectPrincipal(
+		authentication.Identity{Type: authentication.IdentityUser, ID: userID},
+		authentication.Tenant{OrganizationID: 20, ProjectID: 21},
+		authentication.Proof{Method: authentication.AuthenticationUserSession, Reference: authentication.ProofReference{Type: authentication.ProofReferenceUserSession, Value: "session-31"}}, nil,
+	)
+	if err != nil {
+		panic(err)
+	}
+	return principal
 }

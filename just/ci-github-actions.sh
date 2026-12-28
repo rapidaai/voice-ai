@@ -69,16 +69,16 @@ if grep -Fq 'needs: docker' <<< "$single_service_block"; then
 fi
 
 require_text "$docker_workflow" 'component: test-runner'
-require_text "$docker_workflow" 'dockerfile: ./tests/smoke/Dockerfile'
+require_text "$docker_workflow" 'dockerfile: ./tests/runner/Dockerfile'
 require_text "$docker_workflow" 'max-parallel: 6'
 require_text "$docker_workflow" 'push: "false"'
-require_text "$ci_stack" "for shell_script in \\"
-# shellcheck disable=SC2016 # The CI stack expands this loop variable.
-require_text "$ci_stack" 'bash -n "$shell_script"'
-if grep -Fq 'bash -n tests/smoke/run.sh tests/flows/' "$ci_stack"; then
-  echo 'CI stack syntax validation must invoke Bash once per script.' >&2
-  exit 1
-fi
+require_text "$repository_workflow" 'test-infrastructure:'
+require_text "$repository_workflow" 'just ci-flow-contract'
+require_text "$repository_workflow" 'bash just/shellcheck.sh'
+require_text "$repository_workflow" 'bash just/ci-github-actions.sh'
+require_text "$repository_workflow" 'bash just/ci-service-boundaries.sh'
+# shellcheck disable=SC2016 # The CI stack expands this array.
+require_text "$ci_stack" 'bash just/shellcheck.sh "${test_shell_scripts[@]}"'
 
 parallel_end_to_end_jobs=$(sed '/^  flow-summary:/,$d' "$end_to_end_workflow")
 if grep -Eq '^[[:space:]]+needs:' <<< "$parallel_end_to_end_jobs"; then

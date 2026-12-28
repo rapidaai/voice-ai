@@ -11,8 +11,11 @@ import (
 	"google.golang.org/grpc/status"
 
 	internal_callers "github.com/rapidaai/api/integration-api/internal/type"
-	"github.com/rapidaai/pkg/types"
+	"github.com/rapidaai/pkg/authentication"
+	pkg_errors "github.com/rapidaai/pkg/errors"
+	middleware_authentication "github.com/rapidaai/pkg/middlewares/authentication"
 	"github.com/rapidaai/pkg/utils"
+	"github.com/rapidaai/pkg/validator"
 	integration_api "github.com/rapidaai/protos"
 )
 
@@ -23,19 +26,21 @@ func (iApi *integrationApi) Reranking(
 	tag string,
 	rerankerCaller internal_callers.RerankingCaller,
 ) (*integration_api.RerankingResponse, error) {
-	auth, authErr := types.Authorize(c)
-	if authErr != nil {
-		return nil, status.Error(codes.Unauthenticated, authErr.Error())
+	iAuth, ok := middleware_authentication.Principal(c)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, (pkg_errors.AuthenticationFailureError{}).Error())
 	}
-	iAuth, scopeErr := auth.Scope(types.AuthTypeUser, types.AuthTypeProject, types.AuthTypeService)
-	if scopeErr != nil {
-		return nil, status.Error(codes.PermissionDenied, scopeErr.Error())
+	if !validator.OneOf(iAuth.Subject().Type, authentication.IdentityUser, authentication.IdentityProjectCredential, authentication.IdentityService) {
+		return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
-	projectContext, projectErr := iAuth.ProjectContext()
-	if projectErr != nil {
-		return nil, status.Error(codes.PermissionDenied, projectErr.Error())
+	projectContext := iAuth.Tenant()
+	if projectContext.OrganizationID == 0 || projectContext.ProjectID == 0 {
+		return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 	uuID := iApi.RequestId()
+	if irRequest.AdditionalData == nil {
+		irRequest.AdditionalData = map[string]string{}
+	}
 
 	irRequest.AdditionalData["provider_name"] = tag
 	model, ok := irRequest.ModelParameters["model.name"]
@@ -75,8 +80,15 @@ func (iApi *integrationApi) Reranking(
 			iApi.PostHook(c, projectContext, irRequest, uuID, tag),
 		),
 	)
-	if err == nil {
-		return utils.Error[integration_api.RerankingResponse](errors.New("illegal token while processing request"), "Illegal request, please try again")
+	if err != nil {
+		switch {
+		case errors.Is(err, context.Canceled):
+			return nil, status.Error(codes.Canceled, "reranking request canceled")
+		case errors.Is(err, context.DeadlineExceeded):
+			return nil, status.Error(codes.DeadlineExceeded, "reranking request deadline exceeded")
+		default:
+			return nil, status.Error(codes.Unavailable, "reranking provider request failed")
+		}
 	}
 
 	return &integration_api.RerankingResponse{

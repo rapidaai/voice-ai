@@ -17,7 +17,7 @@ import (
 	channel_pipeline "github.com/rapidaai/api/assistant-api/internal/channel/pipeline"
 	channel_telephony "github.com/rapidaai/api/assistant-api/internal/channel/telephony"
 	"github.com/rapidaai/api/assistant-api/internal/observability"
-	"github.com/rapidaai/pkg/types"
+	middleware_authentication "github.com/rapidaai/pkg/middlewares/authentication"
 	"github.com/rapidaai/pkg/utils"
 )
 
@@ -37,14 +37,9 @@ func (cApi *ConversationApi) CallReciever(c *gin.Context) {
 		}
 	}
 
-	auth, authErr := types.Authorize(c.Request.Context())
-	if authErr != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": authErr.Error()})
-		return
-	}
-	iAuth, scopeErr := auth.Scope(types.AuthTypeUser, types.AuthTypeProject)
-	if scopeErr != nil {
-		c.JSON(http.StatusForbidden, gin.H{"error": scopeErr.Error()})
+	iAuth, ok := middleware_authentication.Principal(c.Request.Context())
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "valid authentication is required"})
 		return
 	}
 
@@ -77,35 +72,24 @@ func (cApi *ConversationApi) CallReciever(c *gin.Context) {
 	}
 }
 
-// CallTalkerByContext handles WebSocket connections for media streaming.
-// Thin controller — pipeline handles: resolve context, create streamer/talker, Talk(), cleanup.
-// contextId is read from URL path (:contextId) or query param (?contextId=).
-// Query param fallback supports Asterisk chan_websocket which appends params via v() dialstring option.
+// CallTalkerByContext resolves CallContext authentication and starts media streaming.
 func (cApi *ConversationApi) CallTalkerByContext(c *gin.Context) {
+	contextID := c.Param("contextId")
+
 	upgrader := websocket.Upgrader{ReadBufferSize: 1024, WriteBufferSize: 1024, CheckOrigin: func(r *http.Request) bool { return true }}
 	ws, err := upgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Unable to upgrade connection"})
-		return
-	}
-
-	contextID := c.Query("contextId")
-	if contextID == "" {
-		contextID = c.Param("contextId")
-	}
-	if contextID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Missing contextId"})
 		return
 	}
 
 	callContext, vaultCredential, err := cApi.inboundDispatcher.ResolveCallSessionByContext(c, contextID)
 	if err != nil {
-		cApi.logger.Errorf("failed to resolve call context %s: %v", contextID, err)
+		_ = ws.Close()
 		return
 	}
 	auth, err := callContext.ToAuthentication()
 	if err != nil {
-		cApi.logger.Errorf("failed to reconstruct call authentication: %v", err)
+		_ = ws.Close()
 		return
 	}
 	observer := cApi.Observability(c, auth, observability.WithGracePeriod())
@@ -149,5 +133,29 @@ func (cApi *ConversationApi) CallTalkerByContext(c *gin.Context) {
 	})
 	if result != nil && result.Error != nil {
 		cApi.logger.Errorf("talk failed for context %s: %v", contextID, result.Error)
+	}
+}
+
+// AnswerByContext returns the provider answer for an existing outbound call.
+func (cApi *ConversationApi) AnswerByContext(c *gin.Context) {
+	contextID := c.Param("contextId")
+	callContext, err := cApi.callContextStore.Get(c.Request.Context(), contextID)
+	if err != nil || callContext == nil || callContext.Provider != channel_telephony.Vobiz.String() {
+		c.Status(http.StatusBadRequest)
+		return
+	}
+	auth, err := callContext.ToAuthentication()
+	if err != nil {
+		c.Status(http.StatusBadRequest)
+		return
+	}
+	c.Set("contextId", contextID)
+	provider, err := channel_telephony.GetTelephony(channel_telephony.Vobiz, cApi.cfg, cApi.logger, channel_telephony.TelephonyOption{})
+	if err != nil {
+		c.Status(http.StatusServiceUnavailable)
+		return
+	}
+	if err := provider.InboundCall(c, auth, callContext.AssistantID, callContext.CallerNumber, callContext.ConversationID); err != nil {
+		c.Status(http.StatusServiceUnavailable)
 	}
 }

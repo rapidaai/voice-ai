@@ -1,10 +1,16 @@
 import React from 'react';
 import '@testing-library/jest-dom';
 
-const mockLazyLoad = jest.fn(() => () => null);
+type LazyLoadArguments = [
+  () => Promise<unknown>,
+  (module: Record<string, unknown>) => unknown,
+  { fallback: React.ReactNode },
+];
+
+const mockLazyLoad = jest.fn<() => null, LazyLoadArguments>(() => () => null);
 
 jest.mock('@/utils/loadable', () => ({
-  lazyLoad: (...args: any[]) => mockLazyLoad(...args),
+  lazyLoad: (...args: LazyLoadArguments) => mockLazyLoad(...args),
 }));
 
 jest.mock('@/app/components/ui/feedback/loaders/page-loader', () => ({

@@ -1,6 +1,9 @@
 import { Metric } from '@rapidaai/react';
 import { cn } from '@/utils';
-import { InlineLoading, InlineNotification } from '@carbon/react';
+import {
+  InlineLoading,
+  InlineNotification,
+} from '@/app/components/ui/primitives/carbon';
 import { FC } from 'react';
 import { FieldErrors } from 'react-hook-form';
 

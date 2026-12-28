@@ -7,12 +7,10 @@ import {
   DEFAULT_UNCLEAR_INPUT_TIMEOUT,
   ExperienceConfig,
 } from '@/app/pages/assistant/actions/create-deployment/commons/configure-experience';
-import { Slider } from '@carbon/react';
-import { ChevronDown } from '@carbon/icons-react';
-import { cn } from '@/utils';
-import { FC, useState } from 'react';
+import { Slider } from '@/app/components/ui/primitives/carbon';
+import { FC } from 'react';
 import { Text } from '@/app/components/ui/primitives/text';
-import { GhostButton } from '@/app/components/ui/primitives';
+import { AdvancedSettingsTile } from '@/app/pages/assistant/actions/create-deployment/commons/advanced-settings-tile';
 
 export interface WebWidgetExperienceConfig extends ExperienceConfig {
   suggestions: string[];
@@ -22,8 +20,6 @@ export const ConfigureExperience: FC<{
   experienceConfig: WebWidgetExperienceConfig;
   setExperienceConfig: (config: WebWidgetExperienceConfig) => void;
 }> = ({ experienceConfig, setExperienceConfig }) => {
-  const [showAdvanced, setShowAdvanced] = useState(false);
-
   const update = (field: keyof WebWidgetExperienceConfig, value: any) =>
     setExperienceConfig({ ...experienceConfig, [field]: value });
 
@@ -52,113 +48,112 @@ export const ConfigureExperience: FC<{
           />
         </div>
 
-        <GhostButton
-          size="sm"
-          type="button"
-          onClick={() => setShowAdvanced(!showAdvanced)}
-          className="w-fit"
+        <AdvancedSettingsTile
+          title="Error Handling"
+          summary="Set the message shown when the session encounters an error."
         >
-          <ChevronDown
-            size={16}
-            className={cn(
-              'transition-transform duration-200',
-              showAdvanced && 'rotate-180',
-            )}
+          <TextInput
+            id="widget-error-message"
+            labelText="Error Message"
+            placeholder="Message sent to the user when an error occurs"
+            value={experienceConfig.messageOnError || ''}
+            onChange={e => update('messageOnError', e.target.value)}
           />
-          <Text as="span" variant="body-compact-01">
-            {showAdvanced ? 'Hide' : 'Show'} advanced settings
-          </Text>
-        </GhostButton>
+        </AdvancedSettingsTile>
 
-        {showAdvanced && (
-          <div className="pt-6 border-t border-border-subtle ">
-            <Stack gap={6}>
-              <TextInput
-                id="widget-error-message"
-                labelText="Error Message"
-                placeholder="Message sent to the user when an error occurs"
-                value={experienceConfig.messageOnError || ''}
-                onChange={e => update('messageOnError', e.target.value)}
-              />
+        <AdvancedSettingsTile
+          title="Unclear Speech"
+          summary="Control how long to wait and what to say when speech is unclear."
+        >
+          <Stack gap={6}>
+            <Slider
+              id="widget-unclear-input-timeout"
+              labelText="Unclear Speech Wait (Seconds)"
+              min={2}
+              max={10}
+              step={0.1}
+              value={parseFloat(
+                experienceConfig.unclearInputTimeout ||
+                  DEFAULT_UNCLEAR_INPUT_TIMEOUT,
+              )}
+              onChange={({ value }: { value: number }) =>
+                update('unclearInputTimeout', value.toString())
+              }
+            />
 
-              <Slider
-                id="widget-unclear-input-timeout"
-                labelText="Unclear Speech Wait (Seconds)"
-                min={2}
-                max={10}
-                step={0.1}
-                value={parseFloat(
-                  experienceConfig.unclearInputTimeout ||
-                    DEFAULT_UNCLEAR_INPUT_TIMEOUT,
-                )}
-                onChange={({ value }: { value: number }) =>
-                  update('unclearInputTimeout', value.toString())
-                }
-              />
+            <TextInput
+              id="widget-unclear-input-message"
+              labelText="Unclear Speech Message"
+              placeholder="Message spoken when the assistant could not understand the user"
+              value={
+                experienceConfig.unclearInputMessage ||
+                DEFAULT_UNCLEAR_INPUT_MESSAGE
+              }
+              onChange={e => update('unclearInputMessage', e.target.value)}
+            />
+          </Stack>
+        </AdvancedSettingsTile>
 
-              <TextInput
-                id="widget-unclear-input-message"
-                labelText="Unclear Speech Message"
-                placeholder="Message spoken when the assistant could not understand the user"
-                value={
-                  experienceConfig.unclearInputMessage ||
-                  DEFAULT_UNCLEAR_INPUT_MESSAGE
-                }
-                onChange={e => update('unclearInputMessage', e.target.value)}
-              />
+        <AdvancedSettingsTile
+          title="Idle Behavior"
+          summary="Set the silence timeout, prompt count, and idle message."
+        >
+          <Stack gap={6}>
+            <Slider
+              id="widget-idle-timeout"
+              labelText="Idle Silence Timeout (Seconds)"
+              min={5}
+              max={120}
+              step={1}
+              value={Number(
+                experienceConfig.idealTimeout?.trim() || DEFAULT_IDEAL_TIMEOUT,
+              )}
+              onChange={({ value }: { value: number }) =>
+                update('idealTimeout', value.toString())
+              }
+            />
 
-              <Slider
-                id="widget-idle-timeout"
-                labelText="Idle Silence Timeout (Seconds)"
-                min={5}
-                max={120}
-                step={1}
-                value={Number(
-                  experienceConfig.idealTimeout?.trim() ||
-                    DEFAULT_IDEAL_TIMEOUT,
-                )}
-                onChange={({ value }: { value: number }) =>
-                  update('idealTimeout', value.toString())
-                }
-              />
+            <Slider
+              id="widget-backoff"
+              labelText="Idle Prompt Count (0 = Unlimited)"
+              min={0}
+              max={5}
+              step={1}
+              value={Number(
+                experienceConfig.idleTimeoutBackoffTimes?.trim() ||
+                  DEFAULT_IDLE_PROMPT_COUNT,
+              )}
+              onChange={({ value }: { value: number }) =>
+                update('idleTimeoutBackoffTimes', value.toString())
+              }
+            />
 
-              <Slider
-                id="widget-backoff"
-                labelText="Idle Prompt Count (0 = Unlimited)"
-                min={0}
-                max={5}
-                step={1}
-                value={Number(
-                  experienceConfig.idleTimeoutBackoffTimes?.trim() ||
-                    DEFAULT_IDLE_PROMPT_COUNT,
-                )}
-                onChange={({ value }: { value: number }) =>
-                  update('idleTimeoutBackoffTimes', value.toString())
-                }
-              />
+            <TextInput
+              id="widget-idle-message"
+              labelText="Idle Message"
+              placeholder="Message spoken when the user hasn't responded"
+              value={experienceConfig.idealMessage || ''}
+              onChange={e => update('idealMessage', e.target.value)}
+            />
+          </Stack>
+        </AdvancedSettingsTile>
 
-              <TextInput
-                id="widget-idle-message"
-                labelText="Idle Message"
-                placeholder="Message spoken when the user hasn't responded"
-                value={experienceConfig.idealMessage || ''}
-                onChange={e => update('idealMessage', e.target.value)}
-              />
-
-              <Slider
-                id="widget-max-duration"
-                labelText="Maximum Session Duration (Seconds)"
-                min={180}
-                max={600}
-                step={1}
-                value={parseInt(experienceConfig.maxCallDuration || '300')}
-                onChange={({ value }: { value: number }) =>
-                  update('maxCallDuration', value.toString())
-                }
-              />
-            </Stack>
-          </div>
-        )}
+        <AdvancedSettingsTile
+          title="Session Duration"
+          summary="Limit the maximum length of a web session."
+        >
+          <Slider
+            id="widget-max-duration"
+            labelText="Maximum Session Duration (Seconds)"
+            min={180}
+            max={600}
+            step={1}
+            value={parseInt(experienceConfig.maxCallDuration || '300')}
+            onChange={({ value }: { value: number }) =>
+              update('maxCallDuration', value.toString())
+            }
+          />
+        </AdvancedSettingsTile>
       </Stack>
     </div>
   );

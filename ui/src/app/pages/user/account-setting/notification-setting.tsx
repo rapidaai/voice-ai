@@ -1,4 +1,7 @@
-import { FormLabel } from '@/app/components/ui/primitives';
+import {
+  FormLabel,
+  typographyClassNames,
+} from '@/app/components/ui/primitives';
 import { PrimaryButton } from '@/app/components/ui/primitives';
 import { ChevronRight } from '@carbon/icons-react';
 import { InputCheckbox } from '@/app/components/ui/primitives';
@@ -72,13 +75,19 @@ export const NotificationSetting = () => {
         {/* Scrollable region */}
         <div className="flex-1 min-h-0 overflow-y-auto">
           <header className="px-8 pt-8 pb-6 border-b border-border-subtle ">
-            <p className="text-[10px] font-semibold tracking-[0.12em] uppercase text-muted mb-1.5">
+            <p
+              className={`${typographyClassNames['label-01']} uppercase text-muted mb-1.5`}
+            >
               Account Settings
             </p>
-            <h1 className="text-xl font-semibold text-foreground leading-tight">
+            <h1
+              className={`${typographyClassNames['heading-03']} text-foreground`}
+            >
               Notification Preferences
             </h1>
-            <p className="text-sm text-muted mt-1.5 leading-relaxed">
+            <p
+              className={`${typographyClassNames['body-01']} text-muted mt-1.5`}
+            >
               Choose which email notifications you want to receive for system
               and workspace events.
             </p>
@@ -108,7 +117,10 @@ export const NotificationSetting = () => {
                         />
                       </div>
                       <FieldSet className="gap-1">
-                        <FormLabel htmlFor={item.id} className="text-sm">
+                        <FormLabel
+                          htmlFor={item.id}
+                          className={`${typographyClassNames['body-01']}`}
+                        >
                           {item.label}
                         </FormLabel>
                         <InputHelper id={`${item.id}-description`}>

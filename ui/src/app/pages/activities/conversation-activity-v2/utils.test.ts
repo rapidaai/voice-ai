@@ -403,10 +403,9 @@ describe('conversation activity v2 telemetry utilities', () => {
 
   it('deduplicates query and facet filters that map to the same criteria', () => {
     const parsed = parseTraceFilterQuery('conversation:234');
-    const filters = dedupeTraceFilters([
-      ...parsed.filters,
-      createTraceFilter('conversation', '234', 'facet'),
-    ]);
+    const facetFilter = createTraceFilter('conversation', '234', 'facet');
+    if (!facetFilter) throw new Error('Expected a conversation facet filter');
+    const filters = dedupeTraceFilters([...parsed.filters, facetFilter]);
 
     expect(filters).toHaveLength(1);
     expect(filters[0]?.criteriaKey).toBe('assistantConversationId');

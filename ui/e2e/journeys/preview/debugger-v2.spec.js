@@ -11,6 +11,16 @@ const {
   mockDebuggerAssistant,
 } = require('../../mocks/clients/assistant');
 
+const openChatConfiguration = async page => {
+  const configurationButton = page.getByRole('button', {
+    name: 'Configuration',
+    exact: true,
+  });
+  if ((await configurationButton.getAttribute('aria-expanded')) !== 'true') {
+    await configurationButton.click();
+  }
+};
+
 for (const legacyRoute of [
   {
     path: `/preview/chat/${ASSISTANT_ID}`,
@@ -49,27 +59,185 @@ test('chat configuration remains an overlay below 1056px', async ({ page }) => {
   await mockDebuggerAssistant(page);
 
   await page.goto(`/deployment/assistant/${ASSISTANT_ID}/playground/chat`);
-  await page.getByRole('button', { name: 'Configuration' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Configuration' }),
+  ).toHaveAttribute('aria-expanded', 'false');
+  await openChatConfiguration(page);
 
   await expect(
-    page.getByRole('dialog', { name: 'Session configuration' }),
+    page.getByRole('dialog', { name: 'Session Configuration' }),
   ).toBeVisible();
   const backdrop = page.getByRole('button', { name: 'Close details panel' });
   await expect(backdrop).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Conversation' })).toHaveAttribute(
-    'inert',
-    '',
-  );
+  await expect(
+    page.getByRole('region', { name: 'Conversation' }),
+  ).toHaveAttribute('inert', '');
 
   await backdrop.click({ position: { x: 8, y: 8 } });
   await expect(
-    page.getByRole('dialog', { name: 'Session configuration' }),
+    page.getByRole('dialog', { name: 'Session Configuration' }),
   ).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Conversation' })).not.toHaveAttribute(
-    'inert',
-    '',
-  );
+  await expect(
+    page.getByRole('region', { name: 'Conversation' }),
+  ).not.toHaveAttribute('inert', '');
 });
+
+test('Carbon expanded composer contains chat actions at 320px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await authenticatePage(page);
+  await mockDebuggerAssistant(page);
+  await page.goto(`/deployment/assistant/${ASSISTANT_ID}/playground/chat`);
+
+  const editor = page.getByRole('textbox', { name: 'Write your prompt' });
+  const inputContainer = page.locator('.cds-aichat--input-container').first();
+  const conversation = page.getByRole('region', {
+    name: 'Conversation',
+    exact: true,
+  });
+  const idleControls = page.getByRole('group', { name: 'Chat input controls' });
+  await expect(editor).toBeVisible();
+  await expect(idleControls).toBeVisible();
+
+  await expect(inputContainer).toHaveClass(
+    /cds-aichat--input-container--expanded/,
+  );
+
+  const assertContainedActionRow = async actions => {
+    const [
+      actionBounds,
+      containerBounds,
+      conversationBounds,
+      containerMetrics,
+      actionMetrics,
+    ] = await Promise.all([
+      actions.boundingBox(),
+      inputContainer.boundingBox(),
+      conversation.boundingBox(),
+      inputContainer.evaluate(element => ({
+        clientWidth: element.clientWidth,
+        scrollWidth: element.scrollWidth,
+      })),
+      actions.evaluate(element => ({
+        borderTopWidth: getComputedStyle(element).borderTopWidth,
+        clientWidth: element.clientWidth,
+        scrollWidth: element.scrollWidth,
+      })),
+    ]);
+
+    expect(actionBounds).not.toBeNull();
+    expect(containerBounds).not.toBeNull();
+    expect(conversationBounds).not.toBeNull();
+    expect(actionBounds.x).toBeGreaterThanOrEqual(containerBounds.x);
+    expect(actionBounds.x + actionBounds.width).toBeLessThanOrEqual(
+      containerBounds.x + containerBounds.width + 2,
+    );
+    expect(actionBounds.y).toBeGreaterThanOrEqual(containerBounds.y);
+    expect(actionBounds.y + actionBounds.height).toBeLessThanOrEqual(
+      containerBounds.y + containerBounds.height + 2,
+    );
+    expect(containerMetrics.scrollWidth).toBeLessThanOrEqual(
+      containerMetrics.clientWidth,
+    );
+    expect(actionMetrics.scrollWidth).toBeLessThanOrEqual(
+      actionMetrics.clientWidth,
+    );
+    expect(actionBounds.y + actionBounds.height).toBeLessThanOrEqual(
+      conversationBounds.y + conversationBounds.height,
+    );
+  };
+
+  await assertContainedActionRow(idleControls);
+
+  const composerStyle = await inputContainer.evaluate(element => ({
+    borderRadius: getComputedStyle(element).borderRadius,
+    borderTopWidth: getComputedStyle(element).borderTopWidth,
+  }));
+  expect(composerStyle.borderRadius).toBe('0px');
+  expect(composerStyle.borderTopWidth).toBe('1px');
+});
+
+for (const colorMode of COLOR_MODES) {
+  test(`voice control retains Carbon motion and hover contrast in ${colorMode} mode`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await setColorMode(page, colorMode);
+    await authenticatePage(page);
+    await mockDebuggerAssistant(page);
+
+    await page.goto(`/deployment/assistant/${ASSISTANT_ID}/playground/chat`);
+    const voiceButton = page.getByRole('button', {
+      name: 'Start voice conversation',
+    });
+    await voiceButton.hover();
+    expect(
+      await voiceButton.evaluate(element => {
+        return getComputedStyle(element).transitionDuration;
+      }),
+    ).not.toBe('0s');
+
+    const contrast = await voiceButton.evaluate(element => {
+      const parseColor = color => {
+        const channels = color.match(/[\d.]+/g).map(Number);
+        return [...channels.slice(0, 3), channels[3] ?? 1];
+      };
+      const composite = (foreground, background) => {
+        const alpha = foreground[3] + background[3] * (1 - foreground[3]);
+        return [
+          ...foreground
+            .slice(0, 3)
+            .map(
+              (channel, index) =>
+                (channel * foreground[3] +
+                  background[index] * background[3] * (1 - foreground[3])) /
+                alpha,
+            ),
+          alpha,
+        ];
+      };
+      const relativeLuminance = color => {
+        const channels = color
+          .slice(0, 3)
+          .map(channel => channel / 255)
+          .map(channel =>
+            channel <= 0.04045
+              ? channel / 12.92
+              : ((channel + 0.055) / 1.055) ** 2.4,
+          );
+        return (
+          channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
+        );
+      };
+      const styles = getComputedStyle(element);
+      const foregroundColor = parseColor(styles.color);
+      let backgroundColor = parseColor(styles.backgroundColor);
+      let backgroundElement = element.parentElement;
+      while (backgroundColor[3] < 1 && backgroundElement) {
+        backgroundColor = composite(
+          backgroundColor,
+          parseColor(getComputedStyle(backgroundElement).backgroundColor),
+        );
+        const parentElement = backgroundElement.parentElement;
+        const root = backgroundElement.getRootNode();
+        backgroundElement =
+          parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+      }
+      const foreground = relativeLuminance(foregroundColor);
+      const background = relativeLuminance(backgroundColor);
+      return {
+        backgroundColor,
+        color: styles.color,
+        ratio:
+          (Math.max(foreground, background) + 0.05) /
+          (Math.min(foreground, background) + 0.05),
+      };
+    });
+
+    expect(contrast.ratio, JSON.stringify(contrast)).toBeGreaterThanOrEqual(3);
+  });
+}
 
 for (const viewport of SCREENSHOT_VIEWPORTS) {
   for (const colorMode of COLOR_MODES) {
@@ -139,7 +307,13 @@ for (const viewport of SCREENSHOT_VIEWPORTS) {
         );
       }
 
-      await page.getByRole('button', { name: 'Configuration' }).click();
+      await expect(
+        page.getByRole('button', { name: 'Configuration', exact: true }),
+      ).toHaveAttribute(
+        'aria-expanded',
+        viewport.width >= 1056 ? 'true' : 'false',
+      );
+      await openChatConfiguration(page);
       const languageModel = page.getByRole('button', {
         name: /Language model, openai, gpt-4\.1-mini/i,
       });
@@ -183,12 +357,7 @@ for (const viewport of SCREENSHOT_VIEWPORTS) {
       await page.evaluate(() => document.fonts.ready);
 
       await expect(page).toHaveScreenshot(
-        [
-          'assistant',
-          'chat',
-          'success',
-          `${viewport.name}-${colorMode}.png`,
-        ],
+        ['assistant', 'chat', 'success', `${viewport.name}-${colorMode}.png`],
         { fullPage: true, maxDiffPixelRatio: 0.01 },
       );
     });
@@ -236,7 +405,7 @@ for (const colorMode of COLOR_MODES) {
     await mockDebuggerAssistant(page);
 
     await page.goto(`/deployment/assistant/${ASSISTANT_ID}/playground/chat`);
-    await page.getByRole('button', { name: 'Configuration' }).click();
+    await openChatConfiguration(page);
     await page
       .getByRole('button', { name: /Speech to text, Deepgram, nova-3/ })
       .click();
@@ -334,12 +503,7 @@ for (const viewport of SCREENSHOT_VIEWPORTS) {
       await page.evaluate(() => document.fonts.ready);
 
       await expect(page).toHaveScreenshot(
-        [
-          'assistant',
-          'phone',
-          'success',
-          `${viewport.name}-${colorMode}.png`,
-        ],
+        ['assistant', 'phone', 'success', `${viewport.name}-${colorMode}.png`],
         { fullPage: true, maxDiffPixelRatio: 0.01 },
       );
     });

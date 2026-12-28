@@ -9,6 +9,7 @@ package assistant_socket
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/binary"
 	"encoding/hex"
 	"go/ast"
@@ -26,6 +27,63 @@ func TestAudioSocketEngineRetainsRapidaClient(t *testing.T) {
 
 	if engine.rapidaClient != client {
 		t.Fatal("audioSocketEngine did not retain RapidaClient")
+	}
+}
+
+func TestAudioSocketUsesCommandOwnedVaultClient(t *testing.T) {
+	file, err := parser.ParseFile(token.NewFileSet(), "socket.go", nil, 0)
+	if err != nil {
+		t.Fatalf("parse socket.go: %v", err)
+	}
+
+	usesCommandVault := false
+	ast.Inspect(file, func(node ast.Node) bool {
+		call, ok := node.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		selector, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		if selector.Sel.Name == "NewVaultClientGRPC" {
+			t.Fatal("AudioSocket constructs a route-local Vault client")
+		}
+		if selector.Sel.Name != "WithVaultClient" || len(call.Args) != 1 {
+			return true
+		}
+		vault, ok := call.Args[0].(*ast.SelectorExpr)
+		if !ok || vault.Sel.Name != "Vault" {
+			return true
+		}
+		owner, ok := vault.X.(*ast.SelectorExpr)
+		usesCommandVault = ok && owner.Sel.Name == "rapidaClient"
+		return true
+	})
+	if !usesCommandVault {
+		t.Fatal("AudioSocket does not use RapidaClient.Vault")
+	}
+}
+
+func TestAudioSocketConnectRequiresCommandOwnedVaultClient(t *testing.T) {
+	tests := []struct {
+		name   string
+		client *rapida_client.RapidaClient
+	}{
+		{name: "missing RapidaClient"},
+		{name: "missing Vault client", client: &rapida_client.RapidaClient{}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			engine := &audioSocketEngine{rapidaClient: test.client}
+			if err := engine.Connect(context.Background()); err == nil {
+				t.Fatal("Connect() error = nil")
+			}
+			if engine.listener != nil {
+				t.Fatal("Connect() opened a listener without the shared Vault client")
+			}
+		})
 	}
 }
 

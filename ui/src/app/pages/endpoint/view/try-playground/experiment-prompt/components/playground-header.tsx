@@ -1,7 +1,13 @@
 import { Play } from '@carbon/icons-react';
-import { Button, HeaderGlobalBar, Loading } from '@carbon/react';
+import {
+  Button,
+  HeaderGlobalBar,
+  Loading,
+} from '@/app/components/ui/primitives/carbon';
 import { FC } from 'react';
 import { CompactPageHeader } from '@/app/components/layout/compact-page-header';
+
+import { typographyClassNames } from '@/app/components/ui/primitives';
 
 export const PlaygroundHeader: FC<{
   isValid: boolean;
@@ -11,7 +17,9 @@ export const PlaygroundHeader: FC<{
   return (
     <CompactPageHeader data-testid="endpoint-page-header">
       <div className="min-w-0 pl-4">
-        <h1 className="truncate text-sm font-semibold text-foreground">
+        <h1
+          className={`${typographyClassNames['heading-01']} truncate text-foreground`}
+        >
           Playground
         </h1>
       </div>

@@ -37,7 +37,10 @@ import {
 import { useConfirmDialog } from '@/app/pages/assistant/actions/hooks/use-confirmation';
 import { PrimaryButton, SecondaryButton } from '@/app/components/ui/primitives';
 import { InputCheckbox } from '@/app/components/ui/primitives';
-import { ButtonSet, CheckboxGroup } from '@carbon/react';
+import {
+  ButtonSet,
+  CheckboxGroup,
+} from '@/app/components/ui/primitives/carbon';
 import { Notification } from '@/app/components/ui/feedback';
 import {
   createAssistantDeploymentByType,
@@ -57,7 +60,7 @@ export function EditAssistantWebDeploymentPage() {
   void deploymentId;
   return (
     <>
-      <Helmet title="Edit web widget deployment" />
+      <Helmet title="Edit Web Widget Deployment" />
       {assistantId && <EditAssistantWebDeployment assistantId={assistantId} />}
     </>
   );
@@ -325,8 +328,8 @@ const EditAssistantWebDeployment: FC<{ assistantId: string }> = ({
       <ConfirmDialogComponent />
       <div className="flex flex-col flex-1 min-h-0 bg-surface ">
         <DeploymentEditHeader
-          eyebrow="Web widget deployment"
-          title="Edit web widget deployment"
+          eyebrow="Web Widget Deployment"
+          title="Edit Web Widget Deployment"
           description="Update experience, voice input, and voice output."
         />
 

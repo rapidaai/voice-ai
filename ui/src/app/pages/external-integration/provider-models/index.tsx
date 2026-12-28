@@ -12,7 +12,7 @@ import {
   TableToolbar,
   TableToolbarContent,
   TableToolbarSearch,
-} from '@carbon/react';
+} from '@/app/components/ui/primitives/carbon';
 /**
  *
  * @returns
@@ -46,7 +46,11 @@ export function ProviderModelPage() {
             <TableToolbarSearch
               placeholder="Search providers..."
               value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
+              onChange={event => {
+                if (typeof event !== 'string') {
+                  setSearchTerm(event.target.value);
+                }
+              }}
             />
           </TableToolbarContent>
         </TableToolbar>
