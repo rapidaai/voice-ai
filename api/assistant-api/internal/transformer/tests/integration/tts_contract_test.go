@@ -81,6 +81,17 @@ func TestTTSSynchronousInterruptionContract(t *testing.T) {
 	})
 }
 
+func TestTTSInterruptionBeforeDone(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fixture := &synchronousTTSFixture{}
+		testTTSActiveInterruption(t, func(_ context.Context, onPacket func(...internal_type.Packet) error) (internal_type.TextToSpeechTransformer, error) {
+			fixture.onPacket = onPacket
+			return fixture, nil
+		}, true)
+		require.Equal(t, "test-tts-interrupt", fixture.interruptedContextID.Load())
+	})
+}
+
 // TestTTSHTTPContract checks the shared TTS scenarios using buffered HTTP responses without network access.
 func TestTTSHTTPContract(t *testing.T) {
 	client := http.DefaultClient
@@ -104,7 +115,7 @@ func TestTTSHTTPContract(t *testing.T) {
 		{name: "basic", run: testTTSBasic, requests: 1},
 		{name: "metrics", run: testTTSMetricsAndEvents, requests: 2},
 		{name: "chunks", run: testTTSMultiChunk, requests: 1},
-		{name: "interruption", run: testTTSInterruption, requests: 2},
+		{name: interruptionScenario, run: testTTSInterruption, requests: 2},
 		{name: "new-session", run: testTTSNewSession, requests: 2},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
@@ -137,7 +148,7 @@ func TestTTSWebSocketContract(t *testing.T) {
 		{name: "basic", run: testTTSBasic, connections: 1, texts: 1, completions: 1},
 		{name: "metrics", run: testTTSMetricsAndEvents, connections: 1, texts: 2, completions: 2},
 		{name: "chunks", run: testTTSMultiChunk, connections: 1, texts: 5, completions: 1},
-		{name: "interruption", run: testTTSInterruption, connections: 1, texts: 2, completions: 2, interrupts: 1},
+		{name: interruptionScenario, run: testTTSInterruption, connections: 1, texts: 2, completions: 2, interrupts: 1},
 		{name: "new-session", run: testTTSNewSession, connections: 2, texts: 2, completions: 2},
 		{
 			name: "connection-loss", connections: 2, texts: 2, completions: 2, disconnectFirstMessage: true,
@@ -277,7 +288,7 @@ func TestTTSWebSocketContract(t *testing.T) {
 					testutil.BuildCredential(map[string]string{"key": "test-key"}), onPacket, testutil.BuildOptions(nil))
 			})
 			assert.Equal(t, scenario.texts, texts.Load())
-			if scenario.name == "interruption" {
+			if scenario.name == interruptionScenario {
 				// A concurrent write makes interruption close the socket instead of sending cancel.
 				if connections.Load() == 1 {
 					assert.Equal(t, int32(1), interrupts.Load())

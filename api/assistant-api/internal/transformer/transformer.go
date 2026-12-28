@@ -17,6 +17,7 @@ import (
 	internal_transformer_custom "github.com/rapidaai/api/assistant-api/internal/transformer/custom"
 	internal_transformer_deepgram "github.com/rapidaai/api/assistant-api/internal/transformer/deepgram"
 	internal_transformer_elevenlabs "github.com/rapidaai/api/assistant-api/internal/transformer/elevenlabs"
+	internal_transformer_gnani "github.com/rapidaai/api/assistant-api/internal/transformer/gnani"
 	internal_transformer_google "github.com/rapidaai/api/assistant-api/internal/transformer/google"
 	internal_transformer_groq "github.com/rapidaai/api/assistant-api/internal/transformer/groq"
 	internal_transformer_minimax "github.com/rapidaai/api/assistant-api/internal/transformer/minimax"
@@ -53,6 +54,7 @@ const (
 	NEUPHONIC             AudioTransformer = "neuphonic"
 	MINIMAX               AudioTransformer = "minimax"
 	NVIDIA                AudioTransformer = "nvidia"
+	GNANI                 AudioTransformer = "gnani"
 	GROQ                  AudioTransformer = "groq"
 	AWS                   AudioTransformer = "aws"
 	SMALLEST              AudioTransformer = "smallest"
@@ -94,6 +96,8 @@ func GetTextToSpeechTransformer(ctx context.Context,
 		return internal_transformer_neuphonic.NewNeuPhonicTextToSpeech(ctx, logger, credential, onPacket, opts)
 	case MINIMAX:
 		return internal_transformer_minimax.NewMiniMaxTextToSpeech(ctx, logger, credential, onPacket, opts)
+	case GNANI:
+		return internal_transformer_gnani.NewTextToSpeech(ctx, logger, credential, legacyTTSOutput(onPacket), opts)
 	case GROQ:
 		return internal_transformer_groq.NewGroqTextToSpeech(ctx, logger, credential, onPacket, opts)
 	case SPEECHMATICS:
@@ -109,4 +113,26 @@ func GetTextToSpeechTransformer(ctx context.Context,
 	default:
 		return nil, fmt.Errorf("illegal text to speech idenitfier")
 	}
+}
+
+// GetTextToSpeechTransformerWithTurnOutput lets a turn cancel delivery to a backpressured output queue.
+// Providers with a session-wide callback continue to use onPacket.
+func GetTextToSpeechTransformerWithTurnOutput(ctx context.Context,
+	logger commons.Logger,
+	provider string,
+	credential *protos.VaultCredential,
+	onPacket func(...internal_type.Packet) error,
+	onTurnPacket func(context.Context, ...internal_type.Packet) error,
+	opts utils.Option) (internal_type.TextToSpeechTransformer, error) {
+	if AudioTransformer(provider) == GNANI && onTurnPacket != nil {
+		return internal_transformer_gnani.NewTextToSpeech(ctx, logger, credential, onTurnPacket, opts)
+	}
+	return GetTextToSpeechTransformer(ctx, logger, provider, credential, onPacket, opts)
+}
+
+func legacyTTSOutput(onPacket func(...internal_type.Packet) error) func(context.Context, ...internal_type.Packet) error {
+	if onPacket == nil {
+		return nil
+	}
+	return func(_ context.Context, packets ...internal_type.Packet) error { return onPacket(packets...) }
 }

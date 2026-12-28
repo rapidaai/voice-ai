@@ -159,6 +159,18 @@ if [[ $check_diff -eq 1 ]]; then
         ;;
       tts-integration)
         allowed_patterns+=(
+          '^\.(claude|codex)/skills/'"$skill_name"'/scripts/validate\.sh$'
+          '^tests/agent_tooling/helpers\.py$'
+          '^tests/agent_tooling/test_provider_scope_fixture\.py$'
+          '^bin/run-transformer-integration-tests\.sh$'
+          '^api/assistant-api/internal/adapters/internal/(dispatch|dispatch_handler|dispatch_tts_test)\.go$'
+          '^api/assistant-api/internal/transformer/tests/integration/tts_(contract|scenarios)_test\.go$'
+          '^tests/agent_tooling/test_tts_provider_scope\.py$'
+          '^ui/src/app/components/domain/providers/__tests__/text-to-speech-provider-runtime\.test\.ts$'
+          '^api/assistant-api/internal/transformer/tests/integration/tts_integration_test\.go$'
+          '^api/assistant-api/internal/transformer/tests/testdata/integration_config\.yaml\.example$'
+          '^api/assistant-api/internal/transformer/README\.md$'
+          '^ui/src/providers/'"$provider_re"'/[a-zA-Z0-9._-]+-(languages|voices)\.json$'
           '^api/assistant-api/internal/transformer/transformer.go$'
           '^api/assistant-api/internal/type/tts_transformer.go$'
           '^api/assistant-api/internal/type/packet.go$'
@@ -173,7 +185,7 @@ if [[ $check_diff -eq 1 ]]; then
           '^ui/src/providers/'"$provider_re"'/languages.json$'
           '^ui/src/providers/'"$provider_re"'/text-to-speech-models.json$'
           '^ui/src/providers/'"$provider_re"'/models.json$'
-          '^ui/src/app/components/providers/text-to-speech/'
+          '^ui/src/app/components/domain/providers/text-to-speech/'
         )
         ;;
       llm-integration)

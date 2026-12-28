@@ -1,0 +1,56 @@
+[
+  {
+    "id": "timbre-v3.0",
+    "name": "Timbre v3.0",
+    "config": {
+      "parameters": [
+        {
+          "key": "speak.voice.id",
+          "label": "Voice",
+          "type": "dropdown",
+          "required": true,
+          "default": "Shivani",
+          "data": "timbre-v3.0-voices.json",
+          "valueField": "name",
+          "searchable": true
+        },
+        {
+          "key": "speak.language",
+          "label": "Language",
+          "type": "dropdown",
+          "required": true,
+          "default": "en-IN",
+          "data": "timbre-v3-languages.json",
+          "valueField": "code"
+        }
+      ]
+    }
+  },
+  {
+    "id": "timbre-v2.5",
+    "name": "Timbre v2.5",
+    "config": {
+      "parameters": [
+        {
+          "key": "speak.voice.id",
+          "label": "Voice",
+          "type": "dropdown",
+          "required": true,
+          "default": "Nalini",
+          "data": "timbre-v2.5-voices.json",
+          "valueField": "name",
+          "searchable": true
+        },
+        {
+          "key": "speak.language",
+          "label": "Language",
+          "type": "dropdown",
+          "required": true,
+          "default": "en-IN",
+          "data": "timbre-v2.5-languages.json",
+          "valueField": "code"
+        }
+      ]
+    }
+  }
+]

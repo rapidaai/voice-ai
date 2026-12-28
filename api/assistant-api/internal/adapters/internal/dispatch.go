@@ -7,6 +7,7 @@ package adapter_internal
 
 import (
 	"context"
+	"fmt"
 
 	adapter_channel "github.com/rapidaai/api/assistant-api/internal/adapters/channel"
 	adapter_router "github.com/rapidaai/api/assistant-api/internal/adapters/router"
@@ -36,6 +37,27 @@ func (r *genericRequestor) OnPacket(ctx context.Context, pkts ...internal_type.P
 			r.channels.OnBackground(adapter_channel.Envelope{Ctx: ctx, Pkt: p})
 		default:
 			r.channels.OnBackground(adapter_channel.Envelope{Ctx: ctx, Pkt: p})
+		}
+	}
+	return nil
+}
+
+// sendTTSOutput uses the turn context only while waiting for queue space. A packet
+// already accepted by the queue outlives the turn and is handled with the session context.
+func (r *genericRequestor) sendTTSOutput(turn context.Context, packets ...internal_type.Packet) error {
+	for _, p := range packets {
+		envelope := adapter_channel.Envelope{Ctx: r.sessionCtx, Pkt: p}
+		var err error
+		switch adapter_router.Classify(p) {
+		case adapter_router.RouteEgress:
+			_, err = r.channels.EgressChannel().Send(turn, envelope)
+		case adapter_router.RouteBackground:
+			_, err = r.channels.BackgroundChannel().Send(turn, envelope)
+		default:
+			return fmt.Errorf("unsupported TTS output packet %s", p.PacketName())
+		}
+		if err != nil {
+			return err
 		}
 	}
 	return nil

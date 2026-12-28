@@ -1,0 +1,14 @@
+{
+  "preservePrefix": "speaker.",
+  "parameters": [
+    {
+      "key": "speak.model",
+      "label": "Model",
+      "type": "dropdown",
+      "required": true,
+      "default": "timbre-v3.0",
+      "data": "text-to-speech-models.json",
+      "valueField": "id"
+    }
+  ]
+}
