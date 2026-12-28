@@ -1,0 +1,37 @@
+[
+  {
+    "id": "gnani/evon-v3.5",
+    "name": "evon-v3.5",
+    "config": {
+      "parameters": [
+        {
+          "key": "model.reasoning_effort",
+          "label": "Reasoning",
+          "type": "select",
+          "advanced": true,
+          "required": true,
+          "default": "none",
+          "choices": [
+            {
+              "label": "Off",
+              "value": "none"
+            },
+            {
+              "label": "High",
+              "value": "high"
+            }
+          ]
+        },
+        {
+          "key": "model.max_tokens",
+          "label": "Maximum output tokens",
+          "type": "number",
+          "advanced": true,
+          "required": false,
+          "default": "1024",
+          "min": 1
+        }
+      ]
+    }
+  }
+]
