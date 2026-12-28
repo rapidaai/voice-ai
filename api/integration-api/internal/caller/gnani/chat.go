@@ -35,6 +35,8 @@ func (c *caller) ChatComplete(
 		options.PreHook(utils.ToJson(llmRequest))
 	}
 
+	// Unary callers have no Close method, so release their idle pool on return.
+	defer c.httpClient.CloseIdleConnections()
 	resp, err := c.completions.New(ctx, llmRequest)
 	if err != nil {
 		c.logger.Errorf("gnani: request failed: %v", err)

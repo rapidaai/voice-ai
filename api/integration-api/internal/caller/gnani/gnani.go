@@ -91,6 +91,8 @@ func prepareRequest(request *openai.ChatCompletionNewParams) {
 }
 
 func (c *caller) CredentialVerifier(ctx context.Context, _ *types.CredentialVerifierOptions) (*string, error) {
+	// A verifier is request-scoped and has no Close method.
+	defer c.httpClient.CloseIdleConnections()
 	// Gnani only exposes chat completions, so verify the key with a one-token request.
 	_, err := c.completions.New(ctx, openai.ChatCompletionNewParams{
 		Model:           model,

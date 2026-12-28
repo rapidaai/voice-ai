@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -72,6 +73,61 @@ func TestEvonRequest(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Bengaluru"}, msg.GetAssistant().GetContents())
 	assert.Equal(t, "8", metricValues(metrics)["total_token"])
+}
+
+func TestEvonUnaryClosesIdleConnections(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		verify bool
+		status int
+	}{
+		{"chat success", false, http.StatusOK},
+		{"chat failure", false, http.StatusUnauthorized},
+		{"verify success", true, http.StatusOK},
+		{"verify failure", true, http.StatusUnauthorized},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			closed := make(chan struct{}, 1)
+			server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.status)
+				if tc.status != http.StatusOK {
+					writeResponse(t, w, `{"error":{"message":"Invalid API key","type":"authentication_error"}}`)
+					return
+				}
+				writeResponse(t, w, `{"choices":[{"message":{"role":"assistant","content":"OK"},"finish_reason":"stop","index":0}]}`)
+			}))
+			server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+				if state == http.StateClosed {
+					select {
+					case closed <- struct{}{}:
+					default:
+					}
+				}
+			}
+			server.Start()
+			defer server.Close()
+			c := testCaller(t, server.URL, testAPIKey)
+			var err error
+			if tc.verify {
+				_, err = c.CredentialVerifier(t.Context(), nil)
+			} else {
+				_, _, err = c.ChatComplete(t.Context(), testutil.SimpleMessages(), testutil.BuildChatOptions(testutil.ProviderConfig{}))
+			}
+			if tc.status == http.StatusOK {
+				require.NoError(t, err)
+			} else {
+				var apiErr *openai.Error
+				require.ErrorAs(t, err, &apiErr)
+				assert.Equal(t, tc.status, apiErr.StatusCode)
+			}
+			select {
+			case <-closed:
+			case <-time.After(2 * time.Second):
+				t.Fatal("unary request left its HTTP connection idle")
+			}
+		})
+	}
 }
 
 func TestEvonFailure(t *testing.T) {
