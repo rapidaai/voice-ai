@@ -106,6 +106,30 @@ const withValidCustomSttResponseRules = (source: Metadata[]): Metadata[] =>
   );
 
 describe('Speech-to-text provider runtime standard', () => {
+  it('allows automatic language detection with Prisma v3.0 only', () => {
+    expect(SPEECH_TO_TEXT_PROVIDER.map(provider => provider.code)).toContain(
+      'gnani',
+    );
+    const defaults = GetDefaultSpeechToTextIfInvalid('gnani', [
+      createMetadata('rapida.credential_id', 'cred-gnani'),
+    ]);
+    expect(getMetadataValue(defaults, 'listen.model')).toBe('prisma-v3.0');
+    expect(getMetadataValue(defaults, 'listen.language')).toBe('en-IN');
+
+    const auto = withMetadataValue(defaults, 'listen.language', 'indic-auto');
+    expect(
+      ValidateSpeechToTextIfInvalid('gnani', auto, ['cred-gnani']),
+    ).toBeUndefined();
+    const older = withMetadataValue(auto, 'listen.model', 'prisma-v2.5');
+    expect(
+      ValidateSpeechToTextIfInvalid('gnani', older, ['cred-gnani']),
+    ).toMatch(/language/i);
+    const hindi = withMetadataValue(older, 'listen.language', 'hi-IN');
+    expect(
+      ValidateSpeechToTextIfInvalid('gnani', hindi, ['cred-gnani']),
+    ).toBeUndefined();
+  });
+
   const configuredSttProviders = SPEECH_TO_TEXT_PROVIDER.filter(p =>
     Boolean(loadProviderConfig(p.code)?.stt),
   );

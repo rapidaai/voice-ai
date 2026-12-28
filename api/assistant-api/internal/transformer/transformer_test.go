@@ -10,6 +10,7 @@ import (
 	"context"
 	"testing"
 
+	testutil "github.com/rapidaai/api/assistant-api/internal/transformer/tests/testutil"
 	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/pkg/utils"
@@ -456,4 +457,23 @@ func BenchmarkNewSpeechToText(b *testing.B) {
 			WithOptions(utils.Option{}),
 		)
 	}
+}
+
+func TestGnaniSpeechToTextFactory(t *testing.T) {
+	newProvider := func(credential *protos.VaultCredential) (internal_type.SpeechToTextTransformer, error) {
+		return NewSpeechToText(WithContext(t.Context()), WithProvider("gnani"), WithCredential(credential),
+			WithOnPacket(func(...internal_type.Packet) error { return nil }))
+	}
+	const vaultKeyField = "key"
+	credential := testutil.BuildCredential(map[string]string{vaultKeyField: t.Name()})
+	stt, err := newProvider(credential)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assert.Equal(t, "gnani-stt", stt.Name())
+	assert.NoError(t, stt.Close(t.Context()))
+
+	stt, err = newProvider(&protos.VaultCredential{})
+	assert.ErrorContains(t, err, "API key")
+	assert.Nil(t, stt)
 }

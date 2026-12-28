@@ -15,6 +15,7 @@ import (
 )
 
 func TestIntegrationRunner(t *testing.T) {
+	const gnaniProvider = "gnani"
 	for _, test := range []struct {
 		name       string
 		args       []string
@@ -39,6 +40,12 @@ func TestIntegrationRunner(t *testing.T) {
 			packages: []string{"azure", "google", "assembly-ai"},
 		},
 		{
+			name: "gnani_stt", args: []string{"--stt-only", gnaniProvider},
+			matches:  []string{"TestGnaniSTTPrismaV25", "TestGnaniSTTPrismaV30"},
+			rejects:  []string{"TestTTSIntegration/gnani", "TestSTTBasic/deepgram"},
+			packages: []string{gnaniProvider},
+		},
+		{
 			name: "both_directions", args: []string{"cartesia"},
 			matches:  []string{"TestCartesiaTTSLifecycle", "TestCartesiaSTTLifecycle", "TestTTSIntegration/cartesia", "TestSTTBasic/cartesia"},
 			rejects:  []string{"TestTTSIntegration/cartesia-other", "TestSTTBasic/deepgram"},
@@ -52,10 +59,10 @@ func TestIntegrationRunner(t *testing.T) {
 		{
 			name: "all_providers",
 			matches: []string{"TestSmallestTTSLifecycle", "TestSmallestSTTLifecycle", "TestSpeechmaticsSTTLifecycle",
-				"TestAssemblyaiSTTLifecycle", "TestTTSIntegration/aws", "TestSTTBasic/revai", "TestTTSIntegration/custom-tts"},
+				"TestAssemblyaiSTTLifecycle", "TestTTSIntegration/aws", "TestSTTBasic/revai", "TestTTSIntegration/custom-tts", "TestGnaniSTTPrismaV30"},
 			rejects: []string{"TestTTSHTTPContract", "TestTTSIntegration/unknown"},
 			packages: []string{"deepgram", "google", "sarvam", "elevenlabs", "cartesia", "assembly-ai", "azure", "rime",
-				"speechmatics", "smallest"},
+				"speechmatics", "smallest", gnaniProvider},
 		},
 		{name: "go_failure", args: []string{"deepgram"}, packages: []string{"deepgram"}, goExitCode: "7", exitCode: 7},
 		{name: "unsupported_direction", args: []string{"--tts-only", "assemblyai"}, noGo: true},

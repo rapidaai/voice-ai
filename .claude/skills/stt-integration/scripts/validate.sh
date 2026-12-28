@@ -130,6 +130,18 @@ if [[ $check_diff -eq 1 ]]; then
         ;;
       stt-integration)
         allowed_patterns+=(
+          '^\.(claude|codex)/skills/'"$skill_name"'/scripts/validate\.sh$'
+          '^tests/agent_tooling/helpers\.py$'
+          '^tests/agent_tooling/test_provider_scope_fixture\.py$'
+          '^bin/run-transformer-integration-tests\.sh$'
+          '^api/assistant-api/internal/transformer/tests/run_transformer_integration_tests_test\.go$'
+          '^api/assistant-api/internal/transformer/tests/integration/'"$provider_re"'/stt_integration_test\.go$'
+          '^api/assistant-api/internal/transformer/tests/testdata/integration_config\.yaml\.example$'
+          '^tests/agent_tooling/test_stt_provider_scope\.py$'
+          '^ui/src/app/components/domain/providers/__tests__/speech-to-text-provider-runtime\.test\.ts$'
+          '^api/assistant-api/internal/transformer/(stt_transformer|transformer_test)\.go$'
+          '^api/assistant-api/internal/transformer/README\.md$'
+          '^ui/src/providers/'"$provider_re"'/[a-zA-Z0-9._-]+-languages\.json$'
           '^api/assistant-api/internal/transformer/transformer.go$'
           '^api/assistant-api/internal/type/stt_transformer.go$'
           '^api/assistant-api/internal/type/packet.go$'
@@ -144,7 +156,7 @@ if [[ $check_diff -eq 1 ]]; then
           '^ui/src/providers/'"$provider_re"'/speech-to-text-language.json$'
           '^ui/src/providers/'"$provider_re"'/speech-to-text-model.json$'
           '^ui/src/providers/'"$provider_re"'/languages.json$'
-          '^ui/src/app/components/providers/speech-to-text/'
+          '^ui/src/app/components/domain/providers/speech-to-text/'
         )
         ;;
       tts-integration)

@@ -1,0 +1,36 @@
+[
+  {
+    "id": "prisma-v3.0",
+    "name": "Prisma v3.0",
+    "config": {
+      "parameters": [
+        {
+          "key": "listen.language",
+          "label": "Language",
+          "type": "dropdown",
+          "required": true,
+          "default": "en-IN",
+          "data": "prisma-v3-languages.json",
+          "valueField": "code"
+        }
+      ]
+    }
+  },
+  {
+    "id": "prisma-v2.5",
+    "name": "Prisma v2.5",
+    "config": {
+      "parameters": [
+        {
+          "key": "listen.language",
+          "label": "Language",
+          "type": "dropdown",
+          "required": true,
+          "default": "en-IN",
+          "data": "speech-to-text-languages.json",
+          "valueField": "code"
+        }
+      ]
+    }
+  }
+]

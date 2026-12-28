@@ -17,6 +17,7 @@ import (
 	internal_transformer_cartesia "github.com/rapidaai/api/assistant-api/internal/transformer/cartesia"
 	internal_transformer_custom "github.com/rapidaai/api/assistant-api/internal/transformer/custom"
 	internal_transformer_deepgram "github.com/rapidaai/api/assistant-api/internal/transformer/deepgram"
+	"github.com/rapidaai/api/assistant-api/internal/transformer/gnani"
 	internal_transformer_google "github.com/rapidaai/api/assistant-api/internal/transformer/google"
 	internal_transformer_groq "github.com/rapidaai/api/assistant-api/internal/transformer/groq"
 	internal_transformer_nvidia "github.com/rapidaai/api/assistant-api/internal/transformer/nvidia"
@@ -115,6 +116,8 @@ func NewSpeechToText(opts ...Option) (internal_type.SpeechToTextTransformer, err
 	}
 
 	switch AudioTransformer(options.provider) {
+	case GNANI:
+		return gnani.NewSpeechToText(options.ctx, options.logger, options.credential, options.onPacket, options.sttOptions)
 	case DEEPGRAM:
 		return internal_transformer_deepgram.NewSpeechToText(
 			internal_transformer_deepgram.WithContext(options.ctx),

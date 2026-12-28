@@ -134,6 +134,11 @@ tts:
       speak.language: "en"
 
 stt:
+  gnani:
+    enabled: false
+    credential:
+      key: "YOUR_GNANI_API_KEY"
+
   deepgram:
     enabled: false
     credential:

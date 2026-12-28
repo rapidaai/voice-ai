@@ -53,6 +53,7 @@ const (
 	NEUPHONIC             AudioTransformer = "neuphonic"
 	MINIMAX               AudioTransformer = "minimax"
 	NVIDIA                AudioTransformer = "nvidia"
+	GNANI                 AudioTransformer = "gnani"
 	GROQ                  AudioTransformer = "groq"
 	AWS                   AudioTransformer = "aws"
 	SMALLEST              AudioTransformer = "smallest"

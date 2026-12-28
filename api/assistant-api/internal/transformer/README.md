@@ -18,6 +18,7 @@ The package supports the following providers:
 - **RevAI** - Asynchronous speech-to-text service
 - **Sarvam AI** - Indian language support
 - **Cartesia** - Low-latency streaming STT
+- **[Gnani AI](https://docs.gnani.ai/api/STT/stt-websocket)** streams final transcripts with Prisma v3.0 and v2.5. Add a Gnani API key to the credential vault, then select Gnani AI for speech to text. The default is English (India). Select automatic language detection with v3.0 or choose the spoken language for either model. When a new turn starts sending audio, the previous turn can use another WebSocket connection for up to 10 seconds while its final transcript arrives.
 
 ### Text-to-Speech (TTS) Providers
 

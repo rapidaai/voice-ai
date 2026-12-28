@@ -1,0 +1,14 @@
+{
+  "preservePrefix": "microphone.",
+  "parameters": [
+    {
+      "key": "listen.model",
+      "label": "Model",
+      "type": "dropdown",
+      "required": true,
+      "default": "prisma-v3.0",
+      "data": "speech-to-text-models.json",
+      "valueField": "id"
+    }
+  ]
+}
