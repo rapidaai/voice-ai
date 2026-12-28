@@ -23,7 +23,14 @@ import (
 	"gorm.io/gorm/logger"
 )
 
-type failingProductUsageService struct{}
+type failingProductUsageService struct{ summaryError error }
+
+func (service failingProductUsageService) GetOrganizationUsageSummary(context.Context, uint64, uint64, string, string, time.Time, time.Time) ([]*internal_entity.UsageTotal, error) {
+	if service.summaryError != nil {
+		return nil, service.summaryError
+	}
+	return nil, errors.New("private database failure")
+}
 
 func (failingProductUsageService) GetDashboardUsage(context.Context, authentication.Principal, time.Time, time.Time) (*protos.DashboardUsageSection, error) {
 	return nil, errors.New("dashboard usage failed")
@@ -132,7 +139,7 @@ func TestCreateProductUsageReturnsPersistedUsage(t *testing.T) {
 	for _, authType := range []authentication.IdentityType{authentication.IdentityUser, authentication.IdentityProjectCredential, authentication.IdentityService} {
 		t.Run(string(authType), func(t *testing.T) {
 			api, database := newProductUsageAPITest(t)
-			occurredAt := time.Date(2026, time.August, 29, 5, 0, 0, 123456789, time.UTC)
+			occurredAt := time.Date(2026, time.August, 29, 5, 0, 0, 123456789, time.FixedZone("IST", 19800))
 
 			response, err := api.CreateProductUsage(
 				productUsageAPIContext(authType, 10, 100),
@@ -142,7 +149,10 @@ func TestCreateProductUsageReturnsPersistedUsage(t *testing.T) {
 			require.True(t, response.GetSuccess())
 			require.NotZero(t, response.GetData().GetId())
 			require.Equal(t, uint64(100), response.GetData().GetProjectId())
-			require.Equal(t, occurredAt.Truncate(time.Microsecond), response.GetData().GetOccurredAt().AsTime())
+			require.Equal(t, occurredAt.UTC().Truncate(time.Microsecond), response.GetData().GetOccurredAt().AsTime())
+			require.Equal(t, string(types.ProductUsageSTTDuration), response.GetData().GetUsageType())
+			require.Equal(t, int64(100), response.GetData().GetUsages())
+			require.Equal(t, string(types.ProductUsageUnitNanosecond), response.GetData().GetUnit())
 
 			var usage internal_entity.ProductUsage
 			require.NoError(t, database.Take(&usage).Error)
@@ -161,10 +171,22 @@ func TestCreateProductUsageRejectsMissingAuthProjectAndInvalidInput(t *testing.T
 
 	_, err = api.CreateProductUsage(productUsageAPIContext(authentication.IdentityUser, 10, 0), request)
 	require.Equal(t, codes.PermissionDenied, status.Code(err))
+	require.Equal(t, "project context is required", status.Convert(err).Message())
 
 	request.Usages = 0
 	_, err = api.CreateProductUsage(productUsageAPIContext(authentication.IdentityUser, 10, 100), request)
 	require.Equal(t, codes.InvalidArgument, status.Code(err))
+}
+
+func TestProductUsageListsRequireTenantBeforeService(t *testing.T) {
+	api := &webProductUsageGRPCApi{}
+	_, err := api.GetProductUsages(productUsageAPIContext(authentication.IdentityUser, 10, 0), &protos.GetProductUsagesRequest{})
+	require.Equal(t, codes.PermissionDenied, status.Code(err))
+	require.Equal(t, "project context is required", status.Convert(err).Message())
+
+	_, err = api.GetOrganizationUsages(productUsageAPIContext(authentication.IdentityUser, 0, 0), &protos.GetOrganizationUsagesRequest{})
+	require.Equal(t, codes.PermissionDenied, status.Code(err))
+	require.Equal(t, "organization context is required", status.Convert(err).Message())
 }
 
 func TestGetProductUsagesReturnsOnlyAuthenticatedProjectType(t *testing.T) {
@@ -192,6 +214,10 @@ func TestGetProductUsagesReturnsOnlyAuthenticatedProjectType(t *testing.T) {
 	require.Equal(t, uint32(2), response.GetPaginated().GetCurrentPage())
 	require.Len(t, response.GetData(), 1)
 	require.Equal(t, first.GetData().GetId(), response.GetData()[0].GetId())
+	require.Equal(t, base, response.GetData()[0].GetOccurredAt().AsTime())
+	require.Equal(t, int64(10), response.GetData()[0].GetUsages())
+	require.Equal(t, string(types.ProductUsageSTTDuration), response.GetData()[0].GetUsageType())
+	require.Equal(t, string(types.ProductUsageUnitNanosecond), response.GetData()[0].GetUnit())
 	require.NotEqual(t, second.GetData().GetId(), response.GetData()[0].GetId())
 
 	_, err = api.GetProductUsages(projectContext, &protos.GetProductUsagesRequest{})
@@ -219,6 +245,10 @@ func TestGetOrganizationUsagesReturnsProjectsForAuthenticatedOrganization(t *tes
 	require.Equal(t, uint32(1), response.GetPaginated().GetTotalItem())
 	require.Len(t, response.GetData(), 1)
 	require.Equal(t, wanted.GetData().GetId(), response.GetData()[0].GetId())
+	require.Equal(t, base.Add(time.Minute), response.GetData()[0].GetOccurredAt().AsTime())
+	require.Equal(t, int64(20), response.GetData()[0].GetUsages())
+	require.Equal(t, string(types.ProductUsageLLMDuration), response.GetData()[0].GetUsageType())
+	require.Equal(t, string(types.ProductUsageUnitNanosecond), response.GetData()[0].GetUnit())
 	require.Equal(t, uint64(101), response.GetData()[0].GetProjectId())
 
 	_, err = api.GetOrganizationUsages(productUsageAPIContext(authentication.IdentityProjectCredential, 10, 100), &protos.GetOrganizationUsagesRequest{})
@@ -236,4 +266,123 @@ func TestProductUsageMethodsMapPersistenceErrors(t *testing.T) {
 	require.Equal(t, codes.Internal, status.Code(err))
 	_, err = api.GetOrganizationUsages(productUsageAPIContext(authentication.IdentityUser, 10, 0), &protos.GetOrganizationUsagesRequest{})
 	require.Equal(t, codes.Internal, status.Code(err))
+}
+
+func TestProductUsageListsReturnEmptyData(t *testing.T) {
+	api, _ := newProductUsageAPITest(t)
+	project, err := api.GetProductUsages(productUsageAPIContext(authentication.IdentityUser, 10, 100), &protos.GetProductUsagesRequest{
+		UsageType: string(types.ProductUsageSTTDuration), Paginate: &protos.Paginate{Page: 2, PageSize: 10},
+	})
+	require.NoError(t, err)
+	require.True(t, project.GetSuccess())
+	require.Empty(t, project.GetData())
+	require.Zero(t, project.GetPaginated().GetTotalItem())
+	require.Equal(t, uint32(2), project.GetPaginated().GetCurrentPage())
+
+	organization, err := api.GetOrganizationUsages(productUsageAPIContext(authentication.IdentityUser, 10, 0), &protos.GetOrganizationUsagesRequest{})
+	require.NoError(t, err)
+	require.True(t, organization.GetSuccess())
+	require.Empty(t, organization.GetData())
+	require.Zero(t, organization.GetPaginated().GetTotalItem())
+	require.Zero(t, organization.GetPaginated().GetCurrentPage())
+}
+
+func TestOrganizationUsageSummary(t *testing.T) {
+	api, db := newProductUsageAPITest(t)
+	ctx := productUsageAPIContext(authentication.IdentityUser, 10, 0)
+	from := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	for _, quantity := range []int64{100, 200} {
+		_, err := api.CreateProductUsage(productUsageAPIContext(authentication.IdentityUser, 10, 100), &protos.CreateProductUsageRequest{UsageType: "llm_duration", Unit: "nanosecond", Usages: quantity, OccurredAt: timestamppb.New(from)})
+		require.NoError(t, err)
+	}
+	request := &protos.GetOrganizationUsageSummaryRequest{Criterias: []*protos.Criteria{
+		{Key: "occurredAt", Logic: ">=", Value: from.Format(time.RFC3339)},
+		{Key: "occurredAt", Logic: "<", Value: from.AddDate(0, 1, 0).Format(time.RFC3339)},
+	}}
+	response, err := api.GetOrganizationUsageSummary(ctx, request)
+	require.NoError(t, err)
+	require.True(t, response.GetSuccess())
+	require.Len(t, response.GetData(), 1)
+	require.Equal(t, int64(300), response.Data[0].Total)
+	require.Equal(t, uint64(2), response.Data[0].EventCount)
+	require.Equal(t, uint64(100), response.Data[0].ProjectId)
+	require.Equal(t, []string{"connected_minutes", "web_minutes", "inbound_minutes", "outbound_minutes", "sip_minutes", "transferred_minutes", "phone_numbers", "sessions", "concurrent_sessions", "input_tokens", "cached_input_tokens", "output_tokens", "recorded_minutes", "recording_storage_gb", "documents_added", "stored_documents", "embedding_tokens", "knowledge_storage_gb", "analysis_runs", "tool_calls"}, response.UnmeasuredMeasures)
+	_, err = api.GetOrganizationUsageSummary(context.Background(), request)
+	require.Equal(t, codes.Unauthenticated, status.Code(err))
+	_, err = api.GetOrganizationUsageSummary(productUsageAPIContext(authentication.IdentityUser, 0, 0), request)
+	require.Equal(t, codes.PermissionDenied, status.Code(err))
+	_, err = api.GetOrganizationUsageSummary(productUsageAPIContext(authentication.IdentityProjectCredential, 10, 100), request)
+	require.Equal(t, codes.PermissionDenied, status.Code(err))
+	request.Criterias = append(request.Criterias, &protos.Criteria{Key: "projectId", Logic: "=", Value: "200"})
+	_, err = api.GetOrganizationUsageSummary(ctx, request)
+	require.Equal(t, codes.InvalidArgument, status.Code(err))
+	require.NoError(t, db.Exec("DROP TABLE product_usages").Error)
+	request.Criterias = request.Criterias[:2]
+	_, err = api.GetOrganizationUsageSummary(ctx, request)
+	require.Equal(t, codes.Internal, status.Code(err))
+	require.NotContains(t, err.Error(), "product_usages")
+}
+
+func TestOrganizationUsageSummaryRejectsInvalidCriteria(t *testing.T) {
+	api, _ := newProductUsageAPITest(t)
+	ctx := productUsageAPIContext(authentication.IdentityUser, 10, 0)
+	bounds := []*protos.Criteria{{Key: "occurredAt", Logic: ">=", Value: "2026-11-01T00:00:00Z"}, {Key: "occurredAt", Logic: "<", Value: "2026-12-01T00:00:00Z"}}
+	for _, test := range []struct {
+		name     string
+		criteria []*protos.Criteria
+	}{
+		{"missing", nil},
+		{"missing end", bounds[:1]},
+		{"nil criterion", append(append([]*protos.Criteria{}, bounds...), nil)},
+		{"unknown", append(append([]*protos.Criteria{}, bounds...), &protos.Criteria{Key: "organizationId", Logic: "=", Value: "20"})},
+		{"duplicate", append(append([]*protos.Criteria{}, bounds...), bounds[0])},
+		{"oversize range", []*protos.Criteria{bounds[0], {Key: "occurredAt", Logic: "<", Value: "2028-12-01T00:00:00Z"}}},
+		{"reversed", []*protos.Criteria{bounds[1], {Key: "occurredAt", Logic: ">=", Value: "2027-01-01T00:00:00Z"}}},
+		{"malformed date", []*protos.Criteria{bounds[1], {Key: "occurredAt", Logic: ">=", Value: "invalid"}}},
+		{"invalid project", append(append([]*protos.Criteria{}, bounds...), &protos.Criteria{Key: "projectId", Logic: "=", Value: "0"})},
+		{"unsupported usage", append(append([]*protos.Criteria{}, bounds...), &protos.Criteria{Key: "usageType", Logic: "=", Value: "connected_minutes"})},
+		{"unsupported unit", append(append([]*protos.Criteria{}, bounds...), &protos.Criteria{Key: "unit", Logic: "=", Value: "minute"})},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := api.GetOrganizationUsageSummary(ctx, &protos.GetOrganizationUsageSummaryRequest{Criterias: test.criteria})
+			require.Equal(t, codes.InvalidArgument, status.Code(err))
+		})
+	}
+}
+
+func TestOrganizationUsageSummaryPreservesCancellation(t *testing.T) {
+	api, _ := newProductUsageAPITest(t)
+	for _, failure := range []error{context.Canceled, context.DeadlineExceeded} {
+		api.productUsageService = failingProductUsageService{summaryError: failure}
+		_, err := api.GetOrganizationUsageSummary(productUsageAPIContext(authentication.IdentityUser, 10, 0), &protos.GetOrganizationUsageSummaryRequest{Criterias: []*protos.Criteria{
+			{Key: "occurredAt", Logic: ">=", Value: "2026-11-01T00:00:00Z"},
+			{Key: "occurredAt", Logic: "<", Value: "2026-12-01T00:00:00Z"},
+		}})
+		require.Equal(t, status.Code(status.FromContextError(failure).Err()), status.Code(err))
+	}
+}
+
+func TestOrganizationUsageSummaryPreservesSubMicrosecondBounds(t *testing.T) {
+	api, _ := newProductUsageAPITest(t)
+	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	_, err := api.CreateProductUsage(productUsageAPIContext(authentication.IdentityUser, 10, 100), &protos.CreateProductUsageRequest{UsageType: "llm_duration", Unit: "nanosecond", Usages: 100, OccurredAt: timestamppb.New(at)})
+	require.NoError(t, err)
+	for _, test := range []struct {
+		name     string
+		from, to time.Time
+		want     int
+	}{
+		{"fractional end includes midnight", at.Add(-time.Second), at.Add(time.Nanosecond), 1},
+		{"fractional start excludes midnight", at.Add(time.Nanosecond), at.Add(time.Second), 0},
+		{"exact end excludes midnight", at.Add(-time.Second), at, 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			response, err := api.GetOrganizationUsageSummary(productUsageAPIContext(authentication.IdentityUser, 10, 0), &protos.GetOrganizationUsageSummaryRequest{Criterias: []*protos.Criteria{
+				{Key: "occurredAt", Logic: ">=", Value: test.from.Format(time.RFC3339Nano)},
+				{Key: "occurredAt", Logic: "<", Value: test.to.Format(time.RFC3339Nano)},
+			}})
+			require.NoError(t, err)
+			require.Len(t, response.Data, test.want)
+		})
+	}
 }

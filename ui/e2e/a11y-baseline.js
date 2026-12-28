@@ -10,10 +10,8 @@ const authenticatedShellJourneys = [
   'logs.tool',
   'logs.conversation',
   'logs.traces',
-  'organization.overview',
   'organization.users',
   'organization.projects',
-  'organization.security',
   'account.settings',
 ];
 
@@ -41,9 +39,7 @@ const journeyKnownViolations = {
       reason: 'Terms links use the current low-contrast link color.',
     },
   ],
-  'dashboard.home': [
-    ...shellKnownViolations,
-  ],
+  'dashboard.home': [...shellKnownViolations],
   'deployment.endpoint': [
     ...shellKnownViolations,
     {
@@ -97,15 +93,6 @@ const journeyKnownViolations = {
       target: '.cds--batch-actions',
       maxNodes: 1,
       reason: 'The Carbon data table keeps a focusable hidden batch toolbar.',
-    },
-  ],
-  'organization.security': [
-    ...shellKnownViolations,
-    {
-      id: 'color-contrast',
-      target: '.cds--link--sm',
-      maxNodes: 1,
-      reason: 'The Carbon small link has insufficient contrast in dark mode.',
     },
   ],
 };

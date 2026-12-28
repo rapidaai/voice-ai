@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type {
   ArchiveProjectResponse,
   Project,
@@ -12,17 +12,18 @@ import {
 } from '@/app/components/dialogs/workspace';
 import { ConfirmDeleteDialog } from '@/app/components/dialogs/shared';
 import { EmptyState } from '@/app/components/ui/feedback';
-import { ModalPortal } from '@/app/components/ui/primitives/modal';
 import {
-  Button,
-  TableBatchAction,
-} from '@/app/components/ui/primitives/carbon';
+  IconOnlyButton,
+  ModalPortal,
+  OverflowMenu,
+  OverflowMenuItem,
+  PrimaryButton,
+} from '@/app/components/ui/primitives';
 import { deleteWorkspaceProject } from '@/clients';
 import { useCredential } from '@/hooks/use-credential';
 
 interface ProjectActionProps {
   project: Project;
-  onActionStart: () => void;
   onCompleted: () => void;
 }
 
@@ -40,14 +41,13 @@ export function CreateProjectAction({
   return (
     <>
       {variant === 'header' ? (
-        <Button
-          className="w-full md:w-auto"
+        <PrimaryButton
           size="md"
           renderIcon={Add}
           onClick={() => setIsOpen(true)}
         >
           Create new project
-        </Button>
+        </PrimaryButton>
       ) : (
         <EmptyState
           icon={Folders}
@@ -69,20 +69,23 @@ export function CreateProjectAction({
 
 export function UpdateProjectAction({
   project,
-  onActionStart,
   onCompleted,
 }: ProjectActionProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const editActionRef = useRef<HTMLDivElement>(null);
 
   return (
     <>
-      <TableBatchAction
-        renderIcon={Edit}
-        iconDescription="Edit"
-        onClick={() => setIsOpen(true)}
-      >
-        Edit
-      </TableBatchAction>
+      <div ref={editActionRef}>
+        <IconOnlyButton
+          size="md"
+          kind="ghost"
+          renderIcon={Edit}
+          iconDescription="Edit Project"
+          tooltipPosition="left"
+          onClick={() => setIsOpen(true)}
+        />
+      </div>
       {isOpen ? (
         <ModalPortal>
           <UpdateProjectDialog
@@ -90,11 +93,16 @@ export function UpdateProjectAction({
             modalOpen
             setModalOpen={open => {
               setIsOpen(open);
-              if (!open) onActionStart();
+              if (!open) {
+                requestAnimationFrame(() => {
+                  editActionRef.current
+                    ?.querySelector<HTMLButtonElement>('button')
+                    ?.focus();
+                });
+              }
             }}
             afterUpdateProject={() => {
               setIsOpen(false);
-              onActionStart();
               onCompleted();
             }}
           />
@@ -106,11 +114,18 @@ export function UpdateProjectAction({
 
 export function ArchiveProjectAction({
   project,
-  onActionStart,
   onCompleted,
 }: ProjectActionProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
   const [userId, token, , organizationId] = useCredential();
+
+  const closeDialog = () => {
+    setIsOpen(false);
+    requestAnimationFrame(() => {
+      actionsRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    });
+  };
 
   const archiveProject = () => {
     deleteWorkspaceProject({
@@ -122,7 +137,6 @@ export function ArchiveProjectAction({
       ) => {
         if (error || !response?.getSuccess()) return;
         setIsOpen(false);
-        onActionStart();
         onCompleted();
       },
     });
@@ -130,13 +144,16 @@ export function ArchiveProjectAction({
 
   return (
     <>
-      <TableBatchAction
-        renderIcon={TrashCan}
-        iconDescription="Delete"
-        onClick={() => setIsOpen(true)}
-      >
-        Delete
-      </TableBatchAction>
+      <div ref={actionsRef}>
+        <OverflowMenu size="md" flipped iconDescription="Actions">
+          <OverflowMenuItem
+            itemText="Delete"
+            renderIcon={TrashCan}
+            isDelete
+            onClick={() => setIsOpen(true)}
+          />
+        </OverflowMenu>
+      </div>
       {isOpen ? (
         <ModalPortal>
           <ConfirmDeleteDialog
@@ -146,14 +163,8 @@ export function ArchiveProjectAction({
             objectName={project.getName()}
             confirmText="Delete project"
             onConfirm={archiveProject}
-            onCancel={() => {
-              setIsOpen(false);
-              onActionStart();
-            }}
-            onClose={() => {
-              setIsOpen(false);
-              onActionStart();
-            }}
+            onCancel={closeDialog}
+            onClose={closeDialog}
           />
         </ModalPortal>
       ) : null}

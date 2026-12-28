@@ -91,7 +91,7 @@ export function ProjectCredentialRevokeAction({
 
   return (
     <>
-      <div className="flex items-center gap-0">
+      <div className="app-button-group flex items-center gap-0">
         <IconOnlyButton
           size="md"
           kind="ghost"

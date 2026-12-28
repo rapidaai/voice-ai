@@ -5,6 +5,9 @@
 import '@testing-library/jest-dom';
 import 'jest-styled-components';
 
+// JSDOM does not implement scrolling.
+HTMLElement.prototype.scrollIntoView = jest.fn();
+
 class ResizeObserverMock {
   observe() {}
   unobserve() {}

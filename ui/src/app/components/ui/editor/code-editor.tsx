@@ -54,7 +54,7 @@ export function CodeEditor({
       <div
         className={cn('relative group w-full', isExpand && 'flex-1 min-h-0')}
       >
-        <div className="flex items-center absolute right-0 top-0 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="app-button-group flex items-center absolute right-0 top-0 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
           <Button
             hasIconOnly
             renderIcon={isChecked ? Checkmark : Copy}

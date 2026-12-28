@@ -11,7 +11,7 @@ export function CornerBorderOverlay({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        'pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-10',
+        'app-card-corners pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-10',
         className,
       )}
     >

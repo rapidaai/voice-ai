@@ -280,7 +280,7 @@ export function AudioPlayer({
   };
 
   return (
-    <div className="flex w-full flex-col items-center rounded-lg">
+    <div className="app-card flex w-full flex-col items-center">
       <div className="relative w-full" style={{ height }}>
         <div
           ref={userWaveformRef}
@@ -296,7 +296,7 @@ export function AudioPlayer({
 
       <div ref={timelineRef} className="w-full" />
 
-      <div className="flex w-full flex-col justify-between gap-3 border-y bg-surface md:flex-row md:items-center">
+      <div className="app-button-toolbar flex w-full flex-col justify-between gap-3 border-y bg-surface md:flex-row md:items-center">
         <div className="flex items-center justify-between divide-x border-r">
           <GhostButton
             size="md"
@@ -338,7 +338,6 @@ export function AudioPlayer({
               key={speed}
               onClick={() => setPlayBackSpeed(speed)}
               className={cn(
-                'rounded-none',
                 speed === playBackSpeed &&
                   'bg-support-info text-inverse hover:bg-support-info!',
               )}
@@ -356,7 +355,6 @@ export function AudioPlayer({
               )
             }
             type="button"
-            className="rounded-none"
           >
             <Download
               className="mr-2 stroke-primary size-4"
@@ -370,7 +368,6 @@ export function AudioPlayer({
               handleDownloadAudio(recording.getId(), assistantSrc, 'assistant')
             }
             type="button"
-            className="rounded-none"
           >
             <Download
               className="mr-2 stroke-primary size-4"
@@ -384,7 +381,6 @@ export function AudioPlayer({
               handleDownloadAudio(recording.getId(), userSrc, 'user')
             }
             type="button"
-            className="rounded-none"
           >
             <Download
               className="mr-2 stroke-primary size-4"

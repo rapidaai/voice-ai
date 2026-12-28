@@ -7,6 +7,7 @@
 package authentication_test
 
 import (
+	"errors"
 	"math"
 	"reflect"
 	"strings"
@@ -313,5 +314,155 @@ func TestPrincipalAuthoritiesAreImmutable(t *testing.T) {
 	returned[0] = "changed.output"
 	if got := principal.Authorities(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("Authorities() after output mutation = %v, want %v", got, want)
+	}
+}
+
+func TestPrincipalRequireIdentities(t *testing.T) {
+	serviceProof := authentication.Proof{Method: authentication.AuthenticationServiceAssertion, Audience: authentication.AudienceRapidaInternal, Reference: authentication.ProofReference{Type: authentication.ProofReferenceSigningKey, Value: "key-1"}}
+	projectTenant := authentication.Tenant{OrganizationID: 21, ProjectID: 31}
+	organizationTenant := authentication.Tenant{OrganizationID: 21}
+	userRequired := pkg_errors.AuthenticationDirectUserRequiredError{}
+	projectRequired := pkg_errors.AuthenticationProjectRequiredError{}
+	tests := []struct {
+		name        string
+		delegated   bool
+		subject     authentication.Identity
+		tenant      authentication.Tenant
+		proof       authentication.Proof
+		wantUser    error
+		wantProject error
+	}{
+		{name: "direct user", subject: authentication.Identity{Type: authentication.IdentityUser, ID: 11}, tenant: projectTenant, proof: authentication.Proof{Method: authentication.AuthenticationUserSession, Reference: authentication.ProofReference{Type: authentication.ProofReferenceUserSession, Value: "session-11"}}},
+		{name: "direct project credential", subject: authentication.Identity{Type: authentication.IdentityProjectCredential, ID: 12}, tenant: projectTenant, proof: authentication.Proof{Method: authentication.AuthenticationProjectCredential, Audience: authentication.AudienceManagement, Reference: authentication.ProofReference{Type: authentication.ProofReferenceCredential, Value: "12"}}, wantUser: userRequired},
+		{name: "direct organization credential", subject: authentication.Identity{Type: authentication.IdentityOrganizationCredential, ID: 13}, tenant: organizationTenant, proof: authentication.Proof{Method: authentication.AuthenticationOrganizationCredential, Reference: authentication.ProofReference{Type: authentication.ProofReferenceCredential, Value: "13"}}, wantUser: userRequired, wantProject: projectRequired},
+		{name: "direct service", subject: authentication.Identity{Type: authentication.IdentityService, ID: 14, Issuer: "workflow-api"}, tenant: projectTenant, proof: serviceProof, wantUser: userRequired},
+		{name: "delegated user", delegated: true, subject: authentication.Identity{Type: authentication.IdentityUser, ID: 15}, tenant: projectTenant, proof: serviceProof, wantUser: userRequired},
+		{name: "delegated project credential", delegated: true, subject: authentication.Identity{Type: authentication.IdentityProjectCredential, ID: 16}, tenant: projectTenant, proof: serviceProof, wantUser: userRequired},
+		{name: "delegated organization credential", delegated: true, subject: authentication.Identity{Type: authentication.IdentityOrganizationCredential, ID: 17}, tenant: organizationTenant, proof: serviceProof, wantUser: userRequired, wantProject: projectRequired},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var principal authentication.Principal
+			var err error
+			if test.delegated {
+				principal, err = authentication.NewDelegatedPrincipal(test.subject, authentication.ServiceActor{ID: 9007, Issuer: "workflow-api"}, test.tenant, test.proof, nil)
+			} else {
+				principal, err = authentication.NewDirectPrincipal(test.subject, test.tenant, test.proof, nil)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, check := range []struct {
+				name         string
+				requirements []authentication.PrincipalRequirement
+				want         error
+			}{
+				{name: "authenticated"},
+				{name: "direct user", requirements: []authentication.PrincipalRequirement{authentication.RequireDirectUser}, want: test.wantUser},
+				{name: "organization", requirements: []authentication.PrincipalRequirement{authentication.RequireOrganization}},
+				{name: "project", requirements: []authentication.PrincipalRequirement{authentication.RequireProject}, want: test.wantProject},
+				{name: "all", requirements: []authentication.PrincipalRequirement{authentication.RequireDirectUser, authentication.RequireOrganization, authentication.RequireProject}, want: test.wantUser},
+			} {
+				t.Run(check.name, func(t *testing.T) {
+					if err := principal.Require(check.requirements...); !errors.Is(err, check.want) {
+						t.Fatalf("Require() = %T (%v), want %T (%v)", err, err, check.want, check.want)
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestPrincipalRequireContextsAndOrder(t *testing.T) {
+	organization := authentication.Tenant{OrganizationID: 21}
+	project := authentication.Tenant{OrganizationID: 21, ProjectID: 31}
+	tests := []struct {
+		name         string
+		tenant       authentication.Tenant
+		requirements []authentication.PrincipalRequirement
+		want         error
+	}{
+		{name: "empty requirements without tenant"},
+		{name: "direct user without tenant", requirements: []authentication.PrincipalRequirement{authentication.RequireDirectUser}},
+		{name: "missing organization", requirements: []authentication.PrincipalRequirement{authentication.RequireOrganization}, want: pkg_errors.AuthenticationOrganizationRequiredError{}},
+		{name: "missing project", requirements: []authentication.PrincipalRequirement{authentication.RequireProject}, want: pkg_errors.AuthenticationProjectRequiredError{}},
+		{name: "organization selected", tenant: organization, requirements: []authentication.PrincipalRequirement{authentication.RequireOrganization}},
+		{name: "organization without project", tenant: organization, requirements: []authentication.PrincipalRequirement{authentication.RequireProject}, want: pkg_errors.AuthenticationProjectRequiredError{}},
+		{name: "all requirements satisfied", tenant: project, requirements: []authentication.PrincipalRequirement{authentication.RequireDirectUser, authentication.RequireOrganization, authentication.RequireProject}},
+		{name: "later requirement fails", tenant: organization, requirements: []authentication.PrincipalRequirement{authentication.RequireDirectUser, authentication.RequireOrganization, authentication.RequireProject}, want: pkg_errors.AuthenticationProjectRequiredError{}},
+		{name: "organization failure first", requirements: []authentication.PrincipalRequirement{authentication.RequireOrganization, authentication.RequireProject}, want: pkg_errors.AuthenticationOrganizationRequiredError{}},
+		{name: "project failure first", requirements: []authentication.PrincipalRequirement{authentication.RequireProject, authentication.RequireOrganization}, want: pkg_errors.AuthenticationProjectRequiredError{}},
+		{name: "duplicate requirements", tenant: project, requirements: []authentication.PrincipalRequirement{authentication.RequireProject, authentication.RequireProject}},
+		{name: "duplicate missing requirements", requirements: []authentication.PrincipalRequirement{authentication.RequireOrganization, authentication.RequireOrganization}, want: pkg_errors.AuthenticationOrganizationRequiredError{}},
+		{name: "zero requirement", tenant: project, requirements: []authentication.PrincipalRequirement{""}, want: pkg_errors.AuthenticationRequirementInvalidError{}},
+		{name: "unknown requirement", tenant: project, requirements: []authentication.PrincipalRequirement{"unknown"}, want: pkg_errors.AuthenticationRequirementInvalidError{}},
+		{name: "unknown after satisfied requirement", tenant: project, requirements: []authentication.PrincipalRequirement{authentication.RequireProject, "unknown"}, want: pkg_errors.AuthenticationRequirementInvalidError{}},
+		{name: "unknown before missing context", requirements: []authentication.PrincipalRequirement{"unknown", authentication.RequireOrganization}, want: pkg_errors.AuthenticationRequirementInvalidError{}},
+		{name: "missing context before unknown", requirements: []authentication.PrincipalRequirement{authentication.RequireOrganization, "unknown"}, want: pkg_errors.AuthenticationOrganizationRequiredError{}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			principal, err := authentication.NewDirectPrincipal(
+				authentication.Identity{Type: authentication.IdentityUser, ID: 11},
+				test.tenant,
+				authentication.Proof{Method: authentication.AuthenticationUserSession, Reference: authentication.ProofReference{Type: authentication.ProofReferenceUserSession, Value: "session-11"}},
+				nil,
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := principal.Require(test.requirements...); !errors.Is(err, test.want) {
+				t.Fatalf("Require() = %T (%v), want %T (%v)", err, err, test.want, test.want)
+			}
+		})
+	}
+}
+
+func TestPrincipalRequireRejectsZeroPrincipal(t *testing.T) {
+	var principal authentication.Principal
+	for _, test := range []struct {
+		name         string
+		requirements []authentication.PrincipalRequirement
+	}{
+		{name: "no requirements"},
+		{name: "direct user", requirements: []authentication.PrincipalRequirement{authentication.RequireDirectUser}},
+		{name: "organization", requirements: []authentication.PrincipalRequirement{authentication.RequireOrganization}},
+		{name: "project", requirements: []authentication.PrincipalRequirement{authentication.RequireProject}},
+		{name: "unknown", requirements: []authentication.PrincipalRequirement{"unknown"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if err := principal.Require(test.requirements...); !errors.Is(err, pkg_errors.AuthenticationPrincipalInvalidError{}) {
+				t.Fatalf("Require() = %T (%v), want invalid principal", err, err)
+			}
+		})
+	}
+}
+
+func TestPrincipalRequirePreservesSnapshot(t *testing.T) {
+	subject := authentication.Identity{Type: authentication.IdentityUser, ID: 11}
+	actor := authentication.ServiceActor{ID: 9007, Issuer: "workflow-api"}
+	tenant := authentication.Tenant{OrganizationID: 21, ProjectID: 31}
+	proof := authentication.Proof{Method: authentication.AuthenticationServiceAssertion, Audience: authentication.AudienceRapidaInternal, Reference: authentication.ProofReference{Type: authentication.ProofReferenceSigningKey, Value: "key-1"}}
+	authorities := []authentication.PermissionKey{"organization.projects.read", "project.resources.read"}
+	principal, err := authentication.NewDelegatedPrincipal(subject, actor, tenant, proof, authorities)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := principal.Require(authentication.RequireOrganization, authentication.RequireProject); err != nil {
+		t.Fatal(err)
+	}
+	if err := principal.Require(authentication.RequireDirectUser); !errors.Is(err, pkg_errors.AuthenticationDirectUserRequiredError{}) {
+		t.Fatalf("delegated user Require() = %T (%v)", err, err)
+	}
+	if err := principal.Require("unknown"); !errors.Is(err, pkg_errors.AuthenticationRequirementInvalidError{}) {
+		t.Fatalf("unknown Require() = %T (%v)", err, err)
+	}
+	gotActor, delegated := principal.Actor()
+	if principal.Subject() != subject || principal.Tenant() != tenant || principal.Proof() != proof ||
+		!delegated || gotActor != actor || principal.Caller() != (authentication.Identity{Type: authentication.IdentityService, ID: actor.ID, Issuer: actor.Issuer}) ||
+		!reflect.DeepEqual(principal.Authorities(), authorities) {
+		t.Fatal("Require changed the principal snapshot")
 	}
 }

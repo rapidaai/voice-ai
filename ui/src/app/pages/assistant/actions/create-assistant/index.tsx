@@ -681,7 +681,7 @@ export function CreateAssistantPage() {
                             {itm.description}
                           </TableCell>
                           <TableCell onClick={e => e.stopPropagation()}>
-                            <div className="flex items-center gap-0">
+                            <div className="app-button-group flex items-center gap-0">
                               <Button
                                 hasIconOnly
                                 renderIcon={Edit}

@@ -112,7 +112,7 @@ func TestDashboardAPIRequiresProjectAuthentication(t *testing.T) {
 	if _, err := api.GetProjectDashboard(context.Background(), &protos.GetProjectDashboardRequest{}); status.Code(err) != codes.Unauthenticated {
 		t.Fatalf("missing principal error = %v", err)
 	}
-	if _, err := api.GetProjectDashboard(dashboardAPIContext(t, 0), &protos.GetProjectDashboardRequest{}); status.Code(err) != codes.PermissionDenied {
+	if _, err := api.GetProjectDashboard(dashboardAPIContext(t, 0), &protos.GetProjectDashboardRequest{}); status.Code(err) != codes.PermissionDenied || status.Convert(err).Message() != "project context is required" {
 		t.Fatalf("missing project error = %v", err)
 	}
 	if service.called {

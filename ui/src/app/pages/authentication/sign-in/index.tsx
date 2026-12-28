@@ -124,7 +124,7 @@ export function SignInPage() {
         onSubmit={handleSubmit(onAuthenticate)}
       >
         <div
-          className="mx-6 flex flex-col sm:mx-8"
+          className="app-fluid-input-group mx-6 flex flex-col sm:mx-8"
           data-testid="signin-input-stack"
         >
           <FluidTextInput

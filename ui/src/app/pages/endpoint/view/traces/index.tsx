@@ -207,7 +207,7 @@ export const EndpointTraces: FC<{ currentEndpoint: Endpoint }> = props => {
                     )}
                     {visibleColumn('action') && (
                       <TableCell>
-                        <div className="flex items-center gap-0">
+                        <div className="app-button-group flex items-center gap-0">
                           <IconOnlyButton
                             kind="ghost"
                             size="md"

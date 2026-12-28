@@ -54,6 +54,7 @@ require (
 	github.com/soheilhy/cmux v0.1.5
 	github.com/spf13/viper v1.13.0
 	github.com/stretchr/testify v1.12.1
+	github.com/stripe/stripe-go/v83 v83.2.1
 	github.com/tphakala/go-audio-resampler v1.1.0
 	github.com/twilio/twilio-go v1.28.5
 	github.com/vonage/vonage-go-sdk v0.14.0

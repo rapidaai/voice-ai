@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { ClickableKnowledgeCard, SelectKnowledgeCard } from '../knowledge-card';
@@ -22,6 +22,7 @@ jest.mock('@carbon/icons-react', () => ({
   Edit: () => <svg data-testid="edit-icon" />,
   Folders: () => <svg data-testid="folder-icon" />,
   Launch: () => <svg data-testid="launch-icon" />,
+  Plug: () => <svg data-testid="provider-fallback-icon" />,
   TrashCan: () => <svg data-testid="delete-icon" />,
 }));
 
@@ -386,13 +387,29 @@ describe('domain cards', () => {
     ]);
 
     expect(screen.getByText('OpenAI')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'OpenAI' })).toHaveAttribute(
+      'src',
+      '/openai.svg',
+    );
     expect(screen.getByText('Connected')).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Setup Credential' }),
+      screen.queryByRole('button', { name: 'Set Up' }),
     ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Open provider' }));
     expect(mockGoTo).toHaveBeenCalledWith('/providers/openai');
+  });
+
+  it('keeps a provider identifiable when its remote logo fails', () => {
+    renderProviderCard([]);
+    fireEvent.error(screen.getByRole('img', { name: 'OpenAI' }));
+
+    expect(
+      screen.queryByRole('img', { name: 'OpenAI' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('provider-fallback-icon')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'OpenAI' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Open provider' })).toBeVisible();
   });
 
   it('opens provider credential dialogs from card actions', async () => {
@@ -413,7 +430,7 @@ describe('domain cards', () => {
     expect(screen.getByText('View credential dialog')).toBeInTheDocument();
     await user.click(screen.getByText('View credential dialog'));
 
-    await user.click(screen.getByRole('button', { name: 'Setup Credential' }));
+    await user.click(screen.getByRole('button', { name: 'Set Up' }));
     expect(screen.getByText('Create credential dialog')).toBeInTheDocument();
   });
 
@@ -427,7 +444,7 @@ describe('domain cards', () => {
       screen.queryByRole('button', { name: 'View credential' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Setup Credential' }),
+      screen.queryByRole('button', { name: 'Set Up' }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByText('Create credential dialog'),

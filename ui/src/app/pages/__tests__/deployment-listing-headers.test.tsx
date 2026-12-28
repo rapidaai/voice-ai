@@ -119,12 +119,12 @@ describe('deployment listing page headers', () => {
       within(pageHeader as HTMLElement).getByRole('heading', {
         name: 'Assistants',
       }),
-    ).toHaveClass('text-[1.25rem]', 'leading-[1.75rem]', 'font-normal');
+    ).toHaveClass('text-[1.25rem]', 'leading-[1.75rem]', 'font-[500]');
     expect(
       within(pageHeader as HTMLElement).getByText(
         'Create and manage assistants, versions, deployments, and connected experiences across your workspace.',
       ),
-    ).toHaveClass('text-muted');
+    ).toHaveClass('text-helper', 'mt-2');
     expect(within(pageHeader as HTMLElement).getByText('0 of 0')).toBeVisible();
     expect(
       within(pageHeader as HTMLElement).getByRole('button', {

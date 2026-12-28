@@ -100,11 +100,6 @@ export function ListingPage() {
       >
         <Helmet title="LLM Logs" />
         <PageHeader
-          eyebrow={
-            <Text variant="label-01" className="text-primary">
-              Observability
-            </Text>
-          }
           title="LLM Logs"
           description="Inspect language model requests, responses, latency, usage, and failures across your workspace."
           contextualActions={
@@ -185,7 +180,7 @@ export function ListingPage() {
                     )}
                     {visibleColumn('Action') && (
                       <TableCell>
-                        <div className="flex items-center gap-0">
+                        <div className="app-button-group flex items-center gap-0">
                           <IconOnlyButton
                             kind="ghost"
                             size="md"

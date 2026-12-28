@@ -9,7 +9,10 @@ export function PaginationButtonBlock({
   return (
     <div
       {...attributes}
-      className={cn('flex flex-row divide-x divide-border-subtle', className)}
+      className={cn(
+        'app-button-toolbar flex flex-row divide-x divide-border-subtle',
+        className,
+      )}
     >
       {children}
     </div>

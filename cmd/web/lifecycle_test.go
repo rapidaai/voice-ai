@@ -163,6 +163,61 @@ func TestServeReturnsUnexpectedListenerFailure(t *testing.T) {
 	}
 }
 
+func TestServeBoundsHTTPBodyReads(t *testing.T) {
+	t.Parallel()
+	logger, err := commons.NewApplicationLogger(commons.EnableConsole(true), commons.EnableFile(false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := AppRunner{E: gin.New(), S: grpc.NewServer(), Logger: logger}
+	bodyResult := make(chan error, 1)
+	app.E.POST("/body", func(c *gin.Context) {
+		_, err := c.GetRawData()
+		bodyResult <- err
+		c.Status(400)
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	result := make(chan error, 1)
+	go func() { result <- app.serve(ctx, listener) }()
+	t.Cleanup(func() {
+		cancel()
+		app.S.Stop()
+		_ = listener.Close()
+		select {
+		case err := <-result:
+			if err != nil {
+				t.Errorf("serve cleanup failed: %v", err)
+			}
+		case <-time.After(2 * time.Second):
+			t.Error("serve did not stop after the body read")
+		}
+	})
+	connection, err := net.DialTimeout("tcp", listener.Addr().String(), 2*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = connection.Close() })
+	if err := connection.SetWriteDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connection.Write([]byte("POST /body HTTP/1.1\r\nHost: localhost\r\nContent-Length: 8\r\nConnection: close\r\n\r\nx")); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-bodyResult:
+		var timeout net.Error
+		if !errors.As(err, &timeout) || !timeout.Timeout() {
+			t.Fatalf("incomplete request body error = %v, want timeout", err)
+		}
+	case <-time.After(12 * time.Second):
+		t.Fatal("HTTP body read was not bounded by the server")
+	}
+}
+
 type connectorCallState struct {
 	connectCalls    int
 	disconnectCalls int

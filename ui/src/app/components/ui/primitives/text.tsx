@@ -3,6 +3,12 @@ import { SkeletonText } from '@carbon/react';
 import { cn } from '@/utils';
 
 export const typographyClassNames = {
+  'navigation-label':
+    'font-sans text-[0.875rem] font-[450] leading-[1.125rem] tracking-[0.16px]',
+  'page-heading':
+    'font-sans text-[1.25rem] font-[500] leading-[1.75rem] tracking-[0]',
+  'page-heading-compact':
+    'font-sans text-[0.875rem] font-[500] leading-[1.125rem] tracking-[0.16px]',
   'code-01':
     'font-mono text-[0.75rem] font-normal leading-[1rem] tracking-[0.32px]',
   'code-02':

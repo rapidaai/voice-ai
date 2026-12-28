@@ -143,7 +143,10 @@ export function Tab({
           setSelectedIndex(idx)
         }
       >
-        <CarbonTabList aria-label="Tabs">
+        <CarbonTabList
+          aria-label="Tabs"
+          className="shadow-[inset_0_-2px_0] shadow-border-subtle"
+        >
           {tabs.map(tab => (
             <CarbonTab key={tab.label}>
               <span className={cn('inline-flex items-center gap-2', linkClass)}>

@@ -40,6 +40,7 @@ const {
   mockRoleListFailureAfterInitialLoad,
   mockRoleNotFound,
 } = require('./mocks/clients/access-management');
+const { installBillingClientMock } = require('./mocks/clients/billing');
 
 const COLOR_MODES = ['light', 'dark'];
 const SCREENSHOT_VIEWPORTS = [
@@ -52,11 +53,16 @@ const SCREENSHOT_VIEWPORTS = [
 function createAuthState({ organization = true, project = true } = {}) {
   const hasProject = organization && project;
   const organizationRole = {
-    id: '102',
-    key: 'organization_admin',
-    name: 'Organization Admin',
+    id: '101',
+    key: 'organization_owner',
+    name: 'Organization Owner',
     scope: 'organization',
     permissionsList: [
+      'organization.billing.read',
+      'organization.billing.manage',
+      'organization.security.manage',
+      'organization.audit.read',
+      'organization.audit.export',
       'organization.read',
       'organization.update',
       'organization.members.read',
@@ -174,15 +180,25 @@ async function installBrowserFixtures(page) {
   await installActivityClientMock(page);
   await installCredentialClientMock(page);
   await installWorkspaceClientMock(page);
+  await installBillingClientMock(page);
   await installAccessManagementClientMock(page);
   await installGrpcWebPreflightMock(page);
 }
 
 async function authenticatePage(page, options = {}) {
-  const { showInterfaceTour = false, ...authOptions } = options;
+  const {
+    showInterfaceTour = false,
+    preserveStoredSession = false,
+    ...authOptions
+  } = options;
   await page.addInitScript(
-    ({ state, showInterfaceTour }) => {
-      window.localStorage.setItem('rpd::__user', JSON.stringify(state));
+    ({ state, showInterfaceTour, preserveStoredSession }) => {
+      if (
+        !preserveStoredSession ||
+        !window.localStorage.getItem('rpd::__user')
+      ) {
+        window.localStorage.setItem('rpd::__user', JSON.stringify(state));
+      }
       window.localStorage.setItem(
         'rpd::__ui_sidenav',
         JSON.stringify({ main: true, assistant: true, endpoint: true }),
@@ -205,6 +221,7 @@ async function authenticatePage(page, options = {}) {
     {
       state: createAuthState(authOptions),
       showInterfaceTour,
+      preserveStoredSession,
     },
   );
 }

@@ -221,3 +221,37 @@ for (const colorMode of ['light', 'dark']) {
     );
   });
 }
+
+test('project API key layout shares the dashboard boundary and bottom pagination', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await gotoJourney(page, journey);
+  const main = page.locator('main[data-page-scroll]');
+  expect(
+    (await main.locator('[data-page-header-content]').boundingBox()).width,
+  ).toBe(1200);
+  await expect(main.getByRole('separator')).toBeVisible();
+  const pagination = main.getByRole('navigation', {
+    name: 'API Key Pagination',
+  });
+  const mainBox = await main.boundingBox();
+  const paginationBox = await pagination.boundingBox();
+  expect(
+    Math.abs(
+      paginationBox.y + paginationBox.height - mainBox.y - mainBox.height,
+    ),
+  ).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() =>
+      main.evaluate(element => element.scrollWidth <= element.clientWidth),
+    )
+    .toBe(true);
+  const table = main.getByRole('table', { name: 'Project API keys' });
+  expect(
+    await table.evaluate(
+      element => element.scrollWidth > element.parentElement.clientWidth,
+    ),
+  ).toBe(true);
+});

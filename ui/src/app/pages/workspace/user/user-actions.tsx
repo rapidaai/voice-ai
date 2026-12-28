@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { User } from '@rapidaai/react';
 import { Add, Edit, TrashCan, UserMultiple } from '@carbon/icons-react';
 import toast from 'react-hot-toast/headless';
@@ -10,11 +10,14 @@ import {
 } from '@/app/components/dialogs/workspace';
 import { ConfirmDeleteDialog } from '@/app/components/dialogs/shared';
 import { EmptyState } from '@/app/components/ui/feedback';
-import { ModalPortal } from '@/app/components/ui/primitives/modal';
 import {
-  Button,
-  TableBatchAction,
-} from '@/app/components/ui/primitives/carbon';
+  IconOnlyButton,
+  ModalPortal,
+  OverflowMenu,
+  OverflowMenuItem,
+  PrimaryButton,
+} from '@/app/components/ui/primitives';
+import { ConsoleAccess, useAccess } from '@/access';
 import { deleteOrganizationUser } from '@/clients';
 import { useCurrentCredential } from '@/hooks/use-credential';
 import { useRapidaStore } from '@/stores/app';
@@ -24,7 +27,6 @@ const fallbackErrorMessage =
 
 interface UserActionProps {
   user: User;
-  onActionStart: () => void;
   onCompleted: () => void;
 }
 
@@ -42,14 +44,13 @@ export function InviteOrganizationUserAction({
   return (
     <>
       {variant === 'header' ? (
-        <Button
-          className="w-full md:w-auto"
+        <PrimaryButton
           size="md"
           renderIcon={Add}
           onClick={() => setIsOpen(true)}
         >
           Invite user
-        </Button>
+        </PrimaryButton>
       ) : (
         <EmptyState
           icon={UserMultiple}
@@ -69,88 +70,36 @@ export function InviteOrganizationUserAction({
   );
 }
 
-export function InviteProjectUserAction({
-  user,
-  onActionStart,
-  onCompleted,
-}: UserActionProps) {
-  const [isOpen, setIsOpen] = useState(false);
-
-  return (
-    <>
-      <TableBatchAction
-        renderIcon={Add}
-        iconDescription="Invite to project"
-        onClick={() => setIsOpen(true)}
-      >
-        Invite to project
-      </TableBatchAction>
-      {isOpen ? (
-        <ModalPortal>
-          <InviteProjectUserDialog
-            modalOpen
-            setModalOpen={open => {
-              setIsOpen(open);
-              if (!open) onActionStart();
-            }}
-            user={user}
-            onSuccess={() => {
-              setIsOpen(false);
-              onActionStart();
-              onCompleted();
-            }}
-          />
-        </ModalPortal>
-      ) : null}
-    </>
+export function UserRowActions({ user, onCompleted }: UserActionProps) {
+  const [dialog, setDialog] = useState<'invite' | 'roles' | 'remove' | null>(
+    null,
   );
-}
-
-export function ManageOrganizationUserRolesAction({
-  user,
-  onActionStart,
-  onCompleted,
-}: UserActionProps) {
-  const [isOpen, setIsOpen] = useState(false);
-
-  return (
-    <>
-      <TableBatchAction
-        renderIcon={Edit}
-        iconDescription="Manage roles"
-        onClick={() => setIsOpen(true)}
-      >
-        Manage roles
-      </TableBatchAction>
-      {isOpen ? (
-        <ModalPortal>
-          <ManageOrganizationUserRolesDialog
-            modalOpen
-            setModalOpen={open => {
-              setIsOpen(open);
-              if (!open) onActionStart();
-            }}
-            user={user}
-            onSuccess={() => {
-              setIsOpen(false);
-              onActionStart();
-              onCompleted();
-            }}
-          />
-        </ModalPortal>
-      ) : null}
-    </>
-  );
-}
-
-export function RemoveOrganizationUserAction({
-  user,
-  onActionStart,
-  onCompleted,
-}: UserActionProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const rolesActionRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const { organizationId, authId, token } = useCurrentCredential();
   const { showLoader, hideLoader } = useRapidaStore();
+  const canManageAccess =
+    useAccess([ConsoleAccess.organization.access.manage]) === 'allowed';
+  const canRemoveMembers =
+    useAccess([ConsoleAccess.organization.members.remove]) === 'allowed';
+  const isOwner = user
+    .getOrganizationrolesList()
+    .some(role => role.getRoledefinitionid() === '101');
+  const canManageRoles = canManageAccess && !isOwner;
+  const canRemoveUser = canRemoveMembers && !isOwner;
+
+  const closeDialog = () => {
+    const launcher = dialog === 'roles' ? rolesActionRef : menuRef;
+    setDialog(null);
+    requestAnimationFrame(() =>
+      launcher.current?.querySelector<HTMLButtonElement>('button')?.focus(),
+    );
+  };
+
+  const completeAction = () => {
+    setDialog(null);
+    onCompleted();
+  };
 
   const removeUser = async () => {
     showLoader('overlay');
@@ -165,8 +114,7 @@ export function RemoveOrganizationUserAction({
         toast.error(message);
         return;
       }
-      setIsOpen(false);
-      onActionStart();
+      setDialog(null);
       toast.success('The user was deleted from the organization.');
       onCompleted();
     } catch (error) {
@@ -177,34 +125,79 @@ export function RemoveOrganizationUserAction({
   };
 
   return (
-    <>
-      <TableBatchAction
-        renderIcon={TrashCan}
-        iconDescription="Delete"
-        onClick={() => setIsOpen(true)}
-      >
-        Delete
-      </TableBatchAction>
-      {isOpen ? (
+    <div className="flex items-center justify-end">
+      {canManageRoles && (
+        <div ref={rolesActionRef}>
+          <IconOnlyButton
+            size="md"
+            kind="ghost"
+            renderIcon={Edit}
+            iconDescription="Edit User"
+            tooltipPosition="left"
+            onClick={() => setDialog('roles')}
+          />
+        </div>
+      )}
+      {(canManageAccess || canRemoveUser) && (
+        <div ref={menuRef}>
+          <OverflowMenu size="md" flipped iconDescription="Actions">
+            {canManageAccess && (
+              <OverflowMenuItem
+                itemText="Invite to project"
+                renderIcon={Add}
+                onClick={() => setDialog('invite')}
+              />
+            )}
+            {canRemoveUser && (
+              <OverflowMenuItem
+                itemText="Remove"
+                renderIcon={TrashCan}
+                isDelete
+                hasDivider={canManageAccess}
+                onClick={() => setDialog('remove')}
+              />
+            )}
+          </OverflowMenu>
+        </div>
+      )}
+      {dialog === 'invite' && canManageAccess && (
+        <ModalPortal>
+          <InviteProjectUserDialog
+            modalOpen
+            setModalOpen={open => {
+              if (!open) closeDialog();
+            }}
+            user={user}
+            onSuccess={completeAction}
+          />
+        </ModalPortal>
+      )}
+      {dialog === 'roles' && canManageRoles && (
+        <ModalPortal>
+          <ManageOrganizationUserRolesDialog
+            modalOpen
+            setModalOpen={open => {
+              if (!open) closeDialog();
+            }}
+            user={user}
+            onSuccess={completeAction}
+          />
+        </ModalPortal>
+      )}
+      {dialog === 'remove' && canRemoveUser && (
         <ModalPortal>
           <ConfirmDeleteDialog
             showing
-            title="Delete user"
-            content={`This will delete "${user.getEmail()}" from the organization. Type the email to confirm.`}
+            title="Remove user"
+            content={`This will remove "${user.getEmail()}" from the organization. Type the email to confirm.`}
             objectName={user.getEmail()}
-            confirmText="Delete user"
+            confirmText="Remove user"
             onConfirm={removeUser}
-            onCancel={() => {
-              setIsOpen(false);
-              onActionStart();
-            }}
-            onClose={() => {
-              setIsOpen(false);
-              onActionStart();
-            }}
+            onCancel={closeDialog}
+            onClose={closeDialog}
           />
         </ModalPortal>
-      ) : null}
-    </>
+      )}
+    </div>
   );
 }

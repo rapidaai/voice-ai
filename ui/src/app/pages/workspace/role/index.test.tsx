@@ -195,8 +195,7 @@ describe('RoleCatalogPage', () => {
     expect(container.querySelector('[data-page-scroll]')).toBeInTheDocument();
     expect(screen.getByText('2 of 2')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create role' })).toHaveClass(
-      'w-full',
-      'md:w-auto',
+      'app-primary-button',
       'cds--btn--md',
     );
     expect(
@@ -220,17 +219,19 @@ describe('RoleCatalogPage', () => {
       .forEach(scope => expect(scope.closest('.cds--tag')).toBeNull());
     expect(screen.getByText('Custom').closest('.cds--tag')).toHaveClass(
       'cds--tag--purple',
+      'cds--tag--md',
     );
     expect(screen.getByText('Built-in').closest('.cds--tag')).toHaveClass(
       'cds--tag--cool-gray',
+      'cds--tag--md',
     );
     const projectTokenTag = screen
       .getByText('Project token')
       .closest('.cds--tag');
     const userTag = screen.getByText('User').closest('.cds--tag');
-    expect(projectTokenTag).toHaveClass('cds--tag--gray');
+    expect(projectTokenTag).toHaveClass('cds--tag--gray', 'cds--tag--md');
     expect(projectTokenTag?.querySelector('svg')).toBeInTheDocument();
-    expect(userTag).toHaveClass('cds--tag--gray');
+    expect(userTag).toHaveClass('cds--tag--gray', 'cds--tag--md');
     expect(userTag?.querySelector('svg')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Created' })).toHaveClass(
       'min-w-36',

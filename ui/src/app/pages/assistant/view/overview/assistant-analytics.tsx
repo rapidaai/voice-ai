@@ -44,6 +44,7 @@ import {
 import { Information } from '@carbon/icons-react';
 import { getAssistantDashboardRange } from '@/clients/assistant.client';
 import { pageContentBoundaryClassName } from '@/app/components/layout/page-content';
+import { MetricCard } from '@/app/components/ui/composites/metric-card';
 import { AnalyticsCard } from './analytics-card';
 
 const CHART_COLORS = [
@@ -299,7 +300,7 @@ export const AssistantAnalytics: FC<{ assistant: Assistant }> = props => {
   const emptyDashboardCaption = 'Dashboard data not loaded';
 
   const sessionsAction = (
-    <Toggletip align="bottom-start">
+    <Toggletip align="bottom-start" autoAlign>
       <ToggletipButton label="Sessions actions" title="Sessions actions">
         <Information size={16} className="text-muted " />
       </ToggletipButton>
@@ -373,57 +374,75 @@ export const AssistantAnalytics: FC<{ assistant: Assistant }> = props => {
       </div>
 
       <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <KpiTile
-          title="Sessions"
-          label="Total sessions"
-          value={hasDashboard ? totalSessions : DASHBOARD_UNAVAILABLE_VALUE}
-          caption={
+        <MetricCard
+          label="Sessions"
+          valueLabel="Total sessions"
+          description="Total sessions for the selected period."
+          value={
             hasDashboard
-              ? `${activeConversations.toLocaleString()} active, ${completedConversations.toLocaleString()} completed`
-              : emptyDashboardCaption
+              ? totalSessions.toLocaleString()
+              : DASHBOARD_UNAVAILABLE_VALUE
           }
           action={sessionsAction}
           isLoading={loading}
-        />
-        <KpiTile
-          title="Messages"
-          label="Total messages"
-          value={hasDashboard ? totalMessages : DASHBOARD_UNAVAILABLE_VALUE}
-          caption={
+        >
+          <Text as="p" variant="label-01" className="text-muted">
+            {hasDashboard
+              ? `${activeConversations.toLocaleString()} active, ${completedConversations.toLocaleString()} completed`
+              : emptyDashboardCaption}
+          </Text>
+        </MetricCard>
+        <MetricCard
+          label="Messages"
+          valueLabel="Total messages"
+          description="Total messages and tokens used in the selected period."
+          value={
             hasDashboard
-              ? `${totalTokens.toLocaleString()} tokens used`
-              : emptyDashboardCaption
+              ? totalMessages.toLocaleString()
+              : DASHBOARD_UNAVAILABLE_VALUE
           }
           isLoading={loading}
-        />
-        <KpiTile
-          title="Avg latency"
-          label="Average response latency"
+        >
+          <Text as="p" variant="label-01" className="text-muted">
+            {hasDashboard
+              ? `${totalTokens.toLocaleString()} tokens used`
+              : emptyDashboardCaption}
+          </Text>
+        </MetricCard>
+        <MetricCard
+          label="Avg latency"
+          valueLabel="Average response latency"
+          description="Average response time in the selected period."
           value={
-            hasDashboard ? Math.round(avgLatency) : DASHBOARD_UNAVAILABLE_VALUE
+            hasDashboard
+              ? Math.round(avgLatency).toLocaleString()
+              : DASHBOARD_UNAVAILABLE_VALUE
           }
           unit={hasDashboard ? 'ms' : undefined}
-          caption={
-            hasDashboard
-              ? `STT ${Math.round(avgSttLatency).toLocaleString()} ms, Agent ${Math.round(avgLlmLatency).toLocaleString()} ms`
-              : emptyDashboardCaption
-          }
           isLoading={loading}
-        />
-        <KpiTile
-          title="Failure rate"
-          label="Failed sessions"
+        >
+          <Text as="p" variant="label-01" className="text-muted">
+            {hasDashboard
+              ? `STT ${Math.round(avgSttLatency).toLocaleString()} ms, Agent ${Math.round(avgLlmLatency).toLocaleString()} ms`
+              : emptyDashboardCaption}
+          </Text>
+        </MetricCard>
+        <MetricCard
+          label="Failure rate"
+          valueLabel="Failed sessions"
+          description="Percentage of sessions that failed in the selected period."
           value={
             hasDashboard ? failureRate.toFixed(1) : DASHBOARD_UNAVAILABLE_VALUE
           }
           unit={hasDashboard ? '%' : undefined}
-          caption={
-            hasDashboard
-              ? `${failedConversations.toLocaleString()} failed of ${totalSessions.toLocaleString()} sessions`
-              : emptyDashboardCaption
-          }
           isLoading={loading}
-        />
+        >
+          <Text as="p" variant="label-01" className="text-muted">
+            {hasDashboard
+              ? `${failedConversations.toLocaleString()} failed of ${totalSessions.toLocaleString()} sessions`
+              : emptyDashboardCaption}
+          </Text>
+        </MetricCard>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -891,64 +910,6 @@ const DashboardWidget: FC<{
   </AnalyticsCard>
 );
 
-const KpiTile: FC<{
-  title: string;
-  label: string;
-  value: number | string;
-  unit?: string;
-  caption?: string;
-  action?: ReactNode;
-  isLoading?: boolean;
-}> = ({ title, label, value, unit, caption, action, isLoading = false }) => (
-  <AnalyticsCard
-    action={action}
-    contentClassName="flex flex-col justify-between"
-    className="h-[176px]"
-    density="compact"
-    title={title}
-  >
-    {isLoading ? (
-      <KpiTileSkeleton />
-    ) : (
-      <>
-        <div>
-          <Text as="p" className="truncate text-muted" variant="label-01">
-            {label}
-          </Text>
-          <div className="mt-2 flex items-baseline gap-1">
-            <Text className="tabular-nums text-foreground" variant="heading-06">
-              {typeof value === 'number' ? value.toLocaleString() : value}
-            </Text>
-            {unit && (
-              <Text className="text-muted" variant="body-01">
-                {unit}
-              </Text>
-            )}
-          </div>
-        </div>
-        {caption && (
-          <Text as="p" className="truncate text-muted" variant="label-01">
-            {caption}
-          </Text>
-        )}
-      </>
-    )}
-  </AnalyticsCard>
-);
-
-const KpiTileSkeleton = () => (
-  <>
-    <div>
-      <SkeletonText width="44%" className="!mb-0" />
-      <div className="mt-3 flex items-end gap-2">
-        <SkeletonText heading width="96px" className="!mb-0" />
-        <SkeletonPlaceholder className="!h-4 !w-8" />
-      </div>
-    </div>
-    <SkeletonText width="78%" className="!mb-0" />
-  </>
-);
-
 const DashboardWidgetSkeleton: FC<{
   variant: DashboardWidgetSkeletonVariant;
 }> = ({ variant }) => {
@@ -977,7 +938,7 @@ const DashboardWidgetSkeleton: FC<{
     return (
       <div className="flex h-full flex-col">
         <div className="flex h-[140px] items-center justify-center">
-          <SkeletonPlaceholder className="!h-[116px] !w-[116px] !rounded-full" />
+          <SkeletonPlaceholder className="!h-[116px] !w-[116px] app-radius-full" />
         </div>
         <div className="mt-4 space-y-2">
           {Array.from({ length: 4 }).map((_, index) => (
@@ -1258,7 +1219,7 @@ const LanguageContent: FC<{
               {item.percentage}%
             </Text>
           </Text>
-          <div className="h-2 bg-layer ">
+          <div className="h-2 bg-layer-accent">
             <div
               className="h-2"
               style={{

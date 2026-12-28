@@ -1,7 +1,7 @@
 import { EmptyState } from '@/app/components/ui/feedback';
-import { PageHeaderStickyToolbar } from '@/app/components/layout/page-header';
 import {
   Pagination,
+  Tag,
   typographyClassNames,
 } from '@/app/components/ui/primitives';
 import { Pause, Play, Search } from '@carbon/icons-react';
@@ -22,7 +22,6 @@ import {
   TableToolbar,
   TableToolbarContent,
   TableToolbarSearch,
-  Tag,
 } from '@/app/components/ui/primitives/carbon';
 import {
   ChangeEvent,
@@ -80,7 +79,7 @@ function MetadataTags({ values }: { values: Array<string | undefined> }) {
   return (
     <div className="flex flex-wrap gap-1">
       {visibleValues.map(value => (
-        <Tag key={value} size="sm" type="gray">
+        <Tag key={value} type="gray">
           {value}
         </Tag>
       ))}
@@ -189,7 +188,10 @@ export function VoiceCatalog(props: {
   };
 
   return (
-    <section aria-label="Voice catalog" className="flex flex-1 flex-col">
+    <section
+      aria-label="Voice catalog"
+      className="flex min-w-0 flex-1 flex-col"
+    >
       <DataTable rows={tableRows} headers={VOICE_TABLE_HEADERS}>
         {({
           rows,
@@ -200,28 +202,28 @@ export function VoiceCatalog(props: {
           getRowProps,
           getTableProps,
         }) => (
-          <TableContainer className="flex flex-1 flex-col">
-            <PageHeaderStickyToolbar>
-              <TableToolbar>
-                <TableToolbarContent>
-                  <TableToolbarSearch
-                    key={queryFromUrl}
-                    defaultValue={queryFromUrl}
-                    labelText="Search voices"
-                    placeholder="Search by voice, language, or use case"
-                    onChange={onSearch}
-                    onClear={() => onSearch('', '')}
-                  />
-                  {actions}
-                </TableToolbarContent>
-              </TableToolbar>
-            </PageHeaderStickyToolbar>
+          <TableContainer className="flex min-w-0 flex-1 flex-col">
+            <TableToolbar>
+              <TableToolbarContent>
+                <TableToolbarSearch
+                  persistent
+                  key={queryFromUrl}
+                  defaultValue={queryFromUrl}
+                  labelText="Search voices"
+                  placeholder="Search by voice, language, or use case"
+                  onChange={onSearch}
+                  onClear={() => onSearch('', '')}
+                />
+                {actions}
+              </TableToolbarContent>
+            </TableToolbar>
 
             {rows.length > 0 ? (
-              <div className="shrink-0 overflow-x-auto">
+              <div className="min-w-0 shrink-0">
                 <Table
                   {...getTableProps()}
                   aria-label="Provider voices"
+                  tabIndex={0}
                   className="w-full min-w-[64rem] table-fixed"
                   data-testid="voice-catalog-table"
                   size="md"
@@ -388,19 +390,23 @@ export function VoiceCatalog(props: {
             )}
 
             {filteredVoices.length > 0 && (
-              <Pagination
-                className="mt-auto shrink-0 border-t border-border-subtle"
-                id="voice-catalog-pagination"
-                totalItems={filteredVoices.length}
-                page={page}
-                pageSize={pageSize}
-                pageSizes={PAGE_SIZES}
-                onChange={next => {
-                  setPage(next.page);
-                  setPageSize(next.pageSize);
-                  stopPreview();
-                }}
-              />
+              <nav
+                aria-label="Voice Pagination"
+                className="sticky bottom-0 z-10 mt-auto shrink-0 bg-surface"
+              >
+                <Pagination
+                  id="voice-catalog-pagination"
+                  totalItems={filteredVoices.length}
+                  page={page}
+                  pageSize={pageSize}
+                  pageSizes={PAGE_SIZES}
+                  onChange={next => {
+                    setPage(next.page);
+                    setPageSize(next.pageSize);
+                    stopPreview();
+                  }}
+                />
+              </nav>
             )}
           </TableContainer>
         )}

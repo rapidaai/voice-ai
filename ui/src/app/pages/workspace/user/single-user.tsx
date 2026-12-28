@@ -1,7 +1,8 @@
+import { Tag } from '@/app/components/ui/primitives/tag';
 import { UserAvatar } from '@/app/components/ui/primitives';
 import { User } from '@rapidaai/react';
 import { toHumanReadableDate } from '@/utils/date';
-import { TableCell, Tag } from '@/app/components/ui/primitives/carbon';
+import { TableCell } from '@/app/components/ui/primitives/carbon';
 import { CarbonIconIndicator } from '@/app/components/ui/feedback';
 import { CopyButton } from '@/app/components/ui/primitives';
 
@@ -24,7 +25,7 @@ export function SingleUser({ user }: { user: User }) {
         <div className="flex items-center gap-2 min-w-0 max-w-[280px]">
           <span className="truncate">{user.getEmail()}</span>
           <div className="shrink-0" onClick={e => e.stopPropagation()}>
-            <CopyButton className="h-6 w-6">{user.getEmail()}</CopyButton>
+            <CopyButton>{user.getEmail()}</CopyButton>
           </div>
         </div>
       </TableCell>
@@ -32,7 +33,7 @@ export function SingleUser({ user }: { user: User }) {
         <div className="flex flex-wrap gap-1">
           {user.getOrganizationrolesList().length > 0
             ? user.getOrganizationrolesList().map(role => (
-                <Tag key={role.getRoledefinitionid()} type="gray" size="sm">
+                <Tag key={role.getRoledefinitionid()} type="gray">
                   {role.getName()}
                 </Tag>
               ))

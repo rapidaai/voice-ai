@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/rapidaai/api/web-api/config"
+	"github.com/rapidaai/pkg/authentication"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/pkg/connectors"
 	pkg_errors "github.com/rapidaai/pkg/errors"
@@ -158,9 +159,7 @@ func (wProjectApi *webProjectGRPCApi) GetAllProject(ctx context.Context, irReque
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
-
 	tenant := principal.Tenant()
-
 	cnt, prjs, err := wProjectApi.projectService.GetAll(ctx, principal,
 		tenant.OrganizationID, irRequest.GetCriterias(), irRequest.GetPaginate())
 	if err != nil {
@@ -170,7 +169,6 @@ func (wProjectApi *webProjectGRPCApi) GetAllProject(ctx context.Context, irReque
 			"Unable to get the projects, please try again in sometime.",
 		)
 	}
-
 	out := []*protos.Project{}
 	err = utils.Cast(prjs, &out)
 	if err != nil {
@@ -576,7 +574,7 @@ func (wProjectApi *webProjectGRPCApi) GetAllProjectCredential(c context.Context,
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
 	tenant := principal.Tenant()
-	if !validator.Between(tenant.OrganizationID, uint64(1), uint64(math.MaxInt64)) {
+	if err := principal.Require(authentication.RequireOrganization); err != nil {
 		return nil, status.Error(codes.PermissionDenied, "project API key listing permission denied")
 	}
 	if !validator.Between(irRequest.GetProjectId(), uint64(1), uint64(math.MaxInt64)) {
@@ -699,7 +697,7 @@ func (wProjectApi *webProjectGRPCApi) RevokeProjectCredential(c context.Context,
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
 	tenant := principal.Tenant()
-	if !validator.AllNonZero(tenant.OrganizationID, tenant.ProjectID) {
+	if err := principal.Require(authentication.RequireProject); err != nil {
 		return nil, status.Error(codes.PermissionDenied, "project API key revocation permission denied")
 	}
 	if !validator.Between(irRequest.GetProjectId(), uint64(1), uint64(math.MaxInt64)) {

@@ -151,7 +151,7 @@ describe('EndpointOverviewPage', () => {
       'data-resource-detail-header',
     );
     expect(screen.getByTestId('endpoint-page-header')).toHaveClass(
-      'h-12',
+      'min-h-12',
       'bg-shell',
     );
     expect(screen.getByText('Endpoints')).toHaveAttribute(
@@ -181,13 +181,19 @@ describe('EndpointOverviewPage', () => {
         ?.parentElement;
       expect(card).toHaveClass(
         'overflow-hidden',
-        'rounded-none',
+        'app-page-card',
         'border',
         'border-border-subtle',
         'bg-layer',
       );
       expect(card).not.toHaveClass('!rounded-none', '!bg-surface');
     }
+    expect(screen.getByRole('article', { name: 'Requests' })).toHaveTextContent(
+      'Selected date range',
+    );
+    expect(
+      screen.getByRole('article', { name: 'Reliability' }),
+    ).toHaveTextContent('Latest 3 requests');
     expect(screen.getAllByText('128')).toHaveLength(2);
     expect(screen.getByText('67')).toBeInTheDocument();
     expect(screen.getByText('140')).toBeInTheDocument();
@@ -237,6 +243,9 @@ describe('EndpointOverviewPage', () => {
     expect(
       await screen.findByText('Endpoint activity is unavailable'),
     ).toBeInTheDocument();
+    for (const name of ['Requests', 'Reliability', 'Latency', 'Usage']) {
+      expect(screen.getByRole('article', { name })).toHaveTextContent('--');
+    }
     await user.click(screen.getByRole('button', { name: 'Retry' }));
 
     await waitFor(() => expect(mockListEndpointLogs).toHaveBeenCalledTimes(2));

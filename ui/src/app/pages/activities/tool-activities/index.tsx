@@ -97,11 +97,6 @@ export function ListingPage() {
       >
         <Helmet title="Tool Logs" />
         <PageHeader
-          eyebrow={
-            <Text variant="label-01" className="text-primary">
-              Observability
-            </Text>
-          }
           title="Tool Logs"
           description="Monitor tool executions, inputs, outputs, latency, and failures across assistant sessions."
           contextualActions={
@@ -206,7 +201,7 @@ export function ListingPage() {
                       <TableCell
                         className={`${typographyClassNames['body-01']}`}
                       >
-                        <div className="flex items-center gap-0">
+                        <div className="app-button-group flex items-center gap-0">
                           <IconOnlyButton
                             kind="ghost"
                             size="md"

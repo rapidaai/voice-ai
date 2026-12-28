@@ -159,7 +159,7 @@ describe('VoiceCatalog', () => {
     expect(screen.getAllByLabelText('Preview unavailable')).toHaveLength(2);
   });
 
-  it('uses one Carbon toolbar for expandable search and page actions', async () => {
+  it('keeps search visible after blur and pagination at the bottom', async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter>
@@ -173,7 +173,7 @@ describe('VoiceCatalog', () => {
     const search = screen.getByRole('searchbox', { name: 'Search voices' });
     const action = screen.getByRole('button', { name: 'Add new credential' });
     const searchContainer = search.closest(
-      '.cds--toolbar-search-container-expandable',
+      '.cds--toolbar-search-container-persistent',
     );
     expect(search.closest('.cds--table-toolbar')).toBe(
       action.closest('.cds--table-toolbar'),
@@ -183,19 +183,21 @@ describe('VoiceCatalog', () => {
     ).not.toBeInTheDocument();
 
     expect(searchContainer).toHaveClass(
-      'cds--toolbar-search-container-expandable',
-    );
-    expect(searchContainer).not.toHaveClass(
-      'cds--toolbar-search-container-active',
+      'cds--toolbar-search-container-persistent',
     );
 
     await user.click(search);
-    expect(searchContainer).toHaveClass('cds--toolbar-search-container-active');
+    expect(searchContainer).toHaveClass(
+      'cds--toolbar-search-container-persistent',
+    );
 
     await user.tab();
-    expect(searchContainer).not.toHaveClass(
-      'cds--toolbar-search-container-active',
+    expect(searchContainer).toHaveClass(
+      'cds--toolbar-search-container-persistent',
     );
+    expect(
+      screen.getByRole('navigation', { name: 'Voice Pagination' }),
+    ).toHaveClass('sticky', 'bottom-0', 'mt-auto');
   });
 
   it('filters voice metadata from the URL and reports an empty result', async () => {

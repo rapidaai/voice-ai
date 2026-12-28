@@ -99,3 +99,21 @@ not rewrite the decision. Create and approve a new RFC for a material change, se
 | [0122](0122-trusted-internal-vault-credential-use.md) | Trusted Internal Vault Credential Use | Superseded |
 | [0123](0123-internal-runtime-provider-execution.md) | Internal Runtime Provider Execution | Accepted |
 | [0125](0125-vault-internal-and-privileged-access.md) | Vault Internal and Privileged Access | Accepted |
+| [0126](0126-organization-stripe-billing-apis.md) | Organization and Stripe Billing APIs | Accepted |
+| [0127](0127-billing-proto-contract-alignment.md) | Billing Proto Contract Alignment | Accepted |
+| [0128](0128-remove-unused-billing-contracts.md) | Remove Unused Billing Contracts | Accepted |
+| [0129](0129-remove-organization-creation-idempotency.md) | Remove Organization Creation Idempotency | Accepted |
+| [0130](0130-simplify-organization-audit-events.md) | Simplify Organization Audit Events | Accepted |
+| [0131](0131-deployment-payment-provider-selection.md) | Deployment Payment Provider Selection | Accepted |
+| [0132](0132-payment-provider-contracts.md) | Payment Provider Contracts | Accepted |
+| [0133](0133-billing-actor-audit-alignment.md) | Billing Actor Audit Alignment | Accepted |
+| [0134](0134-organization-owned-billing-contact.md) | Organization-Owned Billing Contact | Accepted |
+| [0135](0135-billing-controller-validation.md) | Billing Controller Validation | Accepted |
+| [0136](0136-billing-request-lifecycle.md) | Billing Request Lifecycle | Accepted |
+| [0137](0137-principal-requirements.md) | Principal Requirements | Accepted |
+| [0138](0138-api-principal-requirements.md) | API Principal Requirements | Accepted |
+| [0139](0139-flat-organization-audit-migration.md) | Flat Organization Audit Migration | Accepted |
+| [0140](0140-flat-billing-migrations.md) | Flat Billing Migrations | Accepted |
+| [0141](0141-launch-catalog-seeding-only.md) | Launch Catalog Seeding Only | Accepted |
+| [0142](0142-disabled-organization-usage-summary-policy.md) | Disabled Organization Usage Summary Policy | Accepted |
+| [0143](0143-organization-usage-summary-activation.md) | Organization Usage Summary Activation | Accepted |

@@ -147,7 +147,7 @@ export function CreateKnowledgeStructureDocumentPage() {
 
         {/* Actions */}
         <div className="flex items-center justify-between">
-          <ErrorMessage message={errorMessage} className="rounded-none!" />
+          <ErrorMessage message={errorMessage} className="app-radius-none" />
           <ButtonSet className="!w-full [&>button]:!flex-1 [&>button]:!max-w-none ml-auto">
             <SecondaryButton size="lg" onClick={() => goBack()}>
               Cancel

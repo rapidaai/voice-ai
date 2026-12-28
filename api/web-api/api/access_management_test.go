@@ -583,6 +583,33 @@ func TestAccessManagementMapsAuthenticationAndDomainErrors(t *testing.T) {
 	require.EqualValues(t, pkg_errors.AccessManagementInvalidPagination.Code, permissions.GetError().GetErrorCode())
 }
 
+func TestAccessManagementRequiresOrganizationBeforeService(t *testing.T) {
+	ctx, err := middleware_authentication.ContextWithPrincipal(context.Background(), onboardingAuthentication(t, 11, 0))
+	require.NoError(t, err)
+	api := &accessManagementGRPC{}
+	for _, test := range []struct {
+		name string
+		call func() error
+	}{
+		{"ListPermissions", func() error { _, err := api.ListPermissions(ctx, &protos.ListPermissionsRequest{}); return err }},
+		{"ListRoles", func() error { _, err := api.ListRoles(ctx, &protos.ListRolesRequest{}); return err }},
+		{"GetRole", func() error { _, err := api.GetRole(ctx, &protos.GetRoleRequest{}); return err }},
+		{"CreateCustomRole", func() error { _, err := api.CreateCustomRole(ctx, &protos.CreateCustomRoleRequest{}); return err }},
+		{"UpdateCustomRole", func() error { _, err := api.UpdateCustomRole(ctx, &protos.UpdateCustomRoleRequest{}); return err }},
+		{"ReduceCustomRolePermissions", func() error {
+			_, err := api.ReduceCustomRolePermissions(ctx, &protos.ReduceCustomRolePermissionsRequest{})
+			return err
+		}},
+		{"ArchiveCustomRole", func() error { _, err := api.ArchiveCustomRole(ctx, &protos.ArchiveCustomRoleRequest{}); return err }},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := test.call()
+			require.Equal(t, codes.PermissionDenied, status.Code(err))
+			require.Equal(t, "organization context is required", status.Convert(err).Message())
+		})
+	}
+}
+
 func TestAccessManagementGetRoleReturnsDomainEnvelope(t *testing.T) {
 	api := &accessManagementGRPC{service: &fakeAccessManagementService{err: pkg_errors.AccessManagementRoleNotFoundError{}}}
 	response, err := api.GetRole(accessManagementContext("request-domain"), &protos.GetRoleRequest{RoleDefinitionId: 201})

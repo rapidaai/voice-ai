@@ -21,7 +21,7 @@ export function ProjectUserGroupAvatar({
     >
       {members.map((member, index) => (
         <li key={`${member.name}-${index}`}>
-          <div className="block rounded-full border border-border-subtle hover:border-border-strong">
+          <div className="block app-radius-full border border-border-subtle hover:border-border-strong">
             <UserAvatar
               aria-label={member.name.trim() || 'User'}
               name={member.name.trim()}

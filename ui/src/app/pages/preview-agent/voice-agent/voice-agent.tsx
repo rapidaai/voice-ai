@@ -1031,8 +1031,8 @@ const ConfigRowsSkeleton: FC<{ rowCount: number }> = ({ rowCount }) => (
         key={idx}
         className="grid grid-cols-[12rem_minmax(0,1fr)] gap-x-4 border-t border-border-subtle/80 py-2.5 first:border-t-0"
       >
-        <div className="h-4 w-24 rounded bg-layer " />
-        <div className="ml-auto h-4 w-36 rounded bg-layer " />
+        <div className="h-4 w-24 app-radius-control bg-layer " />
+        <div className="ml-auto h-4 w-36 app-radius-control bg-layer " />
       </div>
     ))}
   </div>
@@ -1095,7 +1095,7 @@ export const MetricCard: FC<{ label: string; value: string }> = ({
   label,
   value,
 }) => (
-  <div className="min-w-0 border border-border-subtle bg-layer px-3 py-2.5 ">
+  <div className="app-card min-w-0 border border-border-subtle bg-layer px-3 py-2.5 ">
     <span
       className={`${typographyClassNames['label-01']} block truncate uppercase text-muted`}
     >

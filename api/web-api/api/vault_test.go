@@ -111,3 +111,31 @@ func TestCreateProviderCredentialPassesValidatedRequestToService(t *testing.T) {
 	require.Equal(t, "openai", response.GetData().GetProvider())
 	require.Equal(t, "OpenAI", response.GetData().GetName())
 }
+
+func TestVaultControllersRequireProjectBeforeService(t *testing.T) {
+	ctx, err := middleware_authentication.ContextWithPrincipal(context.Background(), onboardingAuthentication(t, 11, 21))
+	require.NoError(t, err)
+	api := &webVaultGRPCApi{}
+	for _, test := range []struct {
+		name string
+		call func() error
+	}{
+		{"CreateProviderCredential", func() error {
+			_, err := api.CreateProviderCredential(ctx, &protos.CreateProviderCredentialRequest{})
+			return err
+		}},
+		{"DeleteCredential", func() error { _, err := api.DeleteCredential(ctx, &protos.DeleteCredentialRequest{}); return err }},
+		{"GetAllOrganizationCredential", func() error {
+			_, err := api.GetAllOrganizationCredential(ctx, &protos.GetAllOrganizationCredentialRequest{})
+			return err
+		}},
+		{"GetOauth2Credential", func() error { _, err := api.GetOauth2Credential(ctx, &protos.GetCredentialRequest{}); return err }},
+		{"GetCredential", func() error { _, err := api.GetCredential(ctx, &protos.GetCredentialRequest{}); return err }},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := test.call()
+			require.Equal(t, codes.PermissionDenied, status.Code(err))
+			require.Equal(t, "project context is required", status.Convert(err).Message())
+		})
+	}
+}

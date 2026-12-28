@@ -8,7 +8,7 @@ const {
   InviteUserToOrganization,
   InviteUserToOrganizationRequest,
   ProjectRoleAssignment,
-  UpdateBillingInformationRequest,
+  UpdateOrganizationRequest,
   UpdateUserOrganizationRole,
   UpdateUserOrganizationRoleRequest,
   WithAuthContext,
@@ -113,11 +113,13 @@ async function main() {
       GetAllUser(connection, 1, 50, [], callback, restrictedAuth),
     ),
   );
-  const billingRequest = new UpdateBillingInformationRequest();
-  await expectTransportError("restricted billing information update", 7, () =>
+  const organizationRequest = new UpdateOrganizationRequest();
+  organizationRequest.setOrganizationid(organizationId);
+  organizationRequest.setOrganizationname("Permission check");
+  await expectTransportError("restricted organization update", 7, () =>
     call((callback) =>
-      connection.organizationClient.updateBillingInformation(
-        billingRequest,
+      connection.organizationClient.updateOrganization(
+        organizationRequest,
         WithAuthContext(restrictedAuth),
         callback,
       ),

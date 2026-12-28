@@ -77,11 +77,11 @@ export function DateFilter({ onApply, onReset, className }: DateFilterProps) {
                 />
               </CarbonDatePicker>
             </div>
-            <div className="flex border-t border-border-subtle ">
+            <div className="app-button-toolbar flex border-t border-border-subtle ">
               <Button
                 size="md"
                 kind="secondary"
-                className="!flex-1 !max-w-none !rounded-none"
+                className="!flex-1 !max-w-none"
                 onClick={handleReset}
               >
                 Reset
@@ -89,7 +89,7 @@ export function DateFilter({ onApply, onReset, className }: DateFilterProps) {
               <Button
                 size="md"
                 kind="primary"
-                className="!flex-1 !max-w-none !rounded-none"
+                className="!flex-1 !max-w-none"
                 onClick={handleApply}
               >
                 Apply

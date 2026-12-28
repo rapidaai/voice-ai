@@ -99,7 +99,7 @@ const SingleAssistant: FC<{ assistant: Assistant }> = ({ assistant }) => {
       </TableCell>
 
       <TableCell>
-        <div className="flex items-center gap-0">
+        <div className="app-button-group flex items-center gap-0">
           <IconOnlyButton
             kind="ghost"
             size="md"

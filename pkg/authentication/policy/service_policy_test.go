@@ -47,6 +47,55 @@ func TestAuthorizationPolicyConstructorsOwnTheirDeployable(t *testing.T) {
 	}
 }
 
+func TestWebUsageSummaryRequiresOrganizationBillingReader(t *testing.T) {
+	servicePolicy, err := NewWebAuthorizationPolicy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal, err := authentication.NewDirectPrincipal(
+		authentication.Identity{Type: authentication.IdentityUser, ID: 1},
+		authentication.Tenant{OrganizationID: 10},
+		authentication.Proof{
+			Method:    authentication.AuthenticationUserSession,
+			Reference: authentication.ProofReference{Type: authentication.ProofReferenceUserSession, Value: "usage-policy-session"},
+		},
+		[]authentication.PermissionKey{"organization.billing.read"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	routeAuthorizer := authorizer.RouteAuthorizer{}
+	// The existing usage list stays available to an organization billing reader.
+	listPolicy, exists := servicePolicy.GRPCPolicy("/billing_api.ProductUsageService/GetOrganizationUsages")
+	if !exists || routeAuthorizer.Authorize(&principal, listPolicy) != nil {
+		t.Fatal("organization usage list no longer permits its billing reader")
+	}
+	summaryPolicy, exists := servicePolicy.GRPCPolicy("/billing_api.ProductUsageService/GetOrganizationUsageSummary")
+	if !exists {
+		t.Fatal("organization usage summary has no explicit route policy")
+	}
+	if err := routeAuthorizer.Authorize(&principal, summaryPolicy); err != nil {
+		t.Fatalf("organization billing reader rejected: %v", err)
+	}
+	withoutPermission, err := authentication.NewDirectPrincipal(principal.Subject(), principal.Tenant(), principal.Proof(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Organization permissions cannot exist without a selected organization.
+	if _, err := authentication.NewDirectPrincipal(principal.Subject(), authentication.Tenant{}, principal.Proof(), []authentication.PermissionKey{"organization.billing.read"}); err == nil {
+		t.Fatal("principal accepted organization billing authority without an organization")
+	}
+	withoutOrganization, err := authentication.NewDirectPrincipal(principal.Subject(), authentication.Tenant{}, principal.Proof(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, caller := range []*authentication.Principal{nil, &withoutPermission, &withoutOrganization} {
+		if err := routeAuthorizer.Authorize(caller, summaryPolicy); err == nil {
+			t.Fatal("usage summary admitted a caller without organization billing authority")
+		}
+	}
+}
+
 func TestServicePolicyReturnsDetachedState(t *testing.T) {
 	source := []byte(`version: 1
 deployable: snapshot-test

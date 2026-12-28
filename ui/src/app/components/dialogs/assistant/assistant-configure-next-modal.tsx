@@ -111,7 +111,7 @@ export function ConfigureAssistantNextDialog({
             return (
               <ClickableTile
                 key={option.title}
-                className="!rounded-none !p-4 !flex !flex-col"
+                className="!p-4 !flex !flex-col"
                 onClick={option.onClick}
               >
                 <Icon size={24} className="text-muted mb-3" />
@@ -137,7 +137,7 @@ export function ConfigureAssistantNextDialog({
             return (
               <ClickableTile
                 key={option.title}
-                className="!rounded-none !p-4 !flex !flex-row !items-center !gap-4"
+                className="!p-4 !flex !flex-row !items-center !gap-4"
                 onClick={option.onClick}
               >
                 <Icon size={24} className="text-muted shrink-0" />

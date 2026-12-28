@@ -6,8 +6,9 @@ import {
   type KeyboardEventHandler,
   type RefObject,
 } from 'react';
-import { ChevronLeft, ChevronRight, Close, Search } from '@carbon/icons-react';
+import { ChevronLeft, ChevronRight, Search } from '@carbon/icons-react';
 import { Button, Checkbox, FormLabel, Select, SelectItem } from '@carbon/react';
+import { EditableTag } from '@/app/components/ui/primitives/tag';
 import {
   DEFAULT_QUERY_SEARCH_LABELS,
   MONTH_NAMES,
@@ -593,7 +594,10 @@ const FilterPill = ({
   const displayValue = formatFilterDisplayValue(field, value, dateTimeMode);
 
   return (
-    <span className="relative inline-flex w-fit shrink-0 items-center gap-2 border border-border-subtle bg-layer px-2 py-1 font-mono text-sm ">
+    <EditableTag
+      removeLabel={`Remove ${field.text} filter`}
+      onRemove={onRemove}
+    >
       <KeyPicker
         fields={fields}
         selectedField={field}
@@ -632,15 +636,7 @@ const FilterPill = ({
           {displayValue}
         </button>
       )}
-      <button
-        type="button"
-        aria-label={`Remove ${field.text} filter`}
-        className="ml-1 flex h-4 w-4 cursor-pointer items-center justify-center text-muted hover:text-foreground "
-        onClick={onRemove}
-      >
-        <Close className="h-3.5 w-3.5" />
-      </button>
-    </span>
+    </EditableTag>
   );
 };
 
@@ -990,13 +986,12 @@ export const QuerySearch = ({
     >
       <div
         className={[
-          'flex h-12 min-w-0 items-center gap-2 border-0 border-b border-border-subtle bg-transparent px-3 text-sm text-foreground transition-colors hover:bg-field',
-          isOpen
-            ? 'bg-field outline outline-2 -outline-offset-2 outline-primary'
-            : '',
+          'flex h-12 min-w-0 items-center gap-2 border-0 border-b border-border-subtle px-4 text-sm text-foreground transition-colors hover:bg-field-hover',
+          hasSearchValue ? 'bg-field-hover' : 'bg-field',
+          isOpen ? 'outline outline-2 -outline-offset-2 outline-primary' : '',
         ].join(' ')}
       >
-        <Search className="h-4 w-4 shrink-0 text-muted" />
+        <Search className="mr-2 h-4 w-4 shrink-0 text-icon-secondary" />
         {chipTokens.map((chip, index) => {
           const chipField = getFieldByKey(fields, chip.key);
           if (!chipField) return null;
@@ -1069,7 +1064,7 @@ export const QuerySearch = ({
         ) : (
           <input
             ref={inputRef}
-            className="min-w-[180px] flex-1 bg-transparent font-mono text-sm outline-none placeholder:font-sans placeholder:text-muted"
+            className="min-w-0 flex-1 bg-transparent font-sans text-sm leading-[1.125rem] outline-none placeholder:text-placeholder"
             placeholder={hasSearchValue ? '' : placeholder}
             value={draftValue}
             onBlur={closeWhenFocusLeaves}

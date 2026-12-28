@@ -53,7 +53,7 @@ function buildUserListResponse(itemCount = 1) {
   return Buffer.from(response.serializeBinary());
 }
 
-test('organization users keep table controls sticky through long results', async ({
+test('organization users keep pagination visible while long results scroll', async ({
   page,
 }) => {
   await page.setViewportSize(viewport);
@@ -66,6 +66,13 @@ test('organization users keep table controls sticky through long results', async
 
   await expect(page.getByText('User 25', { exact: true })).toBeVisible();
   const pageScroll = page.locator('[data-page-scroll]');
+  const pagination = page.getByRole('navigation', { name: 'User Pagination' });
+  await expect(pagination).toHaveCSS('position', 'sticky');
+  const initialPaginationBox = await pagination.boundingBox();
+  expect(initialPaginationBox.y + initialPaginationBox.height).toBeCloseTo(
+    viewport.height,
+    0,
+  );
   await pageScroll.evaluate(element => {
     element.scrollTop = element.scrollHeight;
   });
@@ -79,16 +86,26 @@ test('organization users keep table controls sticky through long results', async
   );
   expect(scrollPosition.scrollTop).toBeGreaterThan(0);
 
-  const toolbar = page.locator('[data-page-header-sticky-toolbar]');
-  await expect(toolbar).toBeVisible();
-  await expect
-    .poll(async () => {
-      const pageScrollBox = await pageScroll.boundingBox();
-      const toolbarBox = await toolbar.boundingBox();
-      if (!pageScrollBox || !toolbarBox) return Number.MAX_SAFE_INTEGER;
-      return Math.abs(toolbarBox.y - (pageScrollBox.y + 40));
-    })
-    .toBeLessThanOrEqual(1);
+  const pageScrollBox = await pageScroll.boundingBox();
+  const toolbarBox = await page.locator('.cds--table-toolbar').boundingBox();
+  expect(toolbarBox.y + toolbarBox.height).toBeLessThan(pageScrollBox.y);
+  const tableRegion = page.getByRole('region', { name: 'Users Table' });
+  expect(
+    await tableRegion.evaluate(
+      element => element.scrollHeight - element.clientHeight,
+    ),
+  ).toBeLessThanOrEqual(1);
+  const paginationBox = await page
+    .getByRole('navigation', { name: 'User Pagination' })
+    .boundingBox();
+  // Scroll offsets use whole pixels; layout bounds can contain half pixels.
+  expect(
+    Math.abs(
+      paginationBox.y +
+        paginationBox.height -
+        (pageScrollBox.y + pageScrollBox.height),
+    ),
+  ).toBeLessThanOrEqual(1);
 });
 
 test('organization users show assigned roles and multi-role management', async ({
@@ -104,14 +121,9 @@ test('organization users show assigned roles and multi-role management', async (
   await expect(
     page.getByText('Organization Member', { exact: true }),
   ).toBeVisible();
-  await page.locator('.cds--table-column-radio label').click();
-  const batchActions = page.locator('.cds--batch-actions');
-  await expect(
-    batchActions.getByRole('button', { name: 'Manage roles' }),
-  ).toBeVisible();
-  await expect(
-    batchActions.getByRole('button', { name: 'Make admin' }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit User' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Make admin' })).toHaveCount(0);
 });
 
 test('organization users do not send project context when no project is selected', async ({
@@ -153,7 +165,7 @@ for (const colorMode of ['light', 'dark']) {
     );
   });
 
-  test(`organization users table and batch actions in ${colorMode} mode`, async ({
+  test(`organization users table and row actions in ${colorMode} mode`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
@@ -169,14 +181,29 @@ for (const colorMode of ['light', 'dark']) {
     await expect(
       page.getByPlaceholder('Search for name, email, role, status'),
     ).toBeVisible();
-    const pagination = page.locator('.cds--pagination');
-    await expect(pagination).toHaveClass(/sticky/);
-    await expect(pagination).toHaveClass(/bottom-0/);
-    const paginationBox = await pagination.boundingBox();
+    const pagination = page.getByRole('navigation', {
+      name: 'User Pagination',
+    });
+    await expect(pagination).toHaveCSS('position', 'sticky');
+    const paginationBox = await page
+      .getByRole('navigation', { name: 'User Pagination' })
+      .boundingBox();
     expect(paginationBox).not.toBeNull();
     expect(
       Math.abs(viewport.height - (paginationBox.y + paginationBox.height)),
     ).toBeLessThanOrEqual(1);
+    const headerBox = await page
+      .locator('[data-page-header-content]')
+      .boundingBox();
+    const dividerBox = await page.getByRole('separator').boundingBox();
+    const toolbarBox = await page.locator('.cds--table-toolbar').boundingBox();
+    expect(headerBox.width).toBeLessThanOrEqual(1200);
+    expect(toolbarBox.x).toBeCloseTo(headerBox.x + 32, 0);
+    expect(toolbarBox.width).toBeCloseTo(headerBox.width - 64, 0);
+    expect(dividerBox.x).toBeCloseTo(toolbarBox.x, 0);
+    expect(dividerBox.width).toBeCloseTo(toolbarBox.width, 0);
+    expect(paginationBox.x).toBeCloseTo(toolbarBox.x, 0);
+    expect(paginationBox.width).toBeCloseTo(toolbarBox.width, 0);
     await checkA11y(page, journey);
 
     await expect(page).toHaveScreenshot(
@@ -184,22 +211,64 @@ for (const colorMode of ['light', 'dark']) {
       { fullPage: true, maxDiffPixelRatio: 0.01 },
     );
 
-    await page.locator('.cds--table-column-radio label').click();
-    const batchActions = page.locator('.cds--batch-actions');
-    await expect(batchActions).toContainText('1 item selected');
+    await expect(page.getByRole('radio')).toHaveCount(0);
     await expect(
-      batchActions.getByRole('button', { name: 'Invite to project' }),
+      page.getByRole('button', {
+        name: 'Edit User',
+      }),
     ).toBeVisible();
+    const actions = page.getByRole('button', {
+      name: 'Actions',
+    });
+    await actions.click();
     await expect(
-      batchActions.getByRole('button', { name: 'Manage roles' }),
+      page.getByRole('menuitem', { name: 'Invite to project' }),
     ).toBeVisible();
-    await expect(
-      batchActions.getByRole('button', { name: 'Delete' }),
-    ).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeVisible();
 
     await expect(page).toHaveScreenshot(
-      ['organization', 'users', 'batch-actions', `lg-${colorMode}.png`],
+      ['organization', 'users', 'row-actions', `lg-${colorMode}.png`],
       { fullPage: true, maxDiffPixelRatio: 0.01 },
     );
   });
 }
+
+test('user row actions stay visible while the table scrolls horizontally', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await authenticatePage(page);
+  await page.route(USER_LIST_PATH, route =>
+    fulfillGrpcWeb(route, buildUserListResponse()),
+  );
+  await page.goto(usersPath);
+
+  const actions = page.getByRole('button', {
+    name: 'Actions',
+  });
+  await expect(actions).toBeVisible();
+  const initialBox = await actions.boundingBox();
+  const scroller = page
+    .getByRole('region', { name: 'Users Table' })
+    .locator('.cds--data-table-content');
+  await page.getByRole('table', { name: 'Users', exact: true }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect
+    .poll(() => scroller.evaluate(element => element.scrollLeft))
+    .toBeGreaterThan(0);
+  await scroller.evaluate(element => {
+    element.scrollLeft = element.scrollWidth;
+  });
+  const scrolledBox = await actions.boundingBox();
+  expect(scrolledBox.x).toBeCloseTo(initialBox.x, 0);
+  expect(scrolledBox.x + scrolledBox.width).toBeLessThanOrEqual(390);
+  await expect(page.getByRole('button', { name: 'Edit User' })).toBeVisible();
+  await actions.click();
+  await page.getByRole('menuitem', { name: 'Remove' }).click();
+  await expect(page.getByRole('dialog')).toContainText('user-1@example.test');
+  await expect(
+    page.getByRole('button', { name: 'Remove user', exact: true }),
+  ).toBeDisabled();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(actions).toBeFocused();
+});

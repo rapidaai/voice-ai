@@ -25,6 +25,7 @@ func WebApiRoute(
 	apiv1 := E.Group("/v1")
 	apiv1.POST("/auth/authenticate/", webApi.NewAuthRPC(Cfg, &Cfg.OAuthConfig, Logger, Postgres).Authenticate)
 	apiv1.POST("/auth/register-user/", webApi.NewAuthRPC(Cfg, &Cfg.OAuthConfig, Logger, Postgres).RegisterUser)
+	apiv1.POST("/billing/:provider/webhook/", webApi.NewBillingWebhook(Cfg, Logger, Postgres).Receive)
 
 	//
 	apiOauth := E.Group("/oauth")
@@ -55,6 +56,7 @@ func WebApiRoute(
 	protos.RegisterConnectServiceServer(S, webApi.NewConnectGRPC(Cfg, &Cfg.OAuthConfig, Logger, Postgres))
 	protos.RegisterNotificationServiceServer(S, webApi.NewNotificationGRPC(Cfg, Logger, Postgres, Redis))
 	protos.RegisterProductUsageServiceServer(S, webApi.NewProductUsageGRPC(Logger, Postgres))
+	protos.RegisterBillingServiceServer(S, webApi.NewBillingGRPC(Logger, Postgres))
 	protos.RegisterAccessManagementServiceServer(S, webApi.NewAccessManagementGRPC(Logger, Postgres))
 	protos.RegisterDashboardServiceServer(S, webApi.NewDashboardGRPC(Cfg, Logger, Postgres, Redis))
 }

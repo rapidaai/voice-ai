@@ -85,7 +85,7 @@ export function ForgotPasswordPage() {
         onSubmit={handleSubmit(onForgotPassword)}
       >
         <div
-          className="mx-6 flex flex-col sm:mx-8"
+          className="app-fluid-input-group mx-6 flex flex-col sm:mx-8"
           data-testid="forgot-password-input-stack"
         >
           <FluidTextInput

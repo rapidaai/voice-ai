@@ -56,6 +56,7 @@
       "--cds-chat-prompt-background",
       "--cds-field",
       "--cds-field-01",
+      "--cds-field-hover-01",
       "--cds-icon-disabled",
       "--cds-icon-primary",
       "--cds-icon-secondary",

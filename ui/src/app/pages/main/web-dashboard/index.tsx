@@ -1,7 +1,6 @@
 import {
   ArrowRight,
   CheckmarkFilled,
-  Information,
   Renew,
   WarningAltFilled,
 } from '@carbon/icons-react';
@@ -26,9 +25,6 @@ import {
   TableHeader,
   TableRow,
   Tag,
-  Toggletip,
-  ToggletipButton,
-  ToggletipContent,
 } from '@/app/components/ui/primitives/carbon';
 import {
   Alignments,
@@ -62,6 +58,7 @@ import {
   type ReactNode,
 } from 'react';
 import { EmptyState } from '@/app/components/ui/feedback';
+import { MetricCard } from '@/app/components/ui/composites/metric-card';
 import { PageHeader } from '@/app/components/layout/page-header';
 import {
   pageCardSurfaceClassName,
@@ -83,15 +80,6 @@ type DashboardRange = '30d' | '7d' | '24h';
 
 const healthSummaryItemClassName =
   'grid min-h-[106px] grid-cols-[24px_minmax(0,1fr)_minmax(4rem,auto)] items-center gap-x-4 py-5';
-
-type DashboardMetric = {
-  label: string;
-  description: string;
-  value: string;
-  unit?: string;
-  comparison: string;
-  comparisonTone?: 'danger';
-};
 
 type DashboardBreakdown = {
   label: string;
@@ -426,66 +414,6 @@ function DashboardNoActivity({
         />
       )}
     </section>
-  );
-}
-
-function MetricCard({ metric }: { metric: DashboardMetric }) {
-  return (
-    <article
-      data-dashboard-kpi
-      className={cn(pageCardSurfaceClassName, 'flex min-h-[156px] flex-col')}
-    >
-      <header
-        data-dashboard-kpi-header
-        className="flex h-10 shrink-0 items-center justify-between border-b border-border-subtle px-4"
-      >
-        <Text
-          as="h2"
-          variant="heading-compact-01"
-          className="truncate text-foreground"
-        >
-          {metric.label}
-        </Text>
-        <Toggletip align="bottom-end" autoAlign>
-          <ToggletipButton label={`${metric.label} information`}>
-            <Information aria-hidden="true" className="text-muted" size={16} />
-          </ToggletipButton>
-          <ToggletipContent>
-            <Text as="p" variant="body-compact-01">
-              {metric.description}
-            </Text>
-          </ToggletipContent>
-        </Toggletip>
-      </header>
-      <div
-        data-dashboard-kpi-body
-        className="flex min-h-[116px] flex-1 flex-col justify-between p-4"
-      >
-        <Text
-          as="p"
-          variant="heading-05"
-          className="tabular-nums text-foreground"
-        >
-          {metric.value}
-          {metric.unit && (
-            <Text variant="body-compact-02" className="ml-1 text-muted">
-              {metric.unit}
-            </Text>
-          )}
-        </Text>
-        <Text
-          as="p"
-          variant="label-01"
-          className={
-            metric.comparisonTone === 'danger'
-              ? 'text-support-error'
-              : 'text-muted'
-          }
-        >
-          {metric.comparison}
-        </Text>
-      </div>
-    </article>
   );
 }
 
@@ -1006,13 +934,13 @@ function DashboardLoading() {
             aria-hidden="true"
           >
             <div
-              data-dashboard-kpi-header
+              data-metric-card-header
               className="flex h-10 shrink-0 items-center border-b border-border-subtle px-4"
             >
               <SkeletonText className="!mb-0" width="45%" />
             </div>
             <div
-              data-dashboard-kpi-body
+              data-metric-card-body
               className="flex min-h-[116px] flex-1 flex-col justify-between p-4"
             >
               <SkeletonText className="!mb-0" width="70%" heading />
@@ -1298,14 +1226,8 @@ export const HomePage = () => {
     >
       <div data-dashboard-content className="flex min-h-full flex-col">
         <PageHeader
-          className="bg-surface"
+          className="border-b-0"
           contentClassName={pageContentBoundaryClassName}
-          showDivider={false}
-          eyebrow={
-            <Text variant="label-01" className="text-primary">
-              Dashboard
-            </Text>
-          }
           title="Workspace Overview"
           description="Monitor workspace performance, conversation activity, assistant health, and component usage across the selected time range."
           contextualActions={
@@ -1382,7 +1304,25 @@ export const HomePage = () => {
                         className="col-span-full grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4"
                       >
                         {metrics.map(metric => (
-                          <MetricCard key={metric.label} metric={metric} />
+                          <MetricCard
+                            key={metric.label}
+                            label={metric.label}
+                            description={metric.description}
+                            value={metric.value}
+                            unit={metric.unit}
+                          >
+                            <Text
+                              as="p"
+                              variant="label-01"
+                              className={
+                                metric.comparisonTone === 'danger'
+                                  ? 'text-support-error'
+                                  : 'text-muted'
+                              }
+                            >
+                              {metric.comparison}
+                            </Text>
+                          </MetricCard>
                         ))}
                       </div>
 

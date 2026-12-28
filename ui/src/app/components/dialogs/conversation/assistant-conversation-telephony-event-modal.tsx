@@ -34,7 +34,7 @@ function TelephonyEventSummaryCard({
   value,
 }: TelephonyEventSummaryCardProps) {
   return (
-    <div className="border border-border-subtle bg-layer p-3">
+    <div className="app-card border border-border-subtle bg-layer p-3">
       <p className="mb-1 text-xs/6 font-medium uppercase text-muted">{label}</p>
       <p className="text-lg font-medium capitalize text-foreground">
         {value ?? 'N/A'}

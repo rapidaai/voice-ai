@@ -52,6 +52,32 @@ func TestInitInitializesRapidaClient(t *testing.T) {
 	app.Close(context.Background())
 }
 
+func TestInitKeepsBillingOutOfApplicationStartup(t *testing.T) {
+	logger, err := commons.NewApplicationLogger(commons.EnableConsole(true), commons.EnableFile(false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := AppRunner{
+		Cfg: &web_config.WebAppConfig{AppConfig: app_config.AppConfig{
+			Web:         app_config.ServiceHostConfig{Host: "passthrough:///web-api"},
+			Integration: app_config.ServiceHostConfig{Host: "passthrough:///integration-api"},
+			Endpoint:    app_config.ServiceHostConfig{Host: "passthrough:///endpoint-api"},
+			Assistant:   app_config.ServiceHostConfig{Host: "passthrough:///assistant-api"},
+			Document:    app_config.ServiceHostConfig{Host: "http://document-api"},
+		}, BillingConfig: &web_config.BillingConfig{Provider: "stripe"}},
+		Logger: logger,
+	}
+	// Incomplete billing configuration has no effect on application startup.
+	if err := app.Init(context.Background()); err != nil {
+		t.Fatalf("billing configuration blocked local services: %v", err)
+	}
+	defer app.Close(context.Background())
+	if app.Clients == nil {
+		t.Fatal("local services were not initialized")
+	}
+
+}
+
 func TestCORSAllowsAuthenticationSelectionHeaders(t *testing.T) {
 	logger, err := commons.NewApplicationLogger(commons.Level("error"), commons.Name("cors-test"))
 	if err != nil {

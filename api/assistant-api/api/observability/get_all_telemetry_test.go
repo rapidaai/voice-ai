@@ -1,12 +1,19 @@
 package observability_api
 
 import (
+	"context"
+	"errors"
 	"reflect"
 	"strconv"
 	"testing"
 
 	"github.com/rapidaai/pkg/authentication"
+	"github.com/rapidaai/pkg/connectors"
+	pkg_errors "github.com/rapidaai/pkg/errors"
+	middleware_authentication "github.com/rapidaai/pkg/middlewares/authentication"
 	"github.com/rapidaai/protos"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 func mustTelemetryQueryParts(t *testing.T, organizationID, projectID uint64) telemetryQueryParts {
@@ -33,6 +40,97 @@ func telemetryCriteria(key string, value string) *protos.Criteria {
 
 func telemetryCriteriaWithLogic(key string, value string, logic string) *protos.Criteria {
 	return &protos.Criteria{Key: key, Value: value, Logic: logic}
+}
+
+func TestTelemetryQueryPartsRetainsInvalidPrincipalError(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		tenant    authentication.Tenant
+		delegated bool
+	}{
+		{name: "unconstructed principal"},
+		{name: "tenantless user"},
+		{name: "projectless user", tenant: authentication.Tenant{OrganizationID: 7}},
+		{name: "projectless delegated user", tenant: authentication.Tenant{OrganizationID: 7}, delegated: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var principal authentication.Principal
+			var err error
+			if test.name != "unconstructed principal" {
+				subject := authentication.Identity{Type: authentication.IdentityUser, ID: 3}
+				if test.delegated {
+					principal, err = authentication.NewDelegatedPrincipal(subject, authentication.ServiceActor{ID: 9, Issuer: "workflow-api"}, test.tenant,
+						authentication.Proof{Method: authentication.AuthenticationServiceAssertion, Audience: authentication.AudienceRapidaInternal, Reference: authentication.ProofReference{Type: authentication.ProofReferenceSigningKey, Value: "test-key"}}, nil)
+				} else {
+					principal, err = authentication.NewDirectPrincipal(subject, test.tenant,
+						authentication.Proof{Method: authentication.AuthenticationUserSession, Reference: authentication.ProofReference{Type: authentication.ProofReferenceUserSession, Value: "session-3"}}, nil)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			parts, err := newTelemetryQueryParts(principal)
+			if !errors.As(err, new(pkg_errors.AuthenticationPrincipalInvalidError)) || !reflect.DeepEqual(parts, telemetryQueryParts{}) {
+				t.Fatalf("projectless query parts=%+v error=%v", parts, err)
+			}
+		})
+	}
+}
+
+func TestTelemetryQueryPartsRetainsDelegatedTenantScope(t *testing.T) {
+	principal, err := authentication.NewDelegatedPrincipal(
+		authentication.Identity{Type: authentication.IdentityUser, ID: 3}, authentication.ServiceActor{ID: 9, Issuer: "workflow-api"}, authentication.Tenant{OrganizationID: 7, ProjectID: 11},
+		authentication.Proof{Method: authentication.AuthenticationServiceAssertion, Audience: authentication.AudienceRapidaInternal, Reference: authentication.ProofReference{Type: authentication.ProofReferenceSigningKey, Value: "test-key"}}, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts, err := newTelemetryQueryParts(principal)
+	want := []interface{}{telemetryTermFilter("organizationId", uint64(7)), telemetryTermFilter("projectId", uint64(11))}
+	if err != nil || !reflect.DeepEqual(parts.filter, want) {
+		t.Fatalf("delegated tenant filters=%+v error=%v", parts.filter, err)
+	}
+}
+
+func TestGetAllTelemetryRetainsAuthenticationAndDisabledSearchOrder(t *testing.T) {
+	principal, err := authentication.NewDirectPrincipal(
+		authentication.Identity{Type: authentication.IdentityUser, ID: 3}, authentication.Tenant{OrganizationID: 7},
+		authentication.Proof{Method: authentication.AuthenticationUserSession, Reference: authentication.ProofReference{Type: authentication.ProofReferenceUserSession, Value: "session-3"}}, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, authenticated := range []bool{false, true} {
+		for _, searchConfigured := range []bool{false, true} {
+			ctx := context.Background()
+			if authenticated {
+				ctx, err = middleware_authentication.ContextWithPrincipal(ctx, principal)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			api := &observabilityGrpcApi{}
+			if searchConfigured {
+				api.opensearch = connectors.NewOpenSearchConnector(nil, nil)
+			}
+			response, err := api.GetAllTelemetry(ctx, &protos.GetAllTelemetryRequest{})
+			switch {
+			case !authenticated:
+				if response != nil || status.Code(err) != codes.Unauthenticated || status.Convert(err).Message() != "valid authentication is required" {
+					t.Fatalf("missing principal response=%v error=%v", response, err)
+				}
+			case !searchConfigured:
+				if err != nil || response.GetCode() != 200 || !response.GetSuccess() {
+					t.Fatalf("disabled search no longer accepts a projectless principal: response=%v error=%v", response, err)
+				}
+			default:
+				if err != nil || response.GetCode() != 401 || response.GetSuccess() || response.GetError().GetErrorCode() != 401 ||
+					response.GetError().GetErrorMessage() != "unauthenticated request" || response.GetError().GetHumanMessage() != "Unauthenticated request, please try again with valid authentication." {
+					t.Fatalf("project guard changed the legacy authentication envelope: response=%v error=%v", response, err)
+				}
+			}
+		}
+	}
 }
 
 func TestTelemetryExactStringFilterUsesKeywordFallback(t *testing.T) {

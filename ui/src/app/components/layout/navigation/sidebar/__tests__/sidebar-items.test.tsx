@@ -9,6 +9,8 @@ import { Knowledge } from '../knowledge';
 import { Observability } from '../observability';
 import { Project } from '../project';
 import { Roles } from '../roles';
+import { OrganizationNavigation } from '../organization';
+import { BillingPayments } from '../billing-payments';
 import { Team } from '../team';
 import { Vault } from '../vault';
 import { AuthContext } from '@/context/auth-context';
@@ -128,6 +130,66 @@ describe('sidebar navigation items', () => {
     expect(
       screen.getByRole('link', { name: /Assistants/i }).firstChild,
     ).toHaveClass('text-foreground');
+  });
+
+  it('links to organizations without changing project and people navigation', () => {
+    renderAtPath(
+      '/organization',
+      <>
+        <OrganizationNavigation />
+        <Project />
+        <Team />
+      </>,
+      [
+        Permission.OrganizationRead,
+        Permission.OrganizationProjectsRead,
+        Permission.OrganizationMembersRead,
+      ],
+    );
+    expect(screen.getByRole('link', { name: 'Organization' })).toHaveAttribute(
+      'href',
+      '/organization',
+    );
+    expect(screen.getByRole('link', { name: /Projects/i })).toHaveAttribute(
+      'href',
+      '/organization/projects',
+    );
+    expect(
+      screen.getByRole('link', { name: /Users and Teams/i }),
+    ).toHaveAttribute('href', '/organization/users');
+  });
+
+  it('hides the organizations entry without organization read access', () => {
+    renderAtPath('/organization', <OrganizationNavigation />, []);
+    expect(
+      screen.queryByRole('link', { name: 'Organization' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('links Billing and Payments to billing and highlights only that navigation item', () => {
+    renderAtPath(
+      '/organization/billing',
+      <>
+        <OrganizationNavigation />
+        <BillingPayments />
+      </>,
+      [Permission.OrganizationRead, Permission.OrganizationBillingRead],
+    );
+    const billing = screen.getByRole('link', { name: 'Billing and Payments' });
+    expect(billing).toHaveAttribute('href', '/organization/billing');
+    expect(billing.firstChild).toHaveClass('bg-layer-selected');
+    expect(
+      screen.getByRole('link', { name: 'Organization' }).firstChild,
+    ).not.toHaveClass('bg-layer-selected');
+  });
+
+  it('hides Billing and Payments without billing read access', () => {
+    renderAtPath('/organization', <BillingPayments />, [
+      Permission.OrganizationRead,
+    ]);
+    expect(
+      screen.queryByRole('link', { name: 'Billing and Payments' }),
+    ).not.toBeInTheDocument();
   });
 
   it('renders observability links', () => {

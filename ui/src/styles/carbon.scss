@@ -297,9 +297,23 @@
 
 // ─── Toolbar styling ─────────────────────────────────────────────────────────
 .cds--table-toolbar {
-  background-color: transparent;
   border: none;
-  border-bottom: 1px solid var(--cds-border-subtle);
+
+  &::after {
+    position: absolute;
+    z-index: 1;
+    background-color: var(--cds-border-subtle-01);
+    block-size: 1px;
+    content: '';
+    inset-block-end: 0;
+    inset-inline: 0;
+    pointer-events: none;
+  }
+}
+
+// Query editors need room for their field, operator, value, and popovers.
+.app-editable-tag {
+  max-inline-size: none;
 }
 
 // ─── Table header overrides ──────────────────────────────────────────────────

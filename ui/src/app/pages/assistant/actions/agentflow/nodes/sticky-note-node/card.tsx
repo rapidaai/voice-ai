@@ -64,11 +64,10 @@ export function StickyNoteNodeCard({
         color="var(--color-data-1)"
         lineClassName="!border !border-border-subtle"
         lineStyle={{ borderWidth: 1, borderColor: 'var(--color-muted)' }}
-        handleClassName="!rounded-none"
+        handleClassName="app-radius-none"
         handleStyle={{
           width: 8,
           height: 8,
-          borderRadius: 0,
           border: '1px solid var(--color-inverse)',
           backgroundColor: 'var(--color-data-1)',
         }}
@@ -78,7 +77,7 @@ export function StickyNoteNodeCard({
       />
       <div
         data-testid="note_node"
-        className="relative h-full w-full overflow-hidden rounded-xl text-left shadow-lg transition-shadow hover:shadow-xl"
+        className="app-card relative h-full w-full overflow-hidden text-left shadow-lg transition-shadow hover:shadow-xl"
         style={{
           backgroundColor: colors.surface,
           borderTop: `1px solid ${colors.edge}`,

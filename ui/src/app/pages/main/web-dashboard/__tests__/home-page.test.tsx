@@ -286,8 +286,7 @@ describe('Dashboard HomePage', () => {
     expect(
       screen.getByRole('heading', { name: 'Workspace Overview', level: 1 }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Dashboard')).toHaveClass('text-primary');
-    expect(screen.getByText('Dashboard').closest('.cds--tag')).toBeNull();
+    expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
     expect(container.querySelector('[data-page-header-icon]')).toBeNull();
     expect(screen.getByRole('combobox', { name: 'Time range' })).toHaveValue(
       '30d',
@@ -297,7 +296,7 @@ describe('Dashboard HomePage', () => {
       screen.getByText(
         'Monitor workspace performance, conversation activity, assistant health, and component usage across the selected time range.',
       ),
-    ).toHaveClass('text-muted');
+    ).toHaveClass('text-helper', 'mt-2');
     expect(container.querySelector('[data-page-header]')).toHaveClass(
       'bg-surface',
     );
@@ -309,7 +308,7 @@ describe('Dashboard HomePage', () => {
     ).toHaveClass('text-[1.25rem]', 'leading-[1.75rem]');
     expect(container.querySelector('[data-page-header-content]')).toHaveClass(
       'px-5',
-      'py-6',
+      'py-4',
     );
     expect(
       screen.getByRole('heading', { name: 'Success Rate', level: 2 }),
@@ -333,7 +332,7 @@ describe('Dashboard HomePage', () => {
       ]),
     );
     expect(screen.queryByText('Sample data')).not.toBeInTheDocument();
-    expect(container.querySelectorAll('[data-dashboard-kpi]')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-metric-card]')).toHaveLength(4);
     expect(container.querySelectorAll('[data-dashboard-bar]')).toHaveLength(2);
     expect(mockGetProjectDashboardRange).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -364,7 +363,7 @@ describe('Dashboard HomePage', () => {
       'gap-4',
     );
 
-    const kpis = container.querySelectorAll('[data-dashboard-kpi]');
+    const kpis = container.querySelectorAll('[data-metric-card]');
     expect(kpis).toHaveLength(4);
     kpis.forEach(card => {
       expect(card).toHaveClass(
@@ -373,15 +372,15 @@ describe('Dashboard HomePage', () => {
         'border-border-subtle',
         'bg-layer',
         'overflow-hidden',
-        'rounded-none',
+        'app-page-card',
       );
-      expect(card.querySelector('[data-dashboard-kpi-header]')).toHaveClass(
+      expect(card.querySelector('[data-metric-card-header]')).toHaveClass(
         'h-10',
         'border-b',
         'border-border-subtle',
         'px-4',
       );
-      expect(card.querySelector('[data-dashboard-kpi-body]')).toHaveClass(
+      expect(card.querySelector('[data-metric-card-body]')).toHaveClass(
         'min-h-[116px]',
         'flex-1',
         'p-4',
@@ -399,7 +398,7 @@ describe('Dashboard HomePage', () => {
         'border-border-subtle',
         'bg-layer',
         'overflow-hidden',
-        'rounded-none',
+        'app-page-card',
       );
       expect(card.querySelector('header')).toHaveClass('px-6', 'py-4');
       expect(card.querySelector('header p')).toHaveClass(
@@ -512,7 +511,7 @@ describe('Dashboard HomePage', () => {
     );
     expect(
       screen.getByRole('heading', { name: 'Workspace Overview', level: 1 }),
-    ).toHaveClass('font-normal');
+    ).toHaveClass('font-[500]');
     expect(screen.getByRole('heading', { name: 'Sessions' })).toHaveClass(
       'font-[600]',
     );
@@ -577,14 +576,14 @@ describe('Dashboard HomePage', () => {
     );
     expect(loadingKpis).toHaveLength(4);
     loadingKpis.forEach(card => {
-      expect(card).toHaveClass('overflow-hidden', 'rounded-none');
-      expect(card.querySelector('[data-dashboard-kpi-header]')).toHaveClass(
+      expect(card).toHaveClass('overflow-hidden', 'app-page-card');
+      expect(card.querySelector('[data-metric-card-header]')).toHaveClass(
         'h-10',
         'border-b',
         'border-border-subtle',
         'px-4',
       );
-      expect(card.querySelector('[data-dashboard-kpi-body]')).toHaveClass(
+      expect(card.querySelector('[data-metric-card-body]')).toHaveClass(
         'min-h-[116px]',
         'flex-1',
         'p-4',

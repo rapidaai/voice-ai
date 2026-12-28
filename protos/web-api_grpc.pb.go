@@ -575,13 +575,14 @@ var AuthenticationService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	OrganizationService_CreateOrganization_FullMethodName         = "/web_api.OrganizationService/CreateOrganization"
-	OrganizationService_GetOrganization_FullMethodName            = "/web_api.OrganizationService/GetOrganization"
-	OrganizationService_UpdateOrganization_FullMethodName         = "/web_api.OrganizationService/UpdateOrganization"
-	OrganizationService_UpdateBillingInformation_FullMethodName   = "/web_api.OrganizationService/UpdateBillingInformation"
-	OrganizationService_InviteUserToOrganization_FullMethodName   = "/web_api.OrganizationService/InviteUserToOrganization"
-	OrganizationService_UpdateUserOrganizationRole_FullMethodName = "/web_api.OrganizationService/UpdateUserOrganizationRole"
-	OrganizationService_DeleteUserFromOrganization_FullMethodName = "/web_api.OrganizationService/DeleteUserFromOrganization"
+	OrganizationService_CreateOrganization_FullMethodName          = "/web_api.OrganizationService/CreateOrganization"
+	OrganizationService_GetOrganization_FullMethodName             = "/web_api.OrganizationService/GetOrganization"
+	OrganizationService_UpdateOrganization_FullMethodName          = "/web_api.OrganizationService/UpdateOrganization"
+	OrganizationService_InviteUserToOrganization_FullMethodName    = "/web_api.OrganizationService/InviteUserToOrganization"
+	OrganizationService_UpdateUserOrganizationRole_FullMethodName  = "/web_api.OrganizationService/UpdateUserOrganizationRole"
+	OrganizationService_DeleteUserFromOrganization_FullMethodName  = "/web_api.OrganizationService/DeleteUserFromOrganization"
+	OrganizationService_ListOrganizations_FullMethodName           = "/web_api.OrganizationService/ListOrganizations"
+	OrganizationService_ListOrganizationAuditEvents_FullMethodName = "/web_api.OrganizationService/ListOrganizationAuditEvents"
 )
 
 // OrganizationServiceClient is the client API for OrganizationService service.
@@ -591,10 +592,13 @@ type OrganizationServiceClient interface {
 	CreateOrganization(ctx context.Context, in *CreateOrganizationRequest, opts ...grpc.CallOption) (*CreateOrganizationResponse, error)
 	GetOrganization(ctx context.Context, in *GetOrganizationRequest, opts ...grpc.CallOption) (*GetOrganizationResponse, error)
 	UpdateOrganization(ctx context.Context, in *UpdateOrganizationRequest, opts ...grpc.CallOption) (*UpdateOrganizationResponse, error)
-	UpdateBillingInformation(ctx context.Context, in *UpdateBillingInformationRequest, opts ...grpc.CallOption) (*BaseResponse, error)
 	InviteUserToOrganization(ctx context.Context, in *InviteUserToOrganizationRequest, opts ...grpc.CallOption) (*InviteUserToOrganizationResponse, error)
 	UpdateUserOrganizationRole(ctx context.Context, in *UpdateUserOrganizationRoleRequest, opts ...grpc.CallOption) (*UpdateUserOrganizationRoleResponse, error)
 	DeleteUserFromOrganization(ctx context.Context, in *DeleteUserFromOrganizationRequest, opts ...grpc.CallOption) (*DeleteUserFromOrganizationResponse, error)
+	// Authenticated user context; returns the caller's active memberships.
+	ListOrganizations(ctx context.Context, in *ListOrganizationsRequest, opts ...grpc.CallOption) (*ListOrganizationsResponse, error)
+	// Selected organization; requires organization.audit.read.
+	ListOrganizationAuditEvents(ctx context.Context, in *ListOrganizationAuditEventsRequest, opts ...grpc.CallOption) (*ListOrganizationAuditEventsResponse, error)
 }
 
 type organizationServiceClient struct {
@@ -635,16 +639,6 @@ func (c *organizationServiceClient) UpdateOrganization(ctx context.Context, in *
 	return out, nil
 }
 
-func (c *organizationServiceClient) UpdateBillingInformation(ctx context.Context, in *UpdateBillingInformationRequest, opts ...grpc.CallOption) (*BaseResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(BaseResponse)
-	err := c.cc.Invoke(ctx, OrganizationService_UpdateBillingInformation_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *organizationServiceClient) InviteUserToOrganization(ctx context.Context, in *InviteUserToOrganizationRequest, opts ...grpc.CallOption) (*InviteUserToOrganizationResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(InviteUserToOrganizationResponse)
@@ -675,6 +669,26 @@ func (c *organizationServiceClient) DeleteUserFromOrganization(ctx context.Conte
 	return out, nil
 }
 
+func (c *organizationServiceClient) ListOrganizations(ctx context.Context, in *ListOrganizationsRequest, opts ...grpc.CallOption) (*ListOrganizationsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListOrganizationsResponse)
+	err := c.cc.Invoke(ctx, OrganizationService_ListOrganizations_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *organizationServiceClient) ListOrganizationAuditEvents(ctx context.Context, in *ListOrganizationAuditEventsRequest, opts ...grpc.CallOption) (*ListOrganizationAuditEventsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListOrganizationAuditEventsResponse)
+	err := c.cc.Invoke(ctx, OrganizationService_ListOrganizationAuditEvents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // OrganizationServiceServer is the server API for OrganizationService service.
 // All implementations should embed UnimplementedOrganizationServiceServer
 // for forward compatibility.
@@ -682,10 +696,13 @@ type OrganizationServiceServer interface {
 	CreateOrganization(context.Context, *CreateOrganizationRequest) (*CreateOrganizationResponse, error)
 	GetOrganization(context.Context, *GetOrganizationRequest) (*GetOrganizationResponse, error)
 	UpdateOrganization(context.Context, *UpdateOrganizationRequest) (*UpdateOrganizationResponse, error)
-	UpdateBillingInformation(context.Context, *UpdateBillingInformationRequest) (*BaseResponse, error)
 	InviteUserToOrganization(context.Context, *InviteUserToOrganizationRequest) (*InviteUserToOrganizationResponse, error)
 	UpdateUserOrganizationRole(context.Context, *UpdateUserOrganizationRoleRequest) (*UpdateUserOrganizationRoleResponse, error)
 	DeleteUserFromOrganization(context.Context, *DeleteUserFromOrganizationRequest) (*DeleteUserFromOrganizationResponse, error)
+	// Authenticated user context; returns the caller's active memberships.
+	ListOrganizations(context.Context, *ListOrganizationsRequest) (*ListOrganizationsResponse, error)
+	// Selected organization; requires organization.audit.read.
+	ListOrganizationAuditEvents(context.Context, *ListOrganizationAuditEventsRequest) (*ListOrganizationAuditEventsResponse, error)
 }
 
 // UnimplementedOrganizationServiceServer should be embedded to have
@@ -704,9 +721,6 @@ func (UnimplementedOrganizationServiceServer) GetOrganization(context.Context, *
 func (UnimplementedOrganizationServiceServer) UpdateOrganization(context.Context, *UpdateOrganizationRequest) (*UpdateOrganizationResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method UpdateOrganization not implemented")
 }
-func (UnimplementedOrganizationServiceServer) UpdateBillingInformation(context.Context, *UpdateBillingInformationRequest) (*BaseResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method UpdateBillingInformation not implemented")
-}
 func (UnimplementedOrganizationServiceServer) InviteUserToOrganization(context.Context, *InviteUserToOrganizationRequest) (*InviteUserToOrganizationResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method InviteUserToOrganization not implemented")
 }
@@ -715,6 +729,12 @@ func (UnimplementedOrganizationServiceServer) UpdateUserOrganizationRole(context
 }
 func (UnimplementedOrganizationServiceServer) DeleteUserFromOrganization(context.Context, *DeleteUserFromOrganizationRequest) (*DeleteUserFromOrganizationResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method DeleteUserFromOrganization not implemented")
+}
+func (UnimplementedOrganizationServiceServer) ListOrganizations(context.Context, *ListOrganizationsRequest) (*ListOrganizationsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListOrganizations not implemented")
+}
+func (UnimplementedOrganizationServiceServer) ListOrganizationAuditEvents(context.Context, *ListOrganizationAuditEventsRequest) (*ListOrganizationAuditEventsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListOrganizationAuditEvents not implemented")
 }
 func (UnimplementedOrganizationServiceServer) testEmbeddedByValue() {}
 
@@ -790,24 +810,6 @@ func _OrganizationService_UpdateOrganization_Handler(srv interface{}, ctx contex
 	return interceptor(ctx, in, info, handler)
 }
 
-func _OrganizationService_UpdateBillingInformation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(UpdateBillingInformationRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(OrganizationServiceServer).UpdateBillingInformation(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: OrganizationService_UpdateBillingInformation_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(OrganizationServiceServer).UpdateBillingInformation(ctx, req.(*UpdateBillingInformationRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _OrganizationService_InviteUserToOrganization_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(InviteUserToOrganizationRequest)
 	if err := dec(in); err != nil {
@@ -862,6 +864,42 @@ func _OrganizationService_DeleteUserFromOrganization_Handler(srv interface{}, ct
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OrganizationService_ListOrganizations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListOrganizationsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OrganizationServiceServer).ListOrganizations(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OrganizationService_ListOrganizations_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OrganizationServiceServer).ListOrganizations(ctx, req.(*ListOrganizationsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OrganizationService_ListOrganizationAuditEvents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListOrganizationAuditEventsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OrganizationServiceServer).ListOrganizationAuditEvents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OrganizationService_ListOrganizationAuditEvents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OrganizationServiceServer).ListOrganizationAuditEvents(ctx, req.(*ListOrganizationAuditEventsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // OrganizationService_ServiceDesc is the grpc.ServiceDesc for OrganizationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -882,10 +920,6 @@ var OrganizationService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _OrganizationService_UpdateOrganization_Handler,
 		},
 		{
-			MethodName: "UpdateBillingInformation",
-			Handler:    _OrganizationService_UpdateBillingInformation_Handler,
-		},
-		{
 			MethodName: "InviteUserToOrganization",
 			Handler:    _OrganizationService_InviteUserToOrganization_Handler,
 		},
@@ -896,6 +930,14 @@ var OrganizationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteUserFromOrganization",
 			Handler:    _OrganizationService_DeleteUserFromOrganization_Handler,
+		},
+		{
+			MethodName: "ListOrganizations",
+			Handler:    _OrganizationService_ListOrganizations_Handler,
+		},
+		{
+			MethodName: "ListOrganizationAuditEvents",
+			Handler:    _OrganizationService_ListOrganizationAuditEvents_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

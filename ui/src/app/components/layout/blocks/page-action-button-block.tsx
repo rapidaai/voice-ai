@@ -24,7 +24,9 @@ export function PageActionButtonBlock({
           <span role="alert">{errorMessage}</span>
         </RedNoticeBlock>
       )}
-      <div className="flex h-12 border-t border-border-subtle">{children}</div>
+      <div className="app-button-toolbar flex h-12 border-t border-border-subtle">
+        {children}
+      </div>
     </div>
   );
 }

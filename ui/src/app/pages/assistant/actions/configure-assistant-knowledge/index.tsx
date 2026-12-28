@@ -110,7 +110,7 @@ const ConfigureAssistantKnowledge: FC<{ assistantId: string }> = ({
       <ConfirmDialogComponent />
       <CompactPageHeader>
         <PageTitleBlock>Configure Knowledge</PageTitleBlock>
-        <div className="flex items-stretch h-12 border-l border-border-subtle ">
+        <div className="app-button-toolbar flex items-stretch h-12 border-l border-border-subtle ">
           <TablePagination
             className="py-0 border-r border-border-subtle "
             currentPage={axtion.page}

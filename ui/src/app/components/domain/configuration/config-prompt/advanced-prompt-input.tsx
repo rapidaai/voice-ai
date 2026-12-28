@@ -84,7 +84,7 @@ function AdvancedPromptInput({
           <div className="min-w-0 flex-1">
             <MessageTypeSelector value={type} onChange={onTypeChange} />
           </div>
-          <div className="flex shrink-0 items-stretch">
+          <div className="app-button-toolbar flex shrink-0 items-stretch">
             {canDelete && (
               <GhostButton
                 hasIconOnly

@@ -21,8 +21,8 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/rapidaai/pkg/authentication"
+	"github.com/rapidaai/pkg/commons"
 	middleware_authentication "github.com/rapidaai/pkg/middlewares/authentication"
-	"github.com/rapidaai/protos"
 )
 
 func TestIntegrationOperationsUsePrincipalAndProjectTenant(t *testing.T) {
@@ -62,7 +62,7 @@ func TestIntegrationOperationsUsePrincipalAndProjectTenant(t *testing.T) {
 				"authentication.IdentityProjectCredential",
 				"authentication.IdentityService",
 				"projectContext := iAuth.Tenant()",
-				"projectContext.OrganizationID == 0 || projectContext.ProjectID == 0",
+				"if err := iAuth.Require(authentication.RequireProject); err != nil",
 			} {
 				if !strings.Contains(source.String(), required) {
 					t.Errorf("%s:%s missing authentication contract %q", filename, function.Name.Name, required)
@@ -77,30 +77,56 @@ func TestIntegrationOperationsUsePrincipalAndProjectTenant(t *testing.T) {
 }
 
 func TestIntegrationRPCAuthenticationFailures(t *testing.T) {
-	api := &auditLoggingGRPCApi{}
-	_, err := api.GetAuditLog(context.Background(), &protos.GetAuditLogRequest{})
-	if status.Code(err) != codes.Unauthenticated {
-		t.Fatalf("missing principal status = %v, want %v", status.Code(err), codes.Unauthenticated)
+	logger, err := commons.NewApplicationLogger(commons.EnableConsole(true), commons.EnableFile(false))
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	organizationContext := contextWithIntegrationPrincipal(
-		t,
-		authentication.Identity{Type: authentication.IdentityOrganizationCredential, ID: 3},
-		authentication.Tenant{OrganizationID: 7},
-	)
-	_, err = api.GetAuditLog(organizationContext, &protos.GetAuditLogRequest{})
-	if status.Code(err) != codes.PermissionDenied {
-		t.Fatalf("organization principal status = %v, want %v", status.Code(err), codes.PermissionDenied)
-	}
-
-	projectlessUserContext := contextWithIntegrationPrincipal(
-		t,
+	api := &integrationApi{logger: logger}
+	auditAPI := &auditLoggingGRPCApi{}
+	delegated, err := authentication.NewDelegatedPrincipal(
 		authentication.Identity{Type: authentication.IdentityUser, ID: 1},
+		authentication.ServiceActor{ID: 9, Issuer: "workflow-api"},
 		authentication.Tenant{OrganizationID: 7},
+		authentication.Proof{Method: authentication.AuthenticationServiceAssertion, Audience: authentication.AudienceRapidaInternal, Reference: authentication.ProofReference{Type: authentication.ProofReferenceSigningKey, Value: "test-key"}}, nil,
 	)
-	_, err = api.GetAuditLog(projectlessUserContext, &protos.GetAuditLogRequest{})
-	if status.Code(err) != codes.PermissionDenied {
-		t.Fatalf("projectless User status = %v, want %v", status.Code(err), codes.PermissionDenied)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delegatedContext, err := middleware_authentication.ContextWithPrincipal(context.Background(), delegated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, operation := range []struct {
+		name string
+		call func(context.Context) error
+	}{
+		{"GetAuditLog", func(ctx context.Context) error { _, err := auditAPI.GetAuditLog(ctx, nil); return err }},
+		{"GetAllAuditLog", func(ctx context.Context) error { _, err := auditAPI.GetAllAuditLog(ctx, nil); return err }},
+		{"CreateMetadata", func(ctx context.Context) error { _, err := auditAPI.CreateMetadata(ctx, nil); return err }},
+		{"Chat", func(ctx context.Context) error { _, err := api.Chat(ctx, nil, "unsupported"); return err }},
+		{"StreamChatBidirectionalUnified", func(ctx context.Context) error { return api.StreamChatBidirectionalUnified(ctx, nil, nil) }},
+		{"Embedding", func(ctx context.Context) error { _, err := api.Embedding(ctx, nil, "unsupported", nil); return err }},
+		{"Reranking", func(ctx context.Context) error { _, err := api.Reranking(ctx, nil, "unsupported", nil); return err }},
+	} {
+		for _, test := range []struct {
+			name    string
+			ctx     context.Context
+			code    codes.Code
+			message string
+		}{
+			{"missing principal", context.Background(), codes.Unauthenticated, "Invalid authentication credentials"},
+			{"organization credential", contextWithIntegrationPrincipal(t, authentication.Identity{Type: authentication.IdentityOrganizationCredential, ID: 3}, authentication.Tenant{OrganizationID: 7}), codes.PermissionDenied, "Access denied"},
+			{"projectless user", contextWithIntegrationPrincipal(t, authentication.Identity{Type: authentication.IdentityUser, ID: 1}, authentication.Tenant{OrganizationID: 7}), codes.PermissionDenied, "Access denied"},
+			{"tenantless user", contextWithIntegrationPrincipal(t, authentication.Identity{Type: authentication.IdentityUser, ID: 1}, authentication.Tenant{}), codes.PermissionDenied, "Access denied"},
+			{"projectless delegated user", delegatedContext, codes.PermissionDenied, "Access denied"},
+		} {
+			t.Run(operation.name+"/"+test.name, func(t *testing.T) {
+				err := operation.call(test.ctx)
+				if status.Code(err) != test.code || status.Convert(err).Message() != test.message {
+					t.Fatalf("authentication error = %v, want %s: %s", err, test.code, test.message)
+				}
+			})
+		}
 	}
 }
 

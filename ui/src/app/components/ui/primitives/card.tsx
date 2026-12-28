@@ -51,7 +51,7 @@ export function LinkCard({
     <Link
       to={to}
       className={cn(
-        'bg-surface border border-border-subtle relative group flex flex-col transition-colors duration-100',
+        'app-card bg-surface border border-border-subtle relative group flex flex-col transition-colors duration-100',
         className,
       )}
     >
@@ -100,8 +100,7 @@ export function Card({ children, className, ...props }: CardProps) {
   return (
     <CarbonTile
       className={cn(
-        // Carbon tile: no border radius, 1px border
-        'bg-layer relative group flex flex-col overflow-hidden p-4 h-fit border rounded-none',
+        'bg-layer relative group flex flex-col overflow-hidden p-4 h-fit border',
         className,
       )}
       {...props}
@@ -156,8 +155,8 @@ export function CardTitle({
         <Tooltip
           icon={
             <span className="relative flex h-2 w-2 ml-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-[2px] bg-support-info opacity-75"></span>
-              <span className="relative inline-flex rounded-[2px] h-2 w-2 bg-support-info"></span>
+              <span className="animate-ping absolute inline-flex h-full w-full app-radius-control bg-support-info opacity-75"></span>
+              <span className="relative inline-flex app-radius-control h-2 w-2 bg-support-info"></span>
             </span>
           }
         >
@@ -196,7 +195,7 @@ export function CardTag({ tags, className }: CardTagProps) {
   return (
     <MultiplePills
       tags={tags}
-      className={cn('rounded-[2px] w-fit px-4 text-sm', className)}
+      className={cn('app-radius-control w-fit px-4 text-sm', className)}
     />
   );
 }

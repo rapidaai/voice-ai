@@ -108,7 +108,7 @@ export function RightSideModal({
                   onPointerDown={e => {
                     controls.start(e);
                   }}
-                  className="h-1/2 my-auto w-2 cursor-grab touch-none rounded-[2px] bg-border-strong hover:bg-primary active:cursor-grabbing"
+                  className="h-1/2 my-auto w-2 cursor-grab touch-none app-radius-control bg-border-strong hover:bg-primary active:cursor-grabbing"
                 />
               </div>
             )}

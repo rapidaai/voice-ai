@@ -4,6 +4,8 @@ import { Dashboard } from '@/app/components/layout/navigation/sidebar/dashboard'
 import { Team } from '@/app/components/layout/navigation/sidebar/team';
 import { Project } from '@/app/components/layout/navigation/sidebar/project';
 import { Roles } from '@/app/components/layout/navigation/sidebar/roles';
+import { OrganizationNavigation } from '@/app/components/layout/navigation/sidebar/organization';
+import { BillingPayments } from '@/app/components/layout/navigation/sidebar/billing-payments';
 import { Vault } from '@/app/components/layout/navigation/sidebar/vault';
 import { Knowledge } from '@/app/components/layout/navigation/sidebar/knowledge';
 import { Aside } from '@/app/components/layout/aside';
@@ -99,13 +101,15 @@ export function SidebarNavigation({
           <div>
             <SideNavigationSectionLabel as="div" expanded={open}>
               <Text isLoading={isLoading} skeletonWidth="60%">
-                Organizations
+                Manage
               </Text>
             </SideNavigationSectionLabel>
             <ul>
-              <Team isLoading={isLoading} />
               <Project isLoading={isLoading} />
+              <OrganizationNavigation isLoading={isLoading} />
+              <Team isLoading={isLoading} />
               <Roles isLoading={isLoading} />
+              <BillingPayments isLoading={isLoading} />
             </ul>
           </div>
         </nav>
@@ -115,7 +119,7 @@ export function SidebarNavigation({
             <Coachmark
               actionLabel="Next"
               align="right-start"
-              description="Use these menu items to move between dashboard, deployments, observability, integrations, and organization settings."
+              description="Use these menu items to move between dashboard, deployments, observability, integrations, and organizations."
               launcherButtonRef={sidebarButtonRef}
               onAction={interfaceTour.next}
               onClose={interfaceTour.dismiss}

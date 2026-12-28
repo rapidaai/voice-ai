@@ -6,6 +6,7 @@ import {
   CreateOrganizationResponse,
   CreateProject,
   CreateProjectResponse,
+  Criteria,
   DeleteProject,
   DeleteUserFromOrganization,
   DeleteUserFromOrganizationRequest,
@@ -17,6 +18,11 @@ import {
   GetProject,
   InviteUserToOrganization,
   InviteUserToOrganizationRequest,
+  ListOrganizations,
+  ListOrganizationsRequest,
+  ListOrganizationAuditEvents,
+  ListOrganizationAuditEventsRequest,
+  Paginate,
   ProjectRoleAssignment,
   ServiceError,
   UpdateOrganization,
@@ -92,11 +98,27 @@ export type GetWorkspaceOrganizationParams = {
 
 export type UpdateWorkspaceOrganizationParams = {
   organizationId: string;
-  name: string;
-  industry: string;
-  contact: string;
+  name?: string;
+  industry?: string;
+  size?: string;
+  contact?: string;
+  contactName?: string;
+  contactPhone?: string;
   auth: WorkspaceAuth;
   callback: WorkspaceClientCallback<UpdateOrganizationResponse>;
+};
+
+export type ListWorkspaceOrganizationsParams = {
+  page: number;
+  pageSize: number;
+  name?: string;
+  auth: WorkspaceAuth | WorkspaceOnboardingAuth;
+};
+
+export type ListWorkspaceOrganizationAuditEventsParams = {
+  page: number;
+  pageSize: number;
+  auth: WorkspaceAuth;
 };
 
 export type ListWorkspaceProjectsParams = {
@@ -145,6 +167,10 @@ const createProjectRoleAssignments = (projectRoles: WorkspaceProjectRole[]) =>
 export const createOrganization = withConnection(CreateOrganization);
 export const getOrganization = withConnection(GetOrganization);
 export const updateOrganization = withConnection(UpdateOrganization);
+export const listOrganizations = withConnection(ListOrganizations);
+export const listOrganizationAuditEvents = withConnection(
+  ListOrganizationAuditEvents,
+);
 
 export const createProject = withConnection(CreateProject);
 export const getAllProject = withConnection(GetAllProject);
@@ -189,18 +215,58 @@ export const updateWorkspaceOrganization = ({
   organizationId,
   name,
   industry,
+  size,
   contact,
+  contactName,
+  contactPhone,
   auth,
   callback,
 }: UpdateWorkspaceOrganizationParams) =>
   updateOrganization(
     organizationId,
-    createWorkspaceMetadata(auth),
+    createWorkspaceMetadata({ ...auth, organizationId }),
     callback,
     name,
     industry,
     contact,
+    size,
+    contactName,
+    contactPhone,
   );
+
+export const listWorkspaceOrganizations = ({
+  page,
+  pageSize,
+  name,
+  auth,
+}: ListWorkspaceOrganizationsParams) => {
+  const request = new ListOrganizationsRequest();
+  const paginate = new Paginate();
+  paginate.setPage(page);
+  paginate.setPagesize(pageSize);
+  request.setPaginate(paginate);
+  if (name?.trim()) {
+    const criterion = new Criteria();
+    criterion.setKey('name');
+    criterion.setLogic('contains');
+    criterion.setValue(name.trim());
+    request.setCriteriasList([criterion]);
+  }
+  return listOrganizations(request, createWorkspaceMetadata(auth));
+};
+
+export const listWorkspaceOrganizationAuditEvents = ({
+  page,
+  pageSize,
+  auth,
+}: ListWorkspaceOrganizationAuditEventsParams) => {
+  const request = new ListOrganizationAuditEventsRequest();
+  const paginate = new Paginate();
+  paginate.setPage(page);
+  paginate.setPagesize(pageSize);
+  request.setPaginate(paginate);
+  return listOrganizationAuditEvents(request, createWorkspaceMetadata(auth));
+};
 
 export const createWorkspaceProject = ({
   name,

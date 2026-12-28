@@ -1247,11 +1247,6 @@ export const ListingPage = () => {
       <Helmet title="Trace" />
 
       <PageHeader
-        eyebrow={
-          <Text variant="label-01" className="text-primary">
-            Observability
-          </Text>
-        }
         title="Traces"
         description="Explore telemetry records across assistant, conversation, message, and component scopes."
         contextualActions={

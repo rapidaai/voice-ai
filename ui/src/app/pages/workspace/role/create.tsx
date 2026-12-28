@@ -499,7 +499,7 @@ export function CreateRoleModal({
                                 'aria-label': 'Permissions',
                                 role: 'grid',
                               }}
-                              className="min-h-0 border-r-0 p-0!"
+                              className="min-h-0"
                               hideSearch
                               itemCount={visiblePermissions.length}
                               multi

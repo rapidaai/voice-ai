@@ -296,7 +296,7 @@ export function CreateWebsocket() {
             ],
             body: (
               <div className="space-y-6 px-8 py-8 max-w-4xl">
-                <div className="h-fit pt-4 rounded-[2px] space-y-4">
+                <div className="h-fit pt-4 app-radius-surface space-y-4">
                   <FieldSet>
                     <FormLabel>Name</FormLabel>
                     <Input

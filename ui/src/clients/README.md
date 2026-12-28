@@ -7,10 +7,12 @@ Current client files:
 - `activity.client.ts`
 - `assistant.client.ts`
 - `authentication.client.ts`
+- `billing.client.ts`
 - `connect.client.ts`
 - `credential.client.ts`
 - `endpoint.client.ts`
 - `knowledge.client.ts`
+- `product-usage.client.ts`
 - `runtime.client.ts`
 - `user.client.ts`
 - `workspace.client.ts`

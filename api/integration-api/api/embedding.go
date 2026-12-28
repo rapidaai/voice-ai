@@ -34,7 +34,7 @@ func (iApi *integrationApi) Embedding(c context.Context,
 		return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 	projectContext := iAuth.Tenant()
-	if projectContext.OrganizationID == 0 || projectContext.ProjectID == 0 {
+	if err := iAuth.Require(authentication.RequireProject); err != nil {
 		return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 	requestId := iApi.RequestId()

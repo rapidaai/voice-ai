@@ -16,6 +16,26 @@ const disabled = (id, reason) => ({ id, status: 'disabled', reason });
 
 const journeySubjourneys = [
   covered(
+    'organization.all.auditDetails',
+    'organization.all',
+    'journeys/organization/settings.spec.js',
+  ),
+  covered(
+    'organization.billing.planAndInvoice',
+    'organization.billing',
+    'journeys/organization/settings.spec.js',
+  ),
+  covered(
+    'organization.all.switch',
+    'organization.all',
+    'journeys/organization/settings.spec.js',
+  ),
+  covered(
+    'organization.create.submit',
+    'organization.all',
+    'journeys/organization/settings.spec.js',
+  ),
+  covered(
     'auth.signin.submit',
     'auth.signin',
     'journeys/auth/authentication.spec.js',

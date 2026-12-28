@@ -786,7 +786,7 @@ function AddDeploymentDialog({
               <ClickableTile
                 key={option.type}
                 onClick={() => onSelect(option.type)}
-                className="group !flex !min-h-[220px] !flex-col !rounded-none !border !border-border-subtle !bg-layer !p-0 transition-colors hover:!border-primary "
+                className="group !flex !min-h-[220px] !flex-col !border !border-border-subtle !bg-layer !p-0 transition-colors hover:!border-primary "
               >
                 <div className="flex flex-1 flex-col p-5">
                   <div className="flex size-12 shrink-0 items-center justify-center bg-primary/10 text-primary ">

@@ -24,7 +24,11 @@ export function SidebarLabel({
         className,
       )}
     >
-      <Text isLoading={isLoading} skeletonWidth="70%" variant="body-compact-01">
+      <Text
+        isLoading={isLoading}
+        skeletonWidth="70%"
+        variant="navigation-label"
+      >
         {children}
       </Text>
     </span>

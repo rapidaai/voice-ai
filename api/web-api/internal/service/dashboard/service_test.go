@@ -15,7 +15,6 @@ import (
 	"time"
 
 	internal_service "github.com/rapidaai/api/web-api/internal/service"
-	internal_productusage_service "github.com/rapidaai/api/web-api/internal/service/productusage"
 	"github.com/rapidaai/pkg/authentication"
 	pkg_errors "github.com/rapidaai/pkg/errors"
 	"github.com/rapidaai/protos"
@@ -32,7 +31,7 @@ func (stub dashboardAnalyticsStub) GetProjectDashboardAnalytics(ctx context.Cont
 }
 
 type dashboardUsageStub struct {
-	internal_productusage_service.Service
+	internal_service.ProductUsageService
 	call func(context.Context, authentication.Principal, time.Time, time.Time) (*protos.DashboardUsageSection, error)
 }
 

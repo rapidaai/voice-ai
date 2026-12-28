@@ -63,7 +63,7 @@ describe('sidebar navigation primitives', () => {
       'opacity-100',
     );
     expect(screen.getByText('Dashboard')).toHaveClass(
-      ...typographyClassNames['body-compact-01'].split(' '),
+      ...typographyClassNames['navigation-label'].split(' '),
     );
   });
 
@@ -75,6 +75,19 @@ describe('sidebar navigation primitives', () => {
     expect(screen.getByText('Dashboard').parentElement).toHaveClass(
       'opacity-0',
       'w-0',
+    );
+  });
+
+  it('keeps label typography while loading', () => {
+    render(<SidebarLabel isLoading>Dashboard</SidebarLabel>);
+
+    expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
+    expect(screen.getByTestId('skeleton-text')).toHaveClass(
+      ...typographyClassNames['navigation-label'].split(' '),
+    );
+    expect(screen.getByTestId('skeleton-text')).toHaveAttribute(
+      'data-width',
+      '70%',
     );
   });
 

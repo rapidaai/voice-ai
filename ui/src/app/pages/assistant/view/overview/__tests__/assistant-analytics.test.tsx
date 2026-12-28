@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 
@@ -168,10 +168,11 @@ describe('AssistantAnalytics sessions toggletip', () => {
     const assistant = { getId: () => 'assistant-1' } as any;
     render(<AssistantAnalytics assistant={assistant} />);
 
-    expect(screen.getByTestId('sessions-toggletip')).toHaveAttribute(
-      'data-align',
-      'bottom-start',
-    );
+    expect(
+      within(screen.getByRole('article', { name: 'Sessions' })).getByTestId(
+        'sessions-toggletip',
+      ),
+    ).toHaveAttribute('data-align', 'bottom-start');
 
     expect(screen.getByTestId('assistant-overview-content')).toHaveClass(
       'mx-auto',
@@ -213,6 +214,17 @@ describe('AssistantAnalytics sessions toggletip', () => {
       screen.getAllByTestId('skeleton-placeholder').length,
     ).toBeGreaterThan(0);
     expect(screen.queryByText('Total sessions')).not.toBeInTheDocument();
+    for (const name of [
+      'Sessions',
+      'Messages',
+      'Avg latency',
+      'Failure rate',
+    ]) {
+      expect(screen.getByRole('article', { name })).toHaveAttribute(
+        'aria-busy',
+        'true',
+      );
+    }
   });
 
   it('keeps sessions navigation action scoped to sessions metric', async () => {
@@ -314,6 +326,12 @@ describe('AssistantAnalytics sessions toggletip', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getAllByText('--').length).toBeGreaterThan(0);
     expect(screen.queryByText('0 tokens used')).not.toBeInTheDocument();
+    const sessionsCard = screen.getByRole('article', { name: 'Sessions' });
+    expect(within(sessionsCard).getByText('--')).toBeInTheDocument();
+    expect(
+      within(sessionsCard).getByText('Dashboard data not loaded'),
+    ).toBeInTheDocument();
+    expect(sessionsCard).not.toHaveAttribute('aria-busy', 'true');
   });
 
   it('puts important KPIs before dashboard detail widgets', async () => {
@@ -327,17 +345,21 @@ describe('AssistantAnalytics sessions toggletip', () => {
 
     expect(screen.queryByText('Assistant activity')).not.toBeInTheDocument();
 
-    const sessionsCard =
-      screen.getByText('Sessions').parentElement?.parentElement?.parentElement;
-    const sessionDetailsCard =
-      screen.getByText('Session details').parentElement?.parentElement
-        ?.parentElement;
-    expect(sessionsCard).toHaveClass('!rounded-none');
-    expect(sessionsCard).toHaveClass('h-[176px]');
-    expect(sessionsCard?.children[1]).toHaveClass('min-h-0', 'flex-1', 'p-4');
-    expect(sessionsCard).not.toHaveClass('!rounded-lg');
-    expect(sessionDetailsCard).toHaveClass('!rounded-none');
-    expect(sessionDetailsCard).toHaveClass('!flex', 'flex-col');
+    const sessionsCard = screen.getByRole('article', { name: 'Sessions' });
+    const sessionDetailsCard = screen.getByRole('article', {
+      name: 'Session details',
+    });
+    expect(screen.getAllByRole('article')).toHaveLength(11);
+    expect(sessionsCard).toHaveAttribute('data-metric-card');
+    expect(sessionsCard).toHaveClass('app-page-card');
+    expect(sessionsCard).not.toHaveClass('!rounded-none');
+    expect(within(sessionsCard).getByText('3')).toBeInTheDocument();
+    expect(
+      within(sessionsCard).getByText('1 active, 1 completed'),
+    ).toBeInTheDocument();
+    expect(sessionDetailsCard).toHaveAttribute('data-metric-card');
+    expect(sessionDetailsCard).toHaveClass('app-page-card', 'flex', 'flex-col');
+    expect(sessionDetailsCard).not.toHaveClass('!rounded-none');
     expect(sessionDetailsCard).not.toHaveClass('h-[310px]');
     expect(sessionDetailsCard?.children[1]).toHaveClass(
       'min-h-0',

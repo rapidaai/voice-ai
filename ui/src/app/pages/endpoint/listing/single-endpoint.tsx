@@ -171,7 +171,7 @@ export const SingleEndpoint: FC<SingleEndpointProps> = ({ endpoint }) => {
       )}
       {endpointAction.visibleColumn('action') && (
         <TableCell>
-          <div className="flex items-center gap-0">
+          <div className="app-button-group flex items-center gap-0">
             <IconOnlyButton
               kind="ghost"
               size="md"

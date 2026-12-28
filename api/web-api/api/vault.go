@@ -14,6 +14,7 @@ import (
 	internal_connects "github.com/rapidaai/api/web-api/internal/connect"
 	internal_service "github.com/rapidaai/api/web-api/internal/service"
 	internal_vault_service "github.com/rapidaai/api/web-api/internal/service/vault"
+	"github.com/rapidaai/pkg/authentication"
 	integration_client "github.com/rapidaai/pkg/clients/integration"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/rapidaai/pkg/connectors"
@@ -74,9 +75,8 @@ func (wVault *webVaultGRPCApi) CreateProviderCredential(ctx context.Context, irR
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
-	tenant := principal.Tenant()
-	if tenant.ProjectID == 0 {
-		return nil, status.Error(codes.PermissionDenied, "project context is required")
+	if err := principal.Require(authentication.RequireProject); err != nil {
+		return nil, status.Error(codes.PermissionDenied, err.Error())
 	}
 	provider := irRequest.GetProvider()
 	if !utf8.ValidString(provider) || !validator.NotBlank(provider) || strings.TrimSpace(provider) != provider ||
@@ -118,9 +118,8 @@ func (wVault *webVaultGRPCApi) DeleteCredential(c context.Context, irRequest *pr
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
-	tenant := principal.Tenant()
-	if tenant.ProjectID == 0 {
-		return nil, status.Error(codes.PermissionDenied, "project context is required")
+	if err := principal.Require(authentication.RequireProject); err != nil {
+		return nil, status.Error(codes.PermissionDenied, err.Error())
 	}
 	vlt, err := wVault.vaultService.Delete(c, principal, irRequest.GetVaultId())
 	if err != nil {
@@ -187,9 +186,8 @@ func (wVault *webVaultGRPCApi) GetAllOrganizationCredential(c context.Context, i
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
-	tenant := principal.Tenant()
-	if tenant.ProjectID == 0 {
-		return nil, status.Error(codes.PermissionDenied, "project context is required")
+	if err := principal.Require(authentication.RequireProject); err != nil {
+		return nil, status.Error(codes.PermissionDenied, err.Error())
 	}
 	cnt, vlts, err := wVault.vaultService.GetAllOrganizationCredential(c, principal, criteria, paginate)
 	if err != nil {
@@ -242,8 +240,8 @@ func (wVault *webVaultGRPCApi) GetOauth2Credential(ctx context.Context, request 
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
 	tenant := principal.Tenant()
-	if tenant.ProjectID == 0 {
-		return nil, status.Error(codes.PermissionDenied, "project context is required")
+	if err := principal.Require(authentication.RequireProject); err != nil {
+		return nil, status.Error(codes.PermissionDenied, err.Error())
 	}
 	vlt, err := wVault.vaultService.Get(
 		ctx, tenant, request.GetVaultId())
@@ -274,8 +272,8 @@ func (wVault *webVaultGRPCApi) GetCredential(ctx context.Context, request *proto
 		return nil, status.Error(codes.Unauthenticated, "valid authentication is required")
 	}
 	tenant := principal.Tenant()
-	if tenant.ProjectID == 0 {
-		return nil, status.Error(codes.PermissionDenied, "project context is required")
+	if err := principal.Require(authentication.RequireProject); err != nil {
+		return nil, status.Error(codes.PermissionDenied, err.Error())
 	}
 	//
 	vlt, err := wVault.vaultService.Get(ctx, tenant, request.GetVaultId())

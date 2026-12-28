@@ -34,13 +34,23 @@ type StackOrientation = 'horizontal' | 'vertical';
 export interface CarbonFormProps {
   children: ReactNode;
   className?: string;
+  noValidate?: boolean;
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
 }
 
 /** Carbon Form: standard form wrapper with Carbon spacing. */
-export function Form({ children, className, onSubmit }: CarbonFormProps) {
+export function Form({
+  children,
+  className,
+  noValidate,
+  onSubmit,
+}: CarbonFormProps) {
   return (
-    <CarbonForm className={cn(className)} onSubmit={onSubmit}>
+    <CarbonForm
+      className={cn(className)}
+      noValidate={noValidate}
+      onSubmit={onSubmit}
+    >
       {children}
     </CarbonForm>
   );
@@ -138,12 +148,14 @@ export interface CarbonTextInputProps {
   enableCounter?: boolean;
   maxCount?: number;
   autoComplete?: string;
+  'aria-describedby'?: string;
   'data-testid'?: string;
 }
 
 /** Carbon TextInput: single-line text field with label, helper, and validation. */
 export const TextInput = forwardRef<HTMLInputElement, CarbonTextInputProps>(
   ({ id, labelText, className, size = 'md', ...rest }, ref) => {
+    // Keep errors readable without relying on aria-errormessage support.
     return (
       <CarbonTextInput
         ref={ref}
@@ -152,6 +164,13 @@ export const TextInput = forwardRef<HTMLInputElement, CarbonTextInputProps>(
         className={cn(className)}
         size={size}
         {...rest}
+        {...(rest.invalid && !rest.disabled && !rest.readOnly
+          ? {
+              'aria-describedby': [rest['aria-describedby'], `${id}-error-msg`]
+                .filter(Boolean)
+                .join(' '),
+            }
+          : {})}
       />
     );
   },

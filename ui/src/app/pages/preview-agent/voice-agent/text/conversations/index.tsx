@@ -73,7 +73,7 @@ export const ConversationMessages: FC<{ vag: VoiceAgent }> = ({ vag }) => {
         return (
           <div
             key={groupIdx}
-            className="message-cntnt p-2.5 pb-4 group relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 hover:bg-layer rounded-xl "
+            className="message-cntnt p-2.5 pb-4 group relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 hover:bg-layer app-radius-surface "
           >
             <div className="row-span-2 min-w-(--space-9)">
               {isUser ? (
@@ -84,7 +84,7 @@ export const ConversationMessages: FC<{ vag: VoiceAgent }> = ({ vag }) => {
                   size="lg"
                 />
               ) : (
-                <div className="bg-primary text-on-primary w-10 h-10 flex items-center justify-center rounded-xs">
+                <div className="bg-primary text-on-primary w-10 h-10 flex items-center justify-center app-radius-control">
                   <BrandedLogo
                     variant="compact"
                     className="h-full w-full p-1.5 object-contain text-on-primary"
@@ -155,7 +155,7 @@ export const MessageAction: FC<{ vag: VoiceAgent; message: Message }> = ({
         role="group"
         className={cn(
           message.status !== MessageStatus.Complete && 'hidden!',
-          'feedback-btn flex justify-start items-center mt-4',
+          'app-button-group feedback-btn flex justify-start items-center mt-4',
         )}
       >
         <IconOnlyButton

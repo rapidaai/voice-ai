@@ -34,7 +34,7 @@ func (iApi *integrationApi) Reranking(
 		return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 	projectContext := iAuth.Tenant()
-	if projectContext.OrganizationID == 0 || projectContext.ProjectID == 0 {
+	if err := iAuth.Require(authentication.RequireProject); err != nil {
 		return nil, status.Error(codes.PermissionDenied, (pkg_errors.AuthorizationFailureError{}).Error())
 	}
 	uuID := iApi.RequestId()

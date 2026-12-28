@@ -95,7 +95,7 @@ export const AudioMessagingAction: FC<AudioMessagingActionProps> = ({
   return (
     <div className={cn('relative flex items-center p-2 py-3 gap-4', className)}>
       <div className="flex items-center justify-center w-full">
-        <div className="flex flex-row border divide-x">
+        <div className="app-button-toolbar flex flex-row border divide-x">
           <button
             type="button"
             disabled={!isConnected}
@@ -123,7 +123,7 @@ export const AudioMessagingAction: FC<AudioMessagingActionProps> = ({
               minBarHeight={3}
               maxBarHeight={18}
               barColor={cn(
-                'rounded-full transition-all duration-150',
+                'app-radius-full transition-all duration-150',
                 isMuted ? 'bg-support-error/50 ' : 'bg-primary opacity-80',
               )}
               frequencies={visualizerFrequencies}
@@ -132,7 +132,7 @@ export const AudioMessagingAction: FC<AudioMessagingActionProps> = ({
             {/* Device Selector Dropdown */}
             <FlyoutLink
               FlyoutContent={
-                <div className="flex flex-col rounded-[2px] w-[300px] overflow-hidden bg-surface border-subtle border shadow-lg border-border-subtle">
+                <div className="flex flex-col app-radius-surface w-[300px] overflow-hidden bg-surface border-subtle border shadow-lg border-border-subtle">
                   <div className="px-3 py-2 border-b border-border-subtle ">
                     <span
                       className={`${typographyClassNames['label-01']} text-muted uppercase`}
@@ -147,7 +147,7 @@ export const AudioMessagingAction: FC<AudioMessagingActionProps> = ({
                         <button
                           key={device.deviceId || idx}
                           className={cn(
-                            `${typographyClassNames['body-01']} w-full text-left rounded-[2px] px-3 py-2.5 transition-all duration-150`,
+                            `${typographyClassNames['body-01']} w-full text-left app-radius-control px-3 py-2.5 transition-all duration-150`,
                             'flex items-center justify-between gap-2',
                             isActive
                               ? 'bg-primary text-on-primary'
@@ -172,7 +172,7 @@ export const AudioMessagingAction: FC<AudioMessagingActionProps> = ({
               className="flex items-center cursor-pointer"
             >
               {isOpen => (
-                <div className="flex items-center gap-1 px-2 py-2 rounded-[2px] hover:bg-primary/10 transition-colors">
+                <div className="flex items-center gap-1 px-2 py-2 app-radius-control hover:bg-primary/10 transition-colors">
                   <span
                     className={`${typographyClassNames['label-01']} text-muted max-w-[120px] truncate`}
                   >

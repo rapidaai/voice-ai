@@ -8,6 +8,7 @@ import {
   ServiceError,
 } from '@rapidaai/react';
 import { ApiKey, Renew, Security, User, View } from '@carbon/icons-react';
+import { Tag } from '@/app/components/ui/primitives/tag';
 import {
   DataTable,
   DataTableSkeleton,
@@ -19,19 +20,14 @@ import {
   TableRow,
   TableToolbar,
   TableToolbarContent,
-  Tag,
 } from '@/app/components/ui/primitives/carbon';
 import { Helmet } from '@/app/components/app-shell/helmet';
-import {
-  PageHeader,
-  PageHeaderStickyToolbar,
-} from '@/app/components/layout/page-header';
-import {
-  ScrollableTableSection,
-  TableSection,
-} from '@/app/components/layout/sections/table-section';
+import { PageHeader } from '@/app/components/layout/page-header';
+import { pageContentBoundaryClassName } from '@/app/components/layout/page-content';
+import { TableSection } from '@/app/components/layout/sections/table-section';
 import { EmptyState } from '@/app/components/ui/feedback';
 import {
+  Divider,
   IconOnlyButton,
   Pagination,
   Text,
@@ -168,241 +164,258 @@ export function RoleCatalogPage() {
   }));
 
   const toolbar = (
-    <PageHeaderStickyToolbar>
-      <TableToolbar>
-        <TableToolbarContent>
-          <RoleQuerySearch
-            value={querySearchValue}
-            onChange={setQuerySearchValue}
-            onApply={filters => {
-              setPage(1);
-              setCriteria(filters);
-            }}
-          />
-          <IconOnlyButton
-            size="md"
-            renderIcon={Renew}
-            iconDescription="Refresh roles"
-            kind="ghost"
-            tooltipPosition="bottom"
-            onClick={() => setRefresh(value => value + 1)}
-          />
-        </TableToolbarContent>
-      </TableToolbar>
-    </PageHeaderStickyToolbar>
+    <TableToolbar aria-label="Role Toolbar">
+      <TableToolbarContent>
+        <RoleQuerySearch
+          value={querySearchValue}
+          onChange={setQuerySearchValue}
+          onApply={filters => {
+            setPage(1);
+            setCriteria(filters);
+          }}
+        />
+        <IconOnlyButton
+          size="md"
+          renderIcon={Renew}
+          iconDescription="Refresh roles"
+          kind="ghost"
+          tooltipPosition="bottom"
+          onClick={() => setRefresh(value => value + 1)}
+        />
+      </TableToolbarContent>
+    </TableToolbar>
   );
 
   return (
-    <div
+    <main
       data-page-scroll
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden bg-surface"
+      className="min-h-0 flex-1 overflow-auto bg-surface text-foreground"
     >
-      <Helmet title="Roles & Permissions" />
-      <PageHeader
-        eyebrow={
-          <Text variant="label-01" className="text-primary">
-            Organization
-          </Text>
-        }
-        title="Roles & Permissions"
-        description="Define reusable roles from the permissions available in your organization and projects."
-        contextualActions={
-          <Text variant="label-01" className="text-muted tabular-nums">
-            {roles.length} of {totalItems}
-          </Text>
-        }
-        pageActions={
-          <Access requirements={[ConsoleAccess.organization.roles.create]}>
-            <CreateRoleAction
-              createdRoleDefinitionId={createdRoleDefinitionId}
-              variant="header"
-            />
-          </Access>
-        }
-      />
-
-      {isLoading && !hasCompletedInitialLoad ? (
-        <TableSection className="min-h-0 overflow-hidden bg-surface">
-          <DataTableSkeleton
-            headers={headers}
-            columnCount={headers.length}
-            rowCount={5}
-            showHeader={false}
-            showToolbar
-            size="lg"
-            className="w-full"
-          />
-        </TableSection>
-      ) : (
-        <TableSection className="min-h-0 bg-surface">
-          {toolbar}
-          {error ? (
-            <EmptyState
-              icon={Security}
-              title={error}
-              action="Try again"
-              actionIcon={Renew}
-              onAction={() => setRefresh(value => value + 1)}
-            />
-          ) : rows.length === 0 ? (
-            <Access
-              requirements={[ConsoleAccess.organization.roles.create]}
-              fallback={
-                <EmptyState
-                  icon={Security}
-                  title="No roles found"
-                  subtitle="Change the filters to find an available role."
-                />
-              }
-            >
+      <div className="flex min-h-full flex-col">
+        <Helmet title="Roles & Permissions" />
+        <PageHeader
+          className="border-b-0"
+          contentClassName={pageContentBoundaryClassName}
+          title="Roles & Permissions"
+          description="Define reusable roles from the permissions available in your organization and projects."
+          contextualActions={
+            <Text variant="label-01" className="text-muted tabular-nums">
+              {roles.length} of {totalItems}
+            </Text>
+          }
+          pageActions={
+            <Access requirements={[ConsoleAccess.organization.roles.create]}>
               <CreateRoleAction
                 createdRoleDefinitionId={createdRoleDefinitionId}
-                variant="empty"
+                variant="header"
               />
             </Access>
-          ) : (
-            <>
-              <ScrollableTableSection className="shrink-0">
-                <DataTable rows={rows} headers={headers}>
-                  {({
-                    rows: tableRows,
-                    headers: tableHeaders,
-                    getTableProps,
-                    getHeaderProps,
-                    getRowProps,
-                  }) => (
-                    <Table {...getTableProps()} className="min-w-max">
-                      <TableHead>
-                        <TableRow>
-                          {tableHeaders.map(header => (
-                            <TableHeader
-                              {...getHeaderProps({ header })}
-                              key={header.key}
-                              className={roleColumnClassName[header.key]}
-                            >
-                              {header.header}
-                            </TableHeader>
-                          ))}
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {tableRows.map(row => {
-                          const currentRole = roles.find(
-                            role => role.getId() === row.id,
-                          );
-                          if (!currentRole) return null;
-                          const isCustomRole =
-                            currentRole.getDefinitiontype() ===
-                            RoleDefinitionType.ROLE_DEFINITION_TYPE_CUSTOM;
-
-                          return (
-                            <TableRow {...getRowProps({ row })} key={row.id}>
-                              {row.cells.map(cell => (
-                                <TableCell
-                                  key={cell.id}
-                                  className={
-                                    cell.info.header === 'created' ||
-                                    cell.info.header === 'updated'
-                                      ? `min-w-36 whitespace-nowrap ${typographyClassNames['body-compact-01']}`
-                                      : typographyClassNames['body-compact-01']
-                                  }
-                                >
-                                  {cell.info.header === 'actions' ? (
-                                    <div className="flex items-center gap-0">
-                                      <IconOnlyButton
-                                        size="md"
-                                        kind="ghost"
-                                        renderIcon={View}
-                                        iconDescription={`View ${currentRole.getName()}`}
-                                        tooltipPosition="bottom"
-                                        onClick={event => {
-                                          launcherButtonRef.current =
-                                            event.currentTarget;
-                                          setSelectedRoleDefinitionId(
-                                            currentRole.getId(),
-                                          );
-                                        }}
-                                      />
-                                      <Access
-                                        requirements={[
-                                          ConsoleAccess.organization.roles
-                                            .update,
-                                        ]}
-                                      >
-                                        <EditRoleAction
-                                          disabled={!isCustomRole}
-                                          role={currentRole}
-                                          onCompleted={() =>
-                                            setRefresh(value => value + 1)
-                                          }
-                                        />
-                                      </Access>
-                                      <Access
-                                        requirements={[
-                                          ConsoleAccess.organization.roles
-                                            .archive,
-                                        ]}
-                                      >
-                                        <DeleteRoleAction
-                                          disabled={!isCustomRole}
-                                          role={currentRole}
-                                          onCompleted={() =>
-                                            setRefresh(value => value + 1)
-                                          }
-                                        />
-                                      </Access>
-                                    </div>
-                                  ) : cell.info.header === 'subject' ? (
-                                    <Tag
-                                      size="md"
-                                      type="gray"
-                                      renderIcon={
-                                        cell.value === 'Project token'
-                                          ? ApiKey
-                                          : User
-                                      }
-                                    >
-                                      {cell.value}
-                                    </Tag>
-                                  ) : cell.info.header === 'type' ? (
-                                    <Tag
-                                      size="sm"
-                                      type={
-                                        cell.value === 'Built-in'
-                                          ? 'cool-gray'
-                                          : 'purple'
-                                      }
-                                    >
-                                      {cell.value}
-                                    </Tag>
-                                  ) : (
-                                    cell.value
-                                  )}
-                                </TableCell>
-                              ))}
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  )}
-                </DataTable>
-              </ScrollableTableSection>
-              <Pagination
-                sticky
-                page={page}
-                pageSize={pageSize}
-                pageSizes={[10, 25, 50, 100]}
-                totalItems={totalItems}
-                onChange={value => {
-                  setPage(value.page);
-                  setPageSize(value.pageSize);
-                }}
+          }
+        />
+        <div className={`${pageContentBoundaryClassName} px-4 md:px-8`}>
+          <Divider />
+        </div>
+        <div
+          className={`${pageContentBoundaryClassName} flex min-w-0 flex-1 flex-col px-4 pt-4 md:px-8 md:pt-8`}
+        >
+          {isLoading && !hasCompletedInitialLoad ? (
+            <TableSection className="min-h-0 min-w-0 overflow-hidden bg-surface">
+              <DataTableSkeleton
+                headers={headers}
+                columnCount={headers.length}
+                rowCount={5}
+                showHeader={false}
+                showToolbar
+                size="lg"
+                className="w-full"
               />
-            </>
+            </TableSection>
+          ) : (
+            <TableSection className="min-h-0 min-w-0 bg-surface">
+              {toolbar}
+              {error ? (
+                <EmptyState
+                  icon={Security}
+                  title={error}
+                  action="Try again"
+                  actionIcon={Renew}
+                  onAction={() => setRefresh(value => value + 1)}
+                />
+              ) : rows.length === 0 ? (
+                <Access
+                  requirements={[ConsoleAccess.organization.roles.create]}
+                  fallback={
+                    <EmptyState
+                      icon={Security}
+                      title="No roles found"
+                      subtitle="Change the filters to find an available role."
+                    />
+                  }
+                >
+                  <CreateRoleAction
+                    createdRoleDefinitionId={createdRoleDefinitionId}
+                    variant="empty"
+                  />
+                </Access>
+              ) : (
+                <>
+                  <div
+                    className="min-w-0 shrink-0 overflow-x-auto"
+                    role="region"
+                    aria-label="Roles Table"
+                    tabIndex={0}
+                  >
+                    <div className="min-w-max">
+                      <DataTable rows={rows} headers={headers}>
+                        {({
+                          rows: tableRows,
+                          headers: tableHeaders,
+                          getTableProps,
+                          getHeaderProps,
+                          getRowProps,
+                        }) => (
+                          <Table {...getTableProps()} className="min-w-max">
+                            <TableHead>
+                              <TableRow>
+                                {tableHeaders.map(header => (
+                                  <TableHeader
+                                    {...getHeaderProps({ header })}
+                                    key={header.key}
+                                    className={roleColumnClassName[header.key]}
+                                  >
+                                    {header.header}
+                                  </TableHeader>
+                                ))}
+                              </TableRow>
+                            </TableHead>
+                            <TableBody>
+                              {tableRows.map(row => {
+                                const currentRole = roles.find(
+                                  role => role.getId() === row.id,
+                                );
+                                if (!currentRole) return null;
+                                const isCustomRole =
+                                  currentRole.getDefinitiontype() ===
+                                  RoleDefinitionType.ROLE_DEFINITION_TYPE_CUSTOM;
+
+                                return (
+                                  <TableRow
+                                    {...getRowProps({ row })}
+                                    key={row.id}
+                                  >
+                                    {row.cells.map(cell => (
+                                      <TableCell
+                                        key={cell.id}
+                                        className={
+                                          cell.info.header === 'created' ||
+                                          cell.info.header === 'updated'
+                                            ? `min-w-36 whitespace-nowrap ${typographyClassNames['body-compact-01']}`
+                                            : typographyClassNames[
+                                                'body-compact-01'
+                                              ]
+                                        }
+                                      >
+                                        {cell.info.header === 'actions' ? (
+                                          <div className="app-button-group flex items-center gap-0">
+                                            <IconOnlyButton
+                                              size="md"
+                                              kind="ghost"
+                                              renderIcon={View}
+                                              iconDescription={`View ${currentRole.getName()}`}
+                                              tooltipPosition="bottom"
+                                              onClick={event => {
+                                                launcherButtonRef.current =
+                                                  event.currentTarget;
+                                                setSelectedRoleDefinitionId(
+                                                  currentRole.getId(),
+                                                );
+                                              }}
+                                            />
+                                            <Access
+                                              requirements={[
+                                                ConsoleAccess.organization.roles
+                                                  .update,
+                                              ]}
+                                            >
+                                              <EditRoleAction
+                                                disabled={!isCustomRole}
+                                                role={currentRole}
+                                                onCompleted={() =>
+                                                  setRefresh(value => value + 1)
+                                                }
+                                              />
+                                            </Access>
+                                            <Access
+                                              requirements={[
+                                                ConsoleAccess.organization.roles
+                                                  .archive,
+                                              ]}
+                                            >
+                                              <DeleteRoleAction
+                                                disabled={!isCustomRole}
+                                                role={currentRole}
+                                                onCompleted={() =>
+                                                  setRefresh(value => value + 1)
+                                                }
+                                              />
+                                            </Access>
+                                          </div>
+                                        ) : cell.info.header === 'subject' ? (
+                                          <Tag
+                                            type="gray"
+                                            renderIcon={
+                                              cell.value === 'Project token'
+                                                ? ApiKey
+                                                : User
+                                            }
+                                          >
+                                            {cell.value}
+                                          </Tag>
+                                        ) : cell.info.header === 'type' ? (
+                                          <Tag
+                                            type={
+                                              cell.value === 'Built-in'
+                                                ? 'cool-gray'
+                                                : 'purple'
+                                            }
+                                          >
+                                            {cell.value}
+                                          </Tag>
+                                        ) : (
+                                          cell.value
+                                        )}
+                                      </TableCell>
+                                    ))}
+                                  </TableRow>
+                                );
+                              })}
+                            </TableBody>
+                          </Table>
+                        )}
+                      </DataTable>
+                    </div>
+                  </div>
+                  <nav
+                    className="sticky bottom-0 z-10 mt-auto shrink-0 bg-surface"
+                    aria-label="Role Pagination"
+                  >
+                    <Pagination
+                      page={page}
+                      pageSize={pageSize}
+                      pageSizes={[10, 25, 50, 100]}
+                      totalItems={totalItems}
+                      onChange={value => {
+                        setPage(value.page);
+                        setPageSize(value.pageSize);
+                      }}
+                    />
+                  </nav>
+                </>
+              )}
+            </TableSection>
           )}
-        </TableSection>
-      )}
+        </div>
+      </div>
 
       <RoleDetailsSidePanel
         open={Boolean(selectedRoleDefinitionId)}
@@ -410,6 +423,6 @@ export function RoleCatalogPage() {
         launcherButtonRef={launcherButtonRef}
         onClose={() => setSelectedRoleDefinitionId(null)}
       />
-    </div>
+    </main>
   );
 }

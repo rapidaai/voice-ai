@@ -34,7 +34,6 @@ export function CreateRoleAction({
       {variant === 'header' ? (
         <PrimaryButton
           ref={launcherButtonRef}
-          className="w-full md:w-auto"
           size="md"
           renderIcon={Add}
           onClick={() => setIsOpen(true)}

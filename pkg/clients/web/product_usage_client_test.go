@@ -66,6 +66,10 @@ func (client *productUsageGRPCClientStub) GetOrganizationUsages(context.Context,
 	return nil, errors.New("not implemented")
 }
 
+func (client *productUsageGRPCClientStub) GetOrganizationUsageSummary(context.Context, *protos.GetOrganizationUsageSummaryRequest, ...grpc.CallOption) (*protos.GetOrganizationUsageSummaryResponse, error) {
+	return nil, errors.New("not implemented")
+}
+
 func TestProductUsageClientCreatesAuthenticatedRequest(t *testing.T) {
 	contextKey := struct{}{}
 	internalClient := &productUsageInternalClientStub{contextKey: contextKey}
@@ -199,6 +203,10 @@ func (productUsageGRPCClientFunc) GetProductUsages(context.Context, *protos.GetP
 }
 
 func (productUsageGRPCClientFunc) GetOrganizationUsages(context.Context, *protos.GetOrganizationUsagesRequest, ...grpc.CallOption) (*protos.GetUsagesResponse, error) {
+	return nil, errors.New("not implemented")
+}
+
+func (productUsageGRPCClientFunc) GetOrganizationUsageSummary(context.Context, *protos.GetOrganizationUsageSummaryRequest, ...grpc.CallOption) (*protos.GetOrganizationUsageSummaryResponse, error) {
 	return nil, errors.New("not implemented")
 }
 

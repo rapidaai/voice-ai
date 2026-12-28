@@ -8,7 +8,7 @@ export function Pill(props: HTMLAttributes<HTMLSpanElement>) {
       onClick={props.onClick}
       className={cn(
         'px-3 py-1.5 font-medium truncate',
-        'items-center text-[12px] capitalize bg-layer/30 rounded-[2px]',
+        'items-center text-[12px] capitalize bg-layer/30 app-radius-control',
         'ring-border-strong/20 ring-[1px]',
         props.className,
       )}
