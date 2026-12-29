@@ -29,6 +29,8 @@ var (
 	currencyInput     = "Total: $1,234.56 plus $99.99 equals $1,334.55"
 	dateInput         = "Events on 2024-01-15, 2024-06-30, and 2024-12-25"
 	timeInput         = "Meetings at 09:00, 14:30, and 17:45"
+	timeMarkerInput   = "Meetings at 9:00 AM, 2:30 p.m., and 15:30 PM"
+	wholeNumberInput  = "Rated 3.5 by 10,000 users on 2026-12-27 at 3:30 PM"
 	numberInput       = "We have 5 apples, 12 oranges, and 42 bananas"
 	addressInput      = "Visit 123 Main St, 456 Park Ave, and 789 Oak Rd"
 	urlInput          = "Check https://example.com, www.google.com, and api.test.org"
@@ -121,6 +123,12 @@ func BenchmarkTimeProcessor(b *testing.B) {
 		}
 	})
 
+	b.Run("existing_marker", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			processor.Process(timeMarkerInput)
+		}
+	})
+
 	b.Run("no_match", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
 			processor.Process(noMatchInput)
@@ -146,6 +154,12 @@ func BenchmarkNumberToWordProcessor(b *testing.B) {
 	b.Run("number_input", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
 			processor.Process(numberInput)
+		}
+	})
+
+	b.Run("kept_whole", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			processor.Process(wholeNumberInput)
 		}
 	})
 

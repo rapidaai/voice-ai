@@ -224,7 +224,7 @@ func (n *outputProcessor) buildProcessorPipeline(names []string) []internal_type
 			processor = NewDateProcessor(n.logger)
 		case "time":
 			processor = NewTimeProcessor(n.logger)
-		case "number", "number-to-word":
+		case "number", "number-to-word", "numeral":
 			processor = NewNumberToWordProcessor(n.logger)
 		case "symbol":
 			processor = NewSymbolProcessor(n.logger)

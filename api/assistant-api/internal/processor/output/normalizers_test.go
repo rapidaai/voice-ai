@@ -7,11 +7,15 @@
 package internal_output_processors
 
 import (
+	"context"
+	"strings"
 	"testing"
 
+	internal_output_aggregator_processor "github.com/rapidaai/api/assistant-api/internal/processor/output/aggregator"
 	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // =============================================================================
@@ -194,6 +198,91 @@ func TestTimeProcessor(t *testing.T) {
 			expected: "From 9:00 AM to 5:00 PM",
 		},
 		{
+			name:     "afternoon time that has PM",
+			input:    "Your appointment is at 3:30 PM.",
+			expected: "Your appointment is at 3:30 PM.",
+		},
+		{
+			name:     "midnight time that has AM",
+			input:    "Closes at 12:15am",
+			expected: "Closes at 12:15am",
+		},
+		{
+			name:     "dotted and non-breaking forms",
+			input:    "Open 9:00 a.m. to 5:00\u202fp.m.",
+			expected: "Open 9:00 a.m. to 5:00\u202fp.m.",
+		},
+		{
+			name:     "verb am after a 24-hour time",
+			input:    "Call at 15:30 am I late?",
+			expected: "Call at 3:30 PM am I late?",
+		},
+		{
+			name:     "verb am after midnight",
+			input:    "At 00:15 am I late?",
+			expected: "At 12:15 AM am I late?",
+		},
+		{
+			name:     "marker after midnight in a statement",
+			input:    "At 00:15 am I will be home. Am I late at 15:30?",
+			expected: "At 12:15 AM I will be home. Am I late at 3:30 PM?",
+		},
+		{
+			name:     "12-hour time in a question with another",
+			input:    "At 10:30 am I late or is it 15:30?",
+			expected: "At 10:30 am I late or is it 3:30 PM?",
+		},
+		{
+			name:     "second time in the question",
+			input:    "At 00:15 am I late or is it 15:30?",
+			expected: "At 12:15 AM am I late or is it 3:30 PM?",
+		},
+		{
+			name:     "decimal in the question",
+			input:    "At 00:15 am I supposed to take 0.5 mg or 1.5 at 15:30?",
+			expected: "At 12:15 AM am I supposed to take 0.5 mg or 1.5 at 3:30 PM?",
+		},
+		{
+			name:     "invalid time in a question with another",
+			input:    "At 25:00 am I late or is it 15:30?",
+			expected: "At 25:00 am I late or is it 3:30 PM?",
+		},
+		{
+			name:     "short form in the question",
+			input:    "At 00:15 am I seeing Dr. Smith?",
+			expected: "At 12:15 AM am I seeing Dr. Smith?",
+		},
+		{
+			name:     "non-breaking space before the verb after midnight",
+			input:    "At 00:15\u00a0am I late?",
+			expected: "At 12:15 AM\u00a0am I late?",
+		},
+		{
+			name:     "non-breaking space after the verb",
+			input:    "At 00:15 am\u00a0I late?",
+			expected: "At 12:15 AM am\u00a0I late?",
+		},
+		{
+			name:     "non-breaking space before the verb after a 24-hour time",
+			input:    "At 15:30\u00a0am I late?",
+			expected: "At 3:30 PM\u00a0am I late?",
+		},
+		{
+			name:     "24-hour time that also has a marker",
+			input:    "From 00:15 AM to 15:30 PM",
+			expected: "From 12:15 AM to 3:30 PM",
+		},
+		{
+			name:     "24-hour time that contradicts its marker",
+			input:    "At 15:30 AM",
+			expected: "At 15:30 AM",
+		},
+		{
+			name:     "word after the time that starts with a or p",
+			input:    "At 14:30 a man called, at 15:00 people left",
+			expected: "At 2:30 PM a man called, at 3:00 PM people left",
+		},
+		{
 			name:     "no time in text",
 			input:    "No time here",
 			expected: "No time here",
@@ -254,7 +343,57 @@ func TestNumberToWordProcessor(t *testing.T) {
 		{
 			name:     "zero",
 			input:    "Score is 0",
-			expected: "Score is ", // BUG: returns empty string for 0
+			expected: "Score is zero",
+		},
+		{
+			name:     "decimal unchanged",
+			input:    "Rated 3.5 by 12 people",
+			expected: "Rated 3.5 by twelve people",
+		},
+		{
+			name:     "grouped number unchanged",
+			input:    "We have 10,000 users",
+			expected: "We have 10,000 users",
+		},
+		{
+			name:     "decimal without a leading zero unchanged",
+			input:    "Rates are .05, -.05 and 5",
+			expected: "Rates are .05, -.05 and five",
+		},
+		{
+			name:     "dates unchanged",
+			input:    "On 2026-12-27, 27/12/2026, 27-12-2026 and 2026.12.27",
+			expected: "On 2026-12-27, 27/12/2026, 27-12-2026 and 2026.12.27",
+		},
+		{
+			name:     "list without spaces",
+			input:    "Choose options 1,2,3.",
+			expected: "Choose options one,two,three.",
+		},
+		{
+			name:     "list with items that are no short number",
+			input:    "Sizes 1,2,3mm, item1,2,3x, 1,2,100 and 100,1,2.5",
+			expected: "Sizes one,two,3mm, item1,two,3x, one,two,100 and 100,one,2.5",
+		},
+		{
+			name:     "decimal with a comma unchanged",
+			input:    "La note est 3,5 et le taux 0,05",
+			expected: "La note est 3,5 et le taux 0,05",
+		},
+		{
+			name:     "grouped amounts unchanged",
+			input:    "Paid 1,234.50 of 1,00,000, 12,34,567 or 1,234,567",
+			expected: "Paid 1,234.50 of 1,00,000, 12,34,567 or 1,234,567",
+		},
+		{
+			name:     "clock time unchanged",
+			input:    "Room 5 at 3:05 PM or 10:00 AM",
+			expected: "Room five at 3:05 PM or 10:00 AM",
+		},
+		{
+			name:     "numbers before punctuation",
+			input:    "Pick 1, 2, or 3.",
+			expected: "Pick one, two, or three.",
 		},
 		{
 			name:     "multiple numbers",
@@ -951,17 +1090,64 @@ func TestNilSafeProcessors(t *testing.T) {
 // Specific Bug Reproduction Tests
 // =============================================================================
 
+func TestBuildProcessorPipelineAcceptsConsoleNumberOption(t *testing.T) {
+	logger, _ := commons.NewApplicationLogger()
+	n := &outputProcessor{logger: logger}
+
+	// "numeral" is the name the console saves for the number dictionary.
+	processors := n.buildProcessorPipeline([]string{"time", "numeral"})
+	require.Len(t, processors, 2)
+
+	text := "You have 0 messages and a call at 15:05."
+	for _, processor := range processors {
+		text = processor.Process(text)
+	}
+	assert.Equal(t, "You have zero messages and a call at 3:05 PM.", text)
+}
+
+func TestDateSurvivesNumberProcessorInEitherOrder(t *testing.T) {
+	logger, _ := commons.NewApplicationLogger()
+	n := &outputProcessor{logger: logger}
+
+	for _, names := range [][]string{{"numeral", "date"}, {"date", "numeral"}} {
+		text := "Event on 2026-12-27"
+		for _, processor := range n.buildProcessorPipeline(names) {
+			text = processor.Process(text)
+		}
+		assert.Contains(t, []string{"Event on December 27, 2026", "Event on December twenty-seven, 2026"}, text, names)
+	}
+}
+
+func TestStreamedNumbersReachProcessorsWhole(t *testing.T) {
+	logger, _ := commons.NewApplicationLogger()
+	var spoken strings.Builder
+	n := &outputProcessor{
+		logger: logger,
+		onPacket: func(_ context.Context, pkts ...internal_type.Packet) error {
+			for _, pkt := range pkts {
+				if text, ok := pkt.(internal_type.TextToSpeechTextPacket); ok {
+					spoken.WriteString(text.Text)
+				}
+			}
+			return nil
+		},
+	}
+	aggregator, err := internal_output_aggregator_processor.NewLLMTextAggregator(t.Context(), logger, n.onAggregated)
+	require.NoError(t, err)
+	defer aggregator.Close()
+	n.aggregator = aggregator
+	n.processors = n.buildProcessorPipeline([]string{"time", "numeral"})
+
+	for _, delta := range []string{"Rated 3.5", ". Call at 15", ":", "30", " or 3", ":", "05 PM", "."} {
+		require.NoError(t, n.Process(t.Context(), internal_type.LLMResponseDeltaPacket{ContextID: "ctx", Text: delta}))
+	}
+	require.NoError(t, n.Process(t.Context(), internal_type.LLMResponseDonePacket{ContextID: "ctx"}))
+
+	assert.Equal(t, "Rated 3.5. Call at 3:30 PM or 3:05 PM.", spoken.String())
+}
+
 func TestKnownIssues(t *testing.T) {
 	logger, _ := commons.NewApplicationLogger()
-
-	t.Run("number_to_word_zero_returns_empty", func(t *testing.T) {
-		processor := NewNumberToWordProcessor(logger)
-		// This is a known bug - 0 returns empty string
-		// Expected: "Count is zero"
-		// Actual: "Count is "
-		result := processor.Process("Count is 0")
-		assert.Equal(t, "Count is ", result)
-	})
 
 	t.Run("currency_without_cents_not_matched", func(t *testing.T) {
 		processor := NewCurrencyProcessor(logger)
