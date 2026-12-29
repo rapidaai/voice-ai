@@ -14,9 +14,8 @@ import (
 	"github.com/rapidaai/pkg/commons"
 )
 
-// numberList matches a list without spaces, such as 1,2,3. One comma may be a decimal
-// (3,5), and three digits after a comma a grouped number (10,000).
-var numberList = regexp.MustCompile(`^\d{1,2}(?:,\d{1,2}){2,}$`)
+// groupedNumber matches a number with separators, such as 10,000 or 1,00,000.50.
+var groupedNumber = regexp.MustCompile(`^[^,]*\d(?:,\d{2,3})*,\d{3}(?:[^\d,]|$)`)
 
 type numberToWordProcessor struct {
 	logger commons.Logger
@@ -39,17 +38,16 @@ func NewNumberToWordProcessor(logger commons.Logger) internal_type.TextProcessor
 
 func (nwn *numberToWordProcessor) Process(s string) string {
 	return nwn.re.ReplaceAllStringFunc(s, func(match string) string {
-		if strings.ContainsAny(match, ".,:-/") && !numberList.MatchString(match) {
+		items := strings.Split(match, ",")
+		// One comma may be a decimal (3,5). More of them are a grouped number or a list (1,2,3).
+		if len(items) == 2 || groupedNumber.MatchString(match) {
 			return match
 		}
-		items := strings.Split(match, ",")
 		for i, item := range items {
-			num, err := strconv.Atoi(item)
-			if err != nil {
-				nwn.logger.Warn("Failed to parse number", "error", err, "number", match)
-				return match
+			// Anything but a short number, such as 3.5, 3mm or 2026-12-27, is left as it is.
+			if num, err := strconv.Atoi(item); err == nil && len(item) <= 2 {
+				items[i] = nwn.numberToWord(num)
 			}
-			items[i] = nwn.numberToWord(num)
 		}
 		return strings.Join(items, ",")
 	})
