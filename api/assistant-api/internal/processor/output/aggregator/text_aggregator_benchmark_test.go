@@ -376,3 +376,25 @@ func BenchmarkUnicodeBoundaries(b *testing.B) {
 		aggregator.Close()
 	}
 }
+
+// BenchmarkNumericBoundaries measures deltas that split decimals and clock times
+func BenchmarkNumericBoundaries(b *testing.B) {
+	logger, _ := commons.NewApplicationLogger()
+	ctx := context.Background()
+
+	deltas := []string{"Rated ", "3", ".", "5", " stars at 3", ":", "30", " PM", "."}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+
+	for i := 0; i < b.N; i++ {
+		aggregator, _ := NewLLMTextAggregator(b.Context(), logger, nil)
+		for _, text := range deltas {
+			aggregator.Aggregate(ctx, internal_type.LLMResponseDeltaPacket{
+				ContextID: "speaker1",
+				Text:      text,
+			})
+		}
+		aggregator.Close()
+	}
+}
