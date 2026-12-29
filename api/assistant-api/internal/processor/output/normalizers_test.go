@@ -248,6 +248,26 @@ func TestTimeProcessor(t *testing.T) {
 			expected: "At 25:00 am I late or is it 3:30 PM?",
 		},
 		{
+			name:     "short form in the question",
+			input:    "At 00:15 am I seeing Dr. Smith?",
+			expected: "At 12:15 AM am I seeing Dr. Smith?",
+		},
+		{
+			name:     "non-breaking space before the verb after midnight",
+			input:    "At 00:15\u00a0am I late?",
+			expected: "At 12:15 AM\u00a0am I late?",
+		},
+		{
+			name:     "non-breaking space after the verb",
+			input:    "At 00:15 am\u00a0I late?",
+			expected: "At 12:15 AM am\u00a0I late?",
+		},
+		{
+			name:     "non-breaking space before the verb after a 24-hour time",
+			input:    "At 15:30\u00a0am I late?",
+			expected: "At 3:30 PM\u00a0am I late?",
+		},
+		{
 			name:     "24-hour time that also has a marker",
 			input:    "From 00:15 AM to 15:30 PM",
 			expected: "From 12:15 AM to 3:30 PM",
