@@ -238,6 +238,16 @@ func TestTimeProcessor(t *testing.T) {
 			expected: "At 12:15 AM am I late or is it 3:30 PM?",
 		},
 		{
+			name:     "decimal in the question",
+			input:    "At 00:15 am I supposed to take 0.5 mg or 1.5 at 15:30?",
+			expected: "At 12:15 AM am I supposed to take 0.5 mg or 1.5 at 3:30 PM?",
+		},
+		{
+			name:     "invalid time in a question with another",
+			input:    "At 25:00 am I late or is it 15:30?",
+			expected: "At 25:00 am I late or is it 3:30 PM?",
+		},
+		{
 			name:     "24-hour time that also has a marker",
 			input:    "From 00:15 AM to 15:30 PM",
 			expected: "From 12:15 AM to 3:30 PM",
