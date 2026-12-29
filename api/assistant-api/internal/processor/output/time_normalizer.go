@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
 	"github.com/rapidaai/pkg/commons"
@@ -26,8 +27,8 @@ func NewTimeProcessor(logger commons.Logger) internal_type.TextProcessor {
 		// The optional group is an AM or PM that the text already has.
 		re: regexp.MustCompile(`(\d{1,2}:\d{2})([\s\p{Zs}]*(?i:[ap]\.?[\s\p{Zs}]?m)\b)?`),
 		// What follows an "am" that is a verb, as in "at 00:15 am I late?". The point
-		// of a decimal does not end the question.
-		question: regexp.MustCompile(`^\s+I\b(?:[^.!?]|\.\d)*\?`),
+		// of a decimal or of a short form such as "Dr." does not end the question.
+		question: regexp.MustCompile(`^[\s\p{Zs}]+I\b(?:[^.!?]|\.\d|\b(?:Dr|Mr|Mrs|Ms|Prof|St|vs)\.)*\?`),
 	}
 }
 
@@ -59,7 +60,9 @@ func (tn *timeProcessor) speak(clock, suffix, after string) string {
 	if t.Hour() > 0 && t.Hour() <= 12 {
 		return clock + suffix
 	}
-	if strings.HasSuffix(suffix, " am") && (t.Hour() > 12 || tn.question.MatchString(after)) {
+	// The verb is a separate word in lower case. The space may be a non-breaking one.
+	word := strings.TrimLeftFunc(suffix, unicode.IsSpace)
+	if word == "am" && word != suffix && (t.Hour() > 12 || tn.question.MatchString(after)) {
 		return spoken + suffix
 	}
 	if strings.ContainsAny(suffix, "pP") == (t.Hour() > 12) {
