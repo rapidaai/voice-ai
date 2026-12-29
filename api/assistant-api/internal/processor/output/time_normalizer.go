@@ -22,15 +22,16 @@ type timeProcessor struct {
 func NewTimeProcessor(logger commons.Logger) internal_type.TextProcessor {
 	return &timeProcessor{
 		logger: logger,
-		// The optional last group is an AM or PM that the text already has.
-		re: regexp.MustCompile(`(?i)(\d{1,2}:\d{2})([\s\p{Zs}]*[ap]\.?[\s\p{Zs}]?m\b)?`),
+		// The optional groups are an AM or PM that the text already has, and an "I" that
+		// shows it is the verb, as in "at 00:15 am I late".
+		re: regexp.MustCompile(`(\d{1,2}:\d{2})(?:([\s\p{Zs}]*(?i:[ap]\.?[\s\p{Zs}]?m)\b)(\s+I\b)?)?`),
 	}
 }
 
 func (tn *timeProcessor) Process(s string) string {
 	return tn.re.ReplaceAllStringFunc(s, func(match string) string {
 		groups := tn.re.FindStringSubmatch(match)
-		clock, suffix := groups[1], groups[2]
+		clock, suffix, subject := groups[1], groups[2], groups[3]
 		t, err := time.Parse("15:04", clock)
 		if err != nil {
 			tn.logger.Warn("Failed to parse time", "error", err, "time", match)
@@ -38,15 +39,16 @@ func (tn *timeProcessor) Process(s string) string {
 		}
 		spoken := t.Format("3:04 PM")
 		marker := strings.ToLower(strings.TrimSpace(suffix))
+		is24Hour := t.Hour() > 12 || t.Hour() == 0
+		isVerb := strings.HasSuffix(suffix, " am") && (t.Hour() > 12 || subject != "")
 		switch {
 		case suffix == "":
 			return spoken
-		case t.Hour() > 12 && marker[0] == 'p', t.Hour() == 0 && marker[0] == 'a':
-			// A 24-hour time with a matching marker, such as 15:30 PM.
-			return spoken
-		case t.Hour() > 12 && strings.HasSuffix(suffix, " am"):
-			// The verb, as in "at 15:30 am I late".
-			return spoken + suffix
+		case is24Hour && isVerb:
+			return spoken + suffix + subject
+		case is24Hour && (marker[0] == 'p') == (t.Hour() > 12):
+			// The marker agrees with the clock, such as 15:30 PM.
+			return spoken + subject
 		default:
 			return match
 		}
