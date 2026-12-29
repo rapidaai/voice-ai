@@ -33,6 +33,8 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
 	"github.com/rapidaai/pkg/commons"
@@ -298,17 +300,14 @@ func splitsNumber(text string, start, end int) bool {
 	if mark != "." && mark != ":" {
 		return false
 	}
-	afterDigit := start > 0 && isDigit(text[start-1])
+	before, _ := utf8.DecodeLastRuneInString(text[:start])
+	afterDigit := before >= '0' && before <= '9'
 	// A decimal without a leading zero, such as .05, -.05 or $.50.
-	leadingPoint := mark == "." && start > 0 && strings.IndexByte(" \t\n+-$(", text[start-1]) >= 0
-	if end == len(text) {
-		return afterDigit || leadingPoint
+	leadingPoint := mark == "." && (start == 0 || unicode.IsSpace(before) || strings.ContainsRune("+-$€£₹(‘“", before))
+	if !afterDigit && !leadingPoint {
+		return false
 	}
-	return isDigit(text[end]) && (afterDigit || leadingPoint || (mark == "." && start == 0))
-}
-
-func isDigit(b byte) bool {
-	return b >= '0' && b <= '9'
+	return end == len(text) || (text[end] >= '0' && text[end] <= '9')
 }
 
 // flushBufferLocked emits any non-empty buffered text as a non-final
