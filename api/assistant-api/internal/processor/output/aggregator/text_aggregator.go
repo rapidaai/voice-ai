@@ -300,10 +300,15 @@ func splitsNumber(text string, start, end int) bool {
 	if mark != "." && mark != ":" {
 		return false
 	}
-	before, _ := utf8.DecodeLastRuneInString(text[:start])
+	before, size := utf8.DecodeLastRuneInString(text[:start])
 	afterDigit := before >= '0' && before <= '9'
 	// A decimal without a leading zero, such as .05, -.05 or $.50.
 	leadingPoint := mark == "." && (start == 0 || unicode.IsSpace(before) || strings.ContainsRune("+-$€£₹(‘“", before))
+	if mark == "." && (before == '\'' || before == '"') {
+		// A straight quote may also close a sentence, so it counts only after a space.
+		outside, _ := utf8.DecodeLastRuneInString(text[:start-size])
+		leadingPoint = start == size || unicode.IsSpace(outside)
+	}
 	if !afterDigit && !leadingPoint {
 		return false
 	}
