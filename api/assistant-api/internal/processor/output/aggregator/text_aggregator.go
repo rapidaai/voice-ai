@@ -263,9 +263,15 @@ func (st *textAggregator) extractSentencesAtBoundaryLocked(contextID string) {
 		return
 	}
 
-	// The last match end position is the split point between complete and
-	// incomplete text.
-	lastBoundaryEnd := matches[len(matches)-1][1]
+	// The end of the last boundary that is not inside a number is the split point
+	// between complete and incomplete text.
+	lastBoundaryEnd := 0
+	for i := len(matches) - 1; i >= 0; i-- {
+		if !splitsNumber(text, matches[i][0], matches[i][1]) {
+			lastBoundaryEnd = matches[i][1]
+			break
+		}
+	}
 	if lastBoundaryEnd == 0 {
 		return
 	}
@@ -282,6 +288,27 @@ func (st *textAggregator) extractSentencesAtBoundaryLocked(contextID string) {
 	if lastBoundaryEnd < len(text) {
 		st.buffer.WriteString(text[lastBoundaryEnd:])
 	}
+}
+
+// splitsNumber reports whether the "." or ":" at text[start:end] belongs to a
+// decimal or a clock time. At the end of the text the next delta may still bring
+// the other digits, so the mark is held back until more text or the done packet.
+func splitsNumber(text string, start, end int) bool {
+	mark := text[start:end]
+	if mark != "." && mark != ":" {
+		return false
+	}
+	afterDigit := start > 0 && isDigit(text[start-1])
+	// A decimal without a leading zero, such as .05, -.05 or $.50.
+	leadingPoint := mark == "." && start > 0 && strings.IndexByte(" \t\n+-$(", text[start-1]) >= 0
+	if end == len(text) {
+		return afterDigit || leadingPoint
+	}
+	return isDigit(text[end]) && (afterDigit || leadingPoint || (mark == "." && start == 0))
+}
+
+func isDigit(b byte) bool {
+	return b >= '0' && b <= '9'
 }
 
 // flushBufferLocked emits any non-empty buffered text as a non-final
