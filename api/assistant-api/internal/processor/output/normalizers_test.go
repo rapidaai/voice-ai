@@ -218,6 +218,11 @@ func TestTimeProcessor(t *testing.T) {
 			expected: "Call at 3:30 PM am I late?",
 		},
 		{
+			name:     "verb am after midnight",
+			input:    "At 00:15 am I late?",
+			expected: "At 12:15 AM am I late?",
+		},
+		{
 			name:     "24-hour time that also has a marker",
 			input:    "From 00:15 AM to 15:30 PM",
 			expected: "From 12:15 AM to 3:30 PM",
@@ -321,9 +326,9 @@ func TestNumberToWordProcessor(t *testing.T) {
 			expected: "Choose options one,two,three.",
 		},
 		{
-			name:     "list next to letters unchanged",
-			input:    "Sizes 1,2,3mm, model v1,2,3",
-			expected: "Sizes 1,2,3mm, model v1,2,3",
+			name:     "list with items that are no short number",
+			input:    "Sizes 1,2,3mm, item1,2,3x, 1,2,100 and 100,1,2.5",
+			expected: "Sizes one,two,3mm, item1,two,3x, one,two,100 and 100,one,2.5",
 		},
 		{
 			name:     "decimal with a comma unchanged",
@@ -332,8 +337,8 @@ func TestNumberToWordProcessor(t *testing.T) {
 		},
 		{
 			name:     "grouped amounts unchanged",
-			input:    "Paid 1,234.50 of 1,00,000",
-			expected: "Paid 1,234.50 of 1,00,000",
+			input:    "Paid 1,234.50 of 1,00,000, 12,34,567 or 1,234,567",
+			expected: "Paid 1,234.50 of 1,00,000, 12,34,567 or 1,234,567",
 		},
 		{
 			name:     "clock time unchanged",
