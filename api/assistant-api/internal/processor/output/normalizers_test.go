@@ -7,8 +7,11 @@
 package internal_output_processors
 
 import (
+	"context"
+	"strings"
 	"testing"
 
+	internal_output_aggregator_processor "github.com/rapidaai/api/assistant-api/internal/processor/output/aggregator"
 	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
 	"github.com/rapidaai/pkg/commons"
 	"github.com/stretchr/testify/assert"
@@ -210,6 +213,21 @@ func TestTimeProcessor(t *testing.T) {
 			expected: "Open 9:00 a.m. to 5:00\u202fp.m.",
 		},
 		{
+			name:     "verb am after a 24-hour time",
+			input:    "Call at 15:30 am I late?",
+			expected: "Call at 3:30 PM am I late?",
+		},
+		{
+			name:     "24-hour time that also has a marker",
+			input:    "From 00:15 AM to 15:30 PM",
+			expected: "From 12:15 AM to 3:30 PM",
+		},
+		{
+			name:     "24-hour time that contradicts its marker",
+			input:    "At 15:30 AM",
+			expected: "At 15:30 AM",
+		},
+		{
 			name:     "word after the time that starts with a or p",
 			input:    "At 14:30 a man called, at 15:00 people left",
 			expected: "At 2:30 PM a man called, at 3:00 PM people left",
@@ -286,6 +304,26 @@ func TestNumberToWordProcessor(t *testing.T) {
 			name:     "grouped number unchanged",
 			input:    "We have 10,000 users",
 			expected: "We have 10,000 users",
+		},
+		{
+			name:     "decimal without a leading zero unchanged",
+			input:    "Rates are .05, -.05 and 5",
+			expected: "Rates are .05, -.05 and five",
+		},
+		{
+			name:     "dates unchanged",
+			input:    "On 2026-12-27, 27/12/2026, 27-12-2026 and 2026.12.27",
+			expected: "On 2026-12-27, 27/12/2026, 27-12-2026 and 2026.12.27",
+		},
+		{
+			name:     "list without spaces",
+			input:    "Choose options 1,2,3.",
+			expected: "Choose options one,two,three.",
+		},
+		{
+			name:     "grouped amounts unchanged",
+			input:    "Paid 1,234.50 of 1,00,000",
+			expected: "Paid 1,234.50 of 1,00,000",
 		},
 		{
 			name:     "clock time unchanged",
@@ -1005,6 +1043,47 @@ func TestBuildProcessorPipelineAcceptsConsoleNumberOption(t *testing.T) {
 		text = processor.Process(text)
 	}
 	assert.Equal(t, "You have zero messages and a call at 3:05 PM.", text)
+}
+
+func TestDateSurvivesNumberProcessorInEitherOrder(t *testing.T) {
+	logger, _ := commons.NewApplicationLogger()
+	n := &outputProcessor{logger: logger}
+
+	for _, names := range [][]string{{"numeral", "date"}, {"date", "numeral"}} {
+		text := "Event on 2026-12-27"
+		for _, processor := range n.buildProcessorPipeline(names) {
+			text = processor.Process(text)
+		}
+		assert.Contains(t, []string{"Event on December 27, 2026", "Event on December twenty-seven, 2026"}, text, names)
+	}
+}
+
+func TestStreamedNumbersReachProcessorsWhole(t *testing.T) {
+	logger, _ := commons.NewApplicationLogger()
+	var spoken strings.Builder
+	n := &outputProcessor{
+		logger: logger,
+		onPacket: func(_ context.Context, pkts ...internal_type.Packet) error {
+			for _, pkt := range pkts {
+				if text, ok := pkt.(internal_type.TextToSpeechTextPacket); ok {
+					spoken.WriteString(text.Text)
+				}
+			}
+			return nil
+		},
+	}
+	aggregator, err := internal_output_aggregator_processor.NewLLMTextAggregator(t.Context(), logger, n.onAggregated)
+	require.NoError(t, err)
+	defer aggregator.Close()
+	n.aggregator = aggregator
+	n.processors = n.buildProcessorPipeline([]string{"time", "numeral"})
+
+	for _, delta := range []string{"Rated 3.5", ". Call at 15", ":", "30", " or 3", ":", "05 PM", "."} {
+		require.NoError(t, n.Process(t.Context(), internal_type.LLMResponseDeltaPacket{ContextID: "ctx", Text: delta}))
+	}
+	require.NoError(t, n.Process(t.Context(), internal_type.LLMResponseDonePacket{ContextID: "ctx"}))
+
+	assert.Equal(t, "Rated 3.5. Call at 3:30 PM or 3:05 PM.", spoken.String())
 }
 
 func TestKnownIssues(t *testing.T) {
