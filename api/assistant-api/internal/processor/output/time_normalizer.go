@@ -15,42 +15,56 @@ import (
 )
 
 type timeProcessor struct {
-	logger commons.Logger
-	re     *regexp.Regexp
+	logger   commons.Logger
+	re       *regexp.Regexp
+	question *regexp.Regexp
 }
 
 func NewTimeProcessor(logger commons.Logger) internal_type.TextProcessor {
 	return &timeProcessor{
 		logger: logger,
-		// The optional groups are an AM or PM that the text already has, and a question
-		// that shows it is the verb, as in "at 00:15 am I late?".
-		re: regexp.MustCompile(`(\d{1,2}:\d{2})(?:([\s\p{Zs}]*(?i:[ap]\.?[\s\p{Zs}]?m)\b)(\s+I\b[^.!?]*\?)?)?`),
+		// The optional group is an AM or PM that the text already has.
+		re: regexp.MustCompile(`(\d{1,2}:\d{2})([\s\p{Zs}]*(?i:[ap]\.?[\s\p{Zs}]?m)\b)?`),
+		// What follows an "am" that is a verb, as in "at 00:15 am I late?". The point
+		// of a decimal does not end the question.
+		question: regexp.MustCompile(`^\s+I\b(?:[^.!?]|\.\d)*\?`),
 	}
 }
 
 func (tn *timeProcessor) Process(s string) string {
-	return tn.re.ReplaceAllStringFunc(s, func(match string) string {
-		groups := tn.re.FindStringSubmatch(match)
-		clock, suffix, subject := groups[1], groups[2], groups[3]
-		t, err := time.Parse("15:04", clock)
-		if err != nil {
-			tn.logger.Warn("Failed to parse time", "error", err, "time", match)
-			return match
-		}
-		spoken := t.Format("3:04 PM")
-		marker := strings.ToLower(strings.TrimSpace(suffix))
-		is24Hour := t.Hour() > 12 || t.Hour() == 0
-		isVerb := strings.HasSuffix(suffix, " am") && (t.Hour() > 12 || subject != "")
-		switch {
-		case suffix == "":
-			return spoken
-		case is24Hour && isVerb:
-			return spoken + suffix + tn.Process(subject)
-		case is24Hour && (marker[0] == 'p') == (t.Hour() > 12):
-			// The marker agrees with the clock, such as 15:30 PM.
-			return spoken + tn.Process(subject)
-		default:
-			return clock + suffix + tn.Process(subject)
-		}
-	})
+	var spoken strings.Builder
+	last := 0
+	for _, loc := range tn.re.FindAllStringSubmatchIndex(s, -1) {
+		clock, suffix := s[loc[2]:loc[3]], s[loc[3]:loc[1]]
+		spoken.WriteString(s[last:loc[0]])
+		spoken.WriteString(tn.speak(clock, suffix, s[loc[1]:]))
+		last = loc[1]
+	}
+	spoken.WriteString(s[last:])
+	return spoken.String()
+}
+
+// speak returns a clock and the AM or PM behind it as they are said. The text
+// after them tells whether an "am" is the verb.
+func (tn *timeProcessor) speak(clock, suffix, after string) string {
+	t, err := time.Parse("15:04", clock)
+	if err != nil {
+		tn.logger.Warn("Failed to parse time", "error", err, "time", clock)
+		return clock + suffix
+	}
+	spoken := t.Format("3:04 PM")
+	if suffix == "" {
+		return spoken
+	}
+	if t.Hour() > 0 && t.Hour() <= 12 {
+		return clock + suffix
+	}
+	if strings.HasSuffix(suffix, " am") && (t.Hour() > 12 || tn.question.MatchString(after)) {
+		return spoken + suffix
+	}
+	if strings.ContainsAny(suffix, "pP") == (t.Hour() > 12) {
+		// The marker agrees with the clock, such as 15:30 PM.
+		return spoken
+	}
+	return clock + suffix
 }
