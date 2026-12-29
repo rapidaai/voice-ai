@@ -7,6 +7,7 @@ package internal_output_processors
 
 import (
 	"regexp"
+	"strings"
 	"time"
 
 	internal_type "github.com/rapidaai/api/assistant-api/internal/type"
@@ -28,14 +29,26 @@ func NewTimeProcessor(logger commons.Logger) internal_type.TextProcessor {
 
 func (tn *timeProcessor) Process(s string) string {
 	return tn.re.ReplaceAllStringFunc(s, func(match string) string {
-		if tn.re.FindStringSubmatch(match)[2] != "" {
-			return match
-		}
-		t, err := time.Parse("15:04", match)
+		groups := tn.re.FindStringSubmatch(match)
+		clock, suffix := groups[1], groups[2]
+		t, err := time.Parse("15:04", clock)
 		if err != nil {
 			tn.logger.Warn("Failed to parse time", "error", err, "time", match)
 			return match
 		}
-		return t.Format("3:04 PM")
+		spoken := t.Format("3:04 PM")
+		marker := strings.ToLower(strings.TrimSpace(suffix))
+		switch {
+		case suffix == "":
+			return spoken
+		case t.Hour() > 12 && marker[0] == 'p', t.Hour() == 0 && marker[0] == 'a':
+			// A 24-hour time with a matching marker, such as 15:30 PM.
+			return spoken
+		case t.Hour() > 12 && strings.HasSuffix(suffix, " am"):
+			// The verb, as in "at 15:30 am I late".
+			return spoken + suffix
+		default:
+			return match
+		}
 	})
 }
