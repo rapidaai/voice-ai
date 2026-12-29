@@ -22,9 +22,9 @@ type timeProcessor struct {
 func NewTimeProcessor(logger commons.Logger) internal_type.TextProcessor {
 	return &timeProcessor{
 		logger: logger,
-		// The optional groups are an AM or PM that the text already has, and an "I" that
-		// shows it is the verb, as in "at 00:15 am I late".
-		re: regexp.MustCompile(`(\d{1,2}:\d{2})(?:([\s\p{Zs}]*(?i:[ap]\.?[\s\p{Zs}]?m)\b)(\s+I\b)?)?`),
+		// The optional groups are an AM or PM that the text already has, and a question
+		// that shows it is the verb, as in "at 00:15 am I late?".
+		re: regexp.MustCompile(`(\d{1,2}:\d{2})(?:([\s\p{Zs}]*(?i:[ap]\.?[\s\p{Zs}]?m)\b)(\s+I\b[^.!?]*\?)?)?`),
 	}
 }
 
@@ -45,12 +45,12 @@ func (tn *timeProcessor) Process(s string) string {
 		case suffix == "":
 			return spoken
 		case is24Hour && isVerb:
-			return spoken + suffix + subject
+			return spoken + suffix + tn.Process(subject)
 		case is24Hour && (marker[0] == 'p') == (t.Hour() > 12):
 			// The marker agrees with the clock, such as 15:30 PM.
-			return spoken + subject
+			return spoken + tn.Process(subject)
 		default:
-			return match
+			return clock + suffix + tn.Process(subject)
 		}
 	})
 }
