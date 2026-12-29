@@ -9,6 +9,7 @@ package internal_output_aggregator_processors
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -463,10 +464,56 @@ func TestLargeBatch(t *testing.T) {
 			Text:      fmt.Sprintf("Text %d.", i),
 		})
 	}
+	// The last sentence ends in a digit and a period, so it waits for the done packet.
+	aggregator.Aggregate(ctx, internal_type.LLMResponseDonePacket{ContextID: "speaker1"})
 
 	results := collect()
-	if len(results) != batchSize {
-		t.Errorf("expected %d results, got %d", batchSize, len(results))
+	if len(results) != batchSize+1 {
+		t.Errorf("expected %d sentences and a done packet, got %d packets", batchSize, len(results))
+	}
+}
+
+func TestNumbersAreNotSentenceBoundaries(t *testing.T) {
+	tests := []struct {
+		name     string
+		deltas   []string
+		expected []string
+	}{
+		{"decimal", []string{"Rated ", "3", ".", "5", " stars", "."}, []string{"Rated 3.5 stars."}},
+		{"decimal then period", []string{"Rated 3.5", "."}, []string{"Rated 3.5."}},
+		{"clock time", []string{"Call at 3", ":", "30", " PM", "."}, []string{"Call at 3:30 PM."}},
+		{"leading point", []string{"Use ", ".", "5 mg", "."}, []string{"Use .5 mg."}},
+		{"negative leading point", []string{"It is -", ".", "05", "!"}, []string{"It is -.05!"}},
+		{"number ends the sentence", []string{"Pick 3", ".", " Next", "."}, []string{"Pick 3.", " Next."}},
+		{"label with a number", []string{"Step 1", ":", " sit", "."}, []string{"Step 1:", " sit."}},
+		{"word before the mark", []string{"Done", ".", "3 left", "."}, []string{"Done.", "3 left."}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			logger, _ := commons.NewApplicationLogger()
+			onPacket, collect := newCollector()
+			aggregator, _ := NewLLMTextAggregator(t.Context(), logger, onPacket)
+			defer aggregator.Close()
+
+			for _, delta := range tt.deltas {
+				if err := aggregator.Aggregate(t.Context(), internal_type.LLMResponseDeltaPacket{ContextID: "llm", Text: delta}); err != nil {
+					t.Fatalf("Aggregate failed: %v", err)
+				}
+			}
+			if err := aggregator.Aggregate(t.Context(), internal_type.LLMResponseDonePacket{ContextID: "llm"}); err != nil {
+				t.Fatalf("Aggregate failed: %v", err)
+			}
+
+			var got []string
+			for _, packet := range collect() {
+				if text, ok := packet.(internal_type.TextToSpeechTextPacket); ok {
+					got = append(got, text.Text)
+				}
+			}
+			if !slices.Equal(got, tt.expected) {
+				t.Errorf("expected %q, got %q", tt.expected, got)
+			}
+		})
 	}
 }
 
