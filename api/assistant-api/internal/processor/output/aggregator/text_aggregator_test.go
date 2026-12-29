@@ -483,6 +483,8 @@ func TestNumbersAreNotSentenceBoundaries(t *testing.T) {
 		{"decimal then period", []string{"Rated 3.5", "."}, []string{"Rated 3.5."}},
 		{"clock time", []string{"Call at 3", ":", "30", " PM", "."}, []string{"Call at 3:30 PM."}},
 		{"leading point", []string{"Use ", ".", "5 mg", "."}, []string{"Use .5 mg."}},
+		{"leading point at the start", []string{".", "05!"}, []string{".05!"}},
+		{"quoted leading point", []string{"Use ‘.", "05’."}, []string{"Use ‘.05’."}},
 		{"negative leading point", []string{"It is -", ".", "05", "!"}, []string{"It is -.05!"}},
 		{"number ends the sentence", []string{"Pick 3", ".", " Next", "."}, []string{"Pick 3.", " Next."}},
 		{"label with a number", []string{"Step 1", ":", " sit", "."}, []string{"Step 1:", " sit."}},
