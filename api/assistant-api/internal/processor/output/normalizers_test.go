@@ -223,6 +223,21 @@ func TestTimeProcessor(t *testing.T) {
 			expected: "At 12:15 AM am I late?",
 		},
 		{
+			name:     "marker after midnight in a statement",
+			input:    "At 00:15 am I will be home. Am I late at 15:30?",
+			expected: "At 12:15 AM I will be home. Am I late at 3:30 PM?",
+		},
+		{
+			name:     "12-hour time in a question with another",
+			input:    "At 10:30 am I late or is it 15:30?",
+			expected: "At 10:30 am I late or is it 3:30 PM?",
+		},
+		{
+			name:     "second time in the question",
+			input:    "At 00:15 am I late or is it 15:30?",
+			expected: "At 12:15 AM am I late or is it 3:30 PM?",
+		},
+		{
 			name:     "24-hour time that also has a marker",
 			input:    "From 00:15 AM to 15:30 PM",
 			expected: "From 12:15 AM to 3:30 PM",
