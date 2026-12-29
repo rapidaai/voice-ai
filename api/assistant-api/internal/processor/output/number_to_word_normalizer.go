@@ -7,6 +7,7 @@ package internal_output_processors
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -22,13 +23,12 @@ type numberToWordProcessor struct {
 func NewNumberToWordProcessor(logger commons.Logger) internal_type.TextProcessor {
 	return &numberToWordProcessor{
 		logger: logger,
-		// Only the last alternative is spoken as words. The others take a longer
-		// value as a whole, so that its digits are not read as separate numbers.
+		// A longer value is matched as a whole, so that its digits are not read as
+		// separate numbers.
 		re: regexp.MustCompile(
 			`\d{4}[-.]\d{2}[-.]\d{2}\b|` + // 2026-12-27, 2026.12.27
 				`\d{2}[-/]\d{2}[-/]\d{4}\b|` + // 27/12/2026, 27-12-2026
-				`\d{1,3}(?:,\d{2,3})*,\d{3}\b(?:\.\d+)?|` + // 10,000 and 1,00,000.50
-				`\d*(?:[.:]\d+)+|` + // 3.5, .05, 3:30
+				`\d+(?:[.,:]\d+)+|\.\d+|` + // 3.5, 3,5, 10,000, 3:30, .05 or the list 1,2,3
 				`\b\d{1,2}\b`,
 		),
 	}
@@ -36,15 +36,24 @@ func NewNumberToWordProcessor(logger commons.Logger) internal_type.TextProcessor
 
 func (nwn *numberToWordProcessor) Process(s string) string {
 	return nwn.re.ReplaceAllStringFunc(s, func(match string) string {
-		if strings.ContainsAny(match, ".,:-/") {
+		if strings.ContainsAny(match, ".:-/") {
 			return match
 		}
-		num, err := strconv.Atoi(match)
-		if err != nil {
-			nwn.logger.Warn("Failed to parse number", "error", err, "number", match)
+		// One comma may be a decimal (3,5) and three digits a grouped number (10,000).
+		// Any longer run of short numbers is a list.
+		items := strings.Split(match, ",")
+		if len(items) == 2 || slices.ContainsFunc(items, func(item string) bool { return len(item) > 2 }) {
 			return match
 		}
-		return nwn.numberToWord(num)
+		for i, item := range items {
+			num, err := strconv.Atoi(item)
+			if err != nil {
+				nwn.logger.Warn("Failed to parse number", "error", err, "number", match)
+				return match
+			}
+			items[i] = nwn.numberToWord(num)
+		}
+		return strings.Join(items, ",")
 	})
 }
 
