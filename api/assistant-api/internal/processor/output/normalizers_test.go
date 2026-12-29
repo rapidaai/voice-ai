@@ -321,6 +321,11 @@ func TestNumberToWordProcessor(t *testing.T) {
 			expected: "Choose options one,two,three.",
 		},
 		{
+			name:     "list next to letters unchanged",
+			input:    "Sizes 1,2,3mm, model v1,2,3",
+			expected: "Sizes 1,2,3mm, model v1,2,3",
+		},
+		{
 			name:     "decimal with a comma unchanged",
 			input:    "La note est 3,5 et le taux 0,05",
 			expected: "La note est 3,5 et le taux 0,05",
