@@ -22,15 +22,21 @@ type numberToWordProcessor struct {
 func NewNumberToWordProcessor(logger commons.Logger) internal_type.TextProcessor {
 	return &numberToWordProcessor{
 		logger: logger,
-		// The first alternative takes a decimal, a grouped number or a clock time as
-		// a whole, so that its digits are not read as separate numbers.
-		re: regexp.MustCompile(`\d+(?:[.,:]\d+)+|\b\d{1,2}\b`),
+		// Only the last alternative is spoken as words. The others take a longer
+		// value as a whole, so that its digits are not read as separate numbers.
+		re: regexp.MustCompile(
+			`\d{4}[-.]\d{2}[-.]\d{2}\b|` + // 2026-12-27, 2026.12.27
+				`\d{2}[-/]\d{2}[-/]\d{4}\b|` + // 27/12/2026, 27-12-2026
+				`\d{1,3}(?:,\d{2,3})*,\d{3}\b(?:\.\d+)?|` + // 10,000 and 1,00,000.50
+				`\d*(?:[.:]\d+)+|` + // 3.5, .05, 3:30
+				`\b\d{1,2}\b`,
+		),
 	}
 }
 
 func (nwn *numberToWordProcessor) Process(s string) string {
 	return nwn.re.ReplaceAllStringFunc(s, func(match string) string {
-		if strings.ContainsAny(match, ".,:") {
+		if strings.ContainsAny(match, ".,:-/") {
 			return match
 		}
 		num, err := strconv.Atoi(match)
